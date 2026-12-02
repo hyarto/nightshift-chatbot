@@ -3,8 +3,10 @@
 > 任何新对话/新 agent 接手前**先读本文件和 TODO.md**。做完一块就更新这里并 commit + push。
 
 ## 项目一句话
-`nightshift`:**零训练、纯规则**的拟真中文对话程序。角色是「24 小时快餐店夜班收银员 小林」,
-把规则引擎的盲区合理化成“人设”(叙事边界封装)。
+`nightshift`:**零训练、纯规则**的拟真中文对话程序。
+**当前角色(M8 起): hyato,女,26 岁,无正式工作的兼职打工人(灵活就业/打零工)**;
+旧角色「夜班收银员小林」已废弃。包名仍是 `nightshift`(不改,避免破坏打包/CI)。
+把规则引擎的盲区合理化成“人设”(叙事边界封装): 答不上来 = “我就是个打零工的,哪懂这个”。
 
 ## 五套核心思路 → 代码落点
 | # | 思路 | 模块 | 配置 |
@@ -60,3 +62,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - 覆盖率工具、CI、打包 schema.sql 修复;80 项测试全绿。
 - 展示页(React)位于沙箱工程根目录而非本仓库,数据来自 `ChatEngine(seed=4)` 的真实运行。
 - **提醒用户**: 对话中出现过的 GitHub 令牌应立即在 GitHub 设置里吊销并换新。
+- **M8 开始**: 用户要求把角色改成 hyato(女,无正式工作的兼职打工人),并继续加“更像真人”的设计。计划见 TODO.md M8。
+  工作方式: 小步提交、每步 push;改完规则跑 `pytest` + `python -m nightshift.tools coverage`;并用 `--script` 真实跑对话审阅。
+- 推送脚本(沙箱内,不在仓库里): `GH_TOKEN=xxx /tmp/push.sh \"msg\"`; 本质是 `git -c http.extraHeader=\"Authorization: Basic base64(x-access-token:TOKEN)\" push`。

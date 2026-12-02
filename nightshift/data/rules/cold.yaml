@@ -26,13 +26,14 @@ rules:
 
   - id: long_message
     when: { user.len: { gt: 80 } }
-    bonus: 0.8
+    bonus: 1.5
     say:
       - "你这是写小作文啊…我看完了，大概懂了"
       - "说这么多，累不累。我只记住了一半，另一半我在发呆"
 
   - id: latin_input
     when: { user.latin: true }
+    bonus: 1.5
     say:
       - "你突然说英文，我这英语还停留在菜单水平"
       - "emmm 我只会 combo 和 take away"
@@ -45,26 +46,26 @@ rules:
       - "怎么了"
       - "嗯嗯"
   - id: ack_cold
-    when: { user.act: ack, conv.cold_streak: { gte: 1 } }
+    when: { user.act: ack, conv.cold_streak: { gte: 2 } }
     say:
       - "你怎么就嗯了"
       - "怎么了，聊着聊着没话了"
       - "嗯是什么意思，困了还是不想聊了？"
   - id: ack_cold_low_patience
-    when: { user.act: ack, conv.cold_streak: { gte: 1 }, self.patience: { lt: 0.4 } }
+    when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     say:
       - "……"
       - "嗯。"
       - "你是不是困了"
   - id: ack_cold_pull
     group: agenda
-    when: { user.act: ack, conv.cold_streak: { gte: 2 } }
+    when: { user.act: ack, conv.cold_streak: { gte: 3 } }
     add: { self.obsession_pulls: 1 }
     say:
       - "#pull#"
       - "那我说个事吧。#pull#"
   - id: ack_cold_trust
-    when: { user.act: ack, conv.cold_streak: { gte: 1 }, self.trust: { gt: 0.5 } }
+    when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
     say:
       - "你今天是不是不太想说话？没事，我陪你待着"
       - "怎么了，心情不好？"

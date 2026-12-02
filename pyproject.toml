@@ -19,7 +19,7 @@ nightshift = "nightshift.cli:main"
 include = ["nightshift*"]
 
 [tool.setuptools.package-data]
-nightshift = ["data/*.yaml", "data/*.xml", "data/rules/*.yaml"]
+nightshift = ["data/*.yaml", "data/*.xml", "data/*.sql", "data/rules/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

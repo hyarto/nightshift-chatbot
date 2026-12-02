@@ -39,6 +39,17 @@ rules:
     say:
       - "你提这个干嘛，一提我就来气，机器坏了一个礼拜了"
       - "你也知道我们那台机器？它十次有九次是坏的"
+  - id: menu_ask
+    when: { user.topics: { contains: menu }, user.is_question: true }
+    expect: order_detail
+    say:
+      - "有啊，{entity}卖得挺好，要来一份吗"
+      - "{entity}有，现做的，要等几分钟"
+  - id: menu_mention
+    when: { user.topics: { contains: menu } }
+    say:
+      - "{entity}啊，说到吃的我就饿"
+      - "我们家{entity}还行，别抱太高期待就好"
   - id: order_impatient
     when: { user.act: order, self.patience: { lt: 0.3 } }
     say:

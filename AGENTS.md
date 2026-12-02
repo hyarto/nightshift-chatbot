@@ -32,6 +32,7 @@ python -m nightshift            # 交互式(带真实打字延迟)
 python -m nightshift --fast     # 无延迟
 python -m nightshift.server     # HTTP API: POST /chat {session, text}
 python -m pytest -q
+python -m nightshift.tools coverage      # 回放语料,列出从未触发的规则(找被压住的死规则)
 ```
 
 ## 决策记录 (ADR 简版)
@@ -47,7 +48,13 @@ python -m pytest -q
 - 规则 `expect` 只活一轮(下一轮写入 `conv.expect` 后清空);设置了 `expect` 的主规则不会再追加 append 规则(避免一轮问两个问题)。
 - 黑板 `user.*` / `mem.*` 每轮清空;`self.*` `flag.*` `cfg.*` `time.*` `conv.*` 持久化到 SQLite sessions.state。
 
+## 规则优先级经验(bonus 取值)
+- 具体话题/状态路由规则 `bonus 0.5~0.8`;实体泛聊 `entity_*` 只有 `0.6`,必须低于 `complain_*` / `share_pos|neg`(2.0)。
+- 兜底 `catchall` 条件为空(specificity 0),只是安全网。
+- 改完规则先跑 `nightshift.tools coverage`,看是否有规则被意外压住。
+
 ## 更新日志
 - 初始化仓库,写好 AGENTS.md / TODO.md。
 - M1–M5 完成: 126 条规则 / 6 个议程 / 词典 XML / PCFG / 拟人节奏 / 延迟回溯 / CLI / HTTP API。
 - 测试 74 项全绿(规则、NLU、生成、E2E、模糊测试、HTTP)。
+- 覆盖率工具、CI、打包 schema.sql 修复;80 项测试全绿。

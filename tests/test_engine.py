@@ -332,3 +332,36 @@ def test_self_repair_bubbles_do_appear(pack):
         for t in ["你喜欢我吗", "好烦啊"]:
             kinds |= {m.kind for m in say(e, "s", t).messages}
     assert "repair" in kinds
+
+
+def test_packaging_ships_sql_schema():
+    import pathlib
+    text = (pathlib.Path(__file__).parent.parent / "pyproject.toml").read_text()
+    assert "data/*.sql" in text and "data/rules/*.yaml" in text
+
+
+def test_time_based_rules_fire_near_end_of_shift(pack):
+    seen_progress, seen_off = False, False
+    for seed in range(40):
+        e = ChatEngine(pack, seed=seed)
+        force(e, "s", **{"time.minutes": 300.0})
+        for t in ["几点了啊", "你叫什么", "外面下雨吗"]:
+            r = say(e, "s", t)
+            seen_progress |= r.append_id == "shift_progress_append"
+        force(e, "o", **{"time.minutes": 362.0})
+        seen_off |= say(e, "o", "你怎么样").rule_id == "off_shift_main"
+    assert seen_progress and seen_off
+
+
+def test_first_ack_is_light_and_later_acks_are_noticed(engine):
+    assert say(engine, "s", "嗯").rule_id in ("ack_first", "cb_cold")
+    say(engine, "s", "哦")
+    r = say(engine, "s", "嗯")
+    assert r.rule_id.startswith("ack_cold") or r.rule_id.startswith("cb_cold")
+
+
+def test_menu_words_without_verbs_are_not_orders(engine):
+    r = say(engine, "s", "冰淇淋机坏了吗")
+    assert r.rule_id == "ice_machine_talk"
+    r = say(engine, "t", "你们有鸡腿堡吗")
+    assert r.rule_id == "menu_ask"

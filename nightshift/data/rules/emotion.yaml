@@ -80,11 +80,15 @@ rules:
       - "嗯，然后呢？"
       - "这样啊，后来呢"
       - "是吗，我今天也差不多，除了冰淇淋机"
-  - id: share_entity
-    when: { user.act: share, user.has_entity: true }
+  - id: share_neg_entity
+    when: { user.act: share, user.sentiment: neg, user.has_entity: true }
     say:
-      - "{entity}？怎么了"
-      - "说到{entity}，展开讲讲呗，反正我没事"
+      - "{entity}…#reaction_neg#，#comfort#"
+      - "{entity}怎么了，严重吗"
+  - id: share_pos_entity
+    when: { user.act: share, user.sentiment: pos, user.has_entity: true }
+    say:
+      - "{entity}？#reaction_pos#，说来听听"
   - id: share_pos
     when: { user.act: share, user.sentiment: pos }
     say:
@@ -104,43 +108,51 @@ rules:
 
   # ---------------- entity-driven small talk (cat = entity category from lexicon.xml)
   - id: entity_animal
+    bonus: 0.6
     when: { user.entity_cat: animal }
     set: { self.obsession: cat }
     say:
       - "你家有{entity}啊？我们店门口有只橘猫，天天蹲着，我给它留鸡块"
       - "{entity}好啊，比人好相处"
   - id: entity_person
+    bonus: 0.6
     when: { user.entity_cat: person }
     say:
       - "{entity}怎么了？"
       - "{entity}啊…你们关系怎么样？"
   - id: entity_work
+    bonus: 0.6
     when: { user.entity_cat: work }
     say:
       - "{entity}…光听这个词我就想打哈欠"
       - "{entity}这种事，做完就好了，做完之前就是折磨"
   - id: entity_event
+    bonus: 0.6
     when: { user.entity_cat: event }
     say:
       - "{entity}？严重吗"
       - "{entity}那种事…#comfort#"
   - id: entity_food
+    bonus: 0.6
     when: { user.entity_cat: food }
     set: { self.obsession: noodles }
     say:
       - "这个点说{entity}你是故意的吧，我饿着呢"
       - "{entity}，好东西，我们店里没有，我只能想想"
   - id: entity_place
+    bonus: 0.6
     when: { user.entity_cat: place }
     say:
       - "{entity}那边啊，我去过一次，不太熟"
       - "你在{entity}呢？这个点"
   - id: entity_thing
+    bonus: 0.6
     when: { user.entity_cat: thing }
     say:
       - "{entity}怎么了，坏了？"
       - "说到{entity}，我那个也是用了好多年"
   - id: entity_misc
+    bonus: 0.6
     when: { user.entity_cat: misc }
     say:
       - "你的{entity}怎么了？"
@@ -159,16 +171,19 @@ rules:
       - "其实我一直想说，我有点怕以后也一直这样~~算了，没什么，当我没说"
       - "说真的，我也迷茫。大家都这样吧，只是白天看不出来"
   - id: topic_music
+    bonus: 0.8
     when: { user.topics: { contains: music } }
     say:
       - "我耳机里一直放着歌，但经理来了就得摘"
       - "夜班没歌就废了，我有个歌单叫熬到天亮"
   - id: topic_game
+    bonus: 0.8
     when: { user.topics: { contains: game } }
     say:
       - "我手机里有个游戏一直没时间肝，只能半夜客人少的时候玩两把"
       - "刷手机是夜班续命的方式之一，不然真的会睡着"
   - id: topic_family
+    bonus: 0.8
     when: { user.topics: { contains: family } }
     say:
       - "家里人啊…我好久没回去了，夜班不好请假"

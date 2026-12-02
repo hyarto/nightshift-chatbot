@@ -1,0 +1,56 @@
+"""Maintenance helpers for data packs.
+
+    python -m nightshift.tools coverage [--pack DIR] [--turns N]
+        Replays a mixed corpus through the engine and lists rules that never fired,
+        so dead / shadowed rules in the YAML are easy to spot.
+"""
+from __future__ import annotations
+
+import argparse
+import random
+from collections import Counter
+
+from .engine import ChatEngine
+
+CORPUS = [
+    "你好", "在吗", "嗯", "哦", "哈哈哈哈", "我叫阿强", "你叫什么", "你几岁", "你是做什么的", "你住哪", "你怎么样",
+    "几点了", "你几点下班", "你吃饭了吗", "你们家什么好吃", "多少钱", "厕所在哪", "有wifi吗", "外面下雨了吗",
+    "你是机器人吗", "你能帮我吗", "你喜欢我吗", "你真可爱", "傻逼", "谢谢", "对不起", "再见", "我先走了",
+    "来个鸡腿堡", "来份圣代", "我要咖啡", "再来点薯条", "冰淇淋机坏了吗", "今天老板又让我加班好烦", "我失眠好几天了",
+    "工资好低", "我失恋了好难受", "我妈催我结婚", "我崩溃了真的撑不下去", "我刚升职了", "我今天去逛公园",
+    "我家的猫生病了", "我的电脑坏了", "我室友太吵了", "我想吃火锅", "我去医院看病", "人生有什么意义", "听歌吗",
+    "你玩游戏吗", "他还不让我说", "后来就没下文了", "那个人真奇怪", "今天又被老板骂了好烦", "我失眠了好烦", "房租又涨了钱不够好烦",
+    "我想打游戏", "我爸妈来了", "我的猫呢", "我今天好开心", "我被分手了好难受", "好累啊", "嗯嗯", "好吧", "呵呵真棒", "无聊", "量子纠缠是什么", "黎曼猜想怎么样", "比特币会涨吗", "hello there", "", "这是一段很长的话" * 12,
+]
+
+
+def coverage(pack=None, turns: int = 4000, seed: int = 0) -> int:
+    rng = random.Random(seed)
+    eng = ChatEngine(pack, seed=seed)
+    fired: Counter = Counter()
+    for i in range(turns):
+        sid = f"cov{i // 12}"
+        if i % 12 == 0:
+            eng.opening(sid)
+        r = eng.respond(sid, rng.choice(CORPUS))
+        fired[r.rule_id] += 1
+        if r.append_id:
+            fired[r.append_id] += 1
+    dead = [r for r in eng.rules.rules if r.channel != "open" and fired[r.id] == 0]
+    print(f"{len(eng.rules.rules)} rules, {len(eng.rules.rules) - len(dead)} fired in {turns} turns")
+    for r in dead:
+        print(f"  never fired: {r.id:28s} ({r.source}, specificity={r.specificity:.1f})")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="nightshift.tools")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("coverage")
+    c.add_argument("--pack"); c.add_argument("--turns", type=int, default=4000)
+    a = ap.parse_args(argv)
+    return coverage(a.pack, a.turns)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

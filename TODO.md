@@ -1,0 +1,44 @@
+# TODO
+
+状态: `[ ]` 待办 · `[~]` 进行中 · `[x]` 完成
+
+## M0 脚手架
+- [x] 创建 GitHub 仓库 hyarto/nightshift-chatbot
+- [~] AGENTS.md / TODO.md / pyproject / .gitignore
+
+## M1 核心骨架
+- [ ] interfaces.py(Protocol + dataclass)
+- [ ] storage.py(SQLite: sessions / turns / episodes / rule_usage)
+- [ ] blackboard.py
+- [ ] config.py(YAML/XML 加载 + 校验)
+
+## M2 理解层 (思路 3)
+- [ ] data/lexicon.xml(言语行为 / 情绪 / 实体 / 停用词 / 口头禅)
+- [ ] nlu.py(speech act / sentiment / entity / 讽刺启发式)
+
+## M3 决策层 (思路 1、2)
+- [ ] rules.py(criteria 运算符、specificity、cooldown、once、priority)
+- [ ] agenda.py(patience / trust / mood / obsession,衰减与事件)
+- [ ] data/persona.yaml
+- [ ] data/rules/*.yaml(greeting, shift_talk, customer, emotion, fallback, callbacks…)
+
+## M4 生成层 (思路 4)
+- [ ] grammar.py(Tracery 风格 PCFG,权重 + 短期惩罚)
+- [ ] entrainment.py(词汇共振)
+- [ ] timing.py(打字延迟、拆条、改口)
+- [ ] memory.py(延迟回溯 callback)
+
+## M5 集成
+- [ ] engine.py(ChatEngine 门面)
+- [ ] cli.py / __main__.py
+- [ ] server.py(stdlib HTTP API)
+
+## M6 质量
+- [ ] pytest 单测(每个模块)
+- [ ] 端到端脚本化对话测试 + 黑名单扫描
+- [ ] 多轮 transcript 人工审阅并调参
+- [ ] README(含 transcript 示例)
+
+## 想法池
+- 规则热加载 / 规则覆盖率统计命令
+- 更多人设包(深海电台接线员、古董终端)—— 只换 data/ 目录

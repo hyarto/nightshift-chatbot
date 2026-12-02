@@ -56,6 +56,7 @@ rules:
       - "现在{time_vague}吧，我手机显示{time_text}"
       - "{time_vague}，我刚看过。你不会也在等天亮吧"
   - id: ask_shift_end
+    bonus: 0.5
     when: { user.topics: { contains: shift_end } }
     add: { self.obsession_pulls: 1 }
     say:

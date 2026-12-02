@@ -10,7 +10,7 @@
 - [x] interfaces.py(Protocol + dataclass)
 - [x] storage.py(SQLite: sessions / turns / episodes / rule_usage)
 - [x] blackboard.py
-- [ ] config.py(YAML/XML 加载 + 校验)
+- [x] config.py(YAML/XML 加载 + 校验)
 
 ## M2 理解层 (思路 3)
 - [x] data/lexicon.xml(言语行为 / 情绪 / 实体 / 停用词 / 口头禅)
@@ -18,24 +18,24 @@
 
 ## M3 决策层 (思路 1、2)
 - [x] rules.py(criteria 运算符、specificity、cooldown、once、priority)
-- [ ] agenda.py(patience / trust / mood / obsession,衰减与事件)
-- [ ] data/persona.yaml
-- [ ] data/rules/*.yaml(greeting, shift_talk, customer, emotion, fallback, callbacks…)
+- [x] agenda.py(patience / trust / mood / obsession,衰减与事件)
+- [x] data/persona.yaml
+- [x] data/rules/*.yaml(greeting, shift_talk, customer, emotion, fallback, callbacks…)
 
 ## M4 生成层 (思路 4)
-- [ ] grammar.py(Tracery 风格 PCFG,权重 + 短期惩罚)
-- [ ] entrainment.py(词汇共振)
-- [ ] timing.py(打字延迟、拆条、改口)
-- [ ] memory.py(延迟回溯 callback)
+- [x] grammar.py(Tracery 风格 PCFG,权重 + 短期惩罚)
+- [x] 词汇共振(并入 grammar.py: 带 {slot} 的备选项仅在用户真用过该词时才有资格)
+- [x] timing.py(打字延迟、拆条、改口)
+- [x] memory.py(延迟回溯 callback)
 
 ## M5 集成
-- [ ] engine.py(ChatEngine 门面)
-- [ ] cli.py / __main__.py
-- [ ] server.py(stdlib HTTP API)
+- [x] engine.py(ChatEngine 门面)
+- [x] cli.py / __main__.py
+- [x] server.py(stdlib HTTP API)
 
 ## M6 质量
-- [ ] pytest 单测(每个模块)
-- [ ] 端到端脚本化对话测试 + 黑名单扫描
+- [x] pytest 单测(每个模块)
+- [x] 端到端脚本化对话测试 + 黑名单扫描
 - [ ] 多轮 transcript 人工审阅并调参
 - [ ] README(含 transcript 示例)
 

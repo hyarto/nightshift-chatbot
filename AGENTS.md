@@ -41,7 +41,13 @@ python -m pytest -q
 - GitHub 令牌**不落盘**: 推送时用 `git -c http.extraheader=...`。
 
 ## 已知坑
-(随开发补充)
+- 规则平局靠随机打破;**状态路由类规则要加 `bonus`**,否则会被“更多条件的默认规则”压住(OOD 路由踩过一次)。
+- 词典正则太宽会误判(如 `几点` 同时匹配“几点了”和“几点下班”)—— 改词典后跑 `pytest tests/test_nlu.py`。
+- 带 `{slot}` 的备选项在 slot 缺失时被整条丢弃;若一个 say 列表全部都需要 slot,必须留一条不需要 slot 的兜底。
+- 规则 `expect` 只活一轮(下一轮写入 `conv.expect` 后清空);设置了 `expect` 的主规则不会再追加 append 规则(避免一轮问两个问题)。
+- 黑板 `user.*` / `mem.*` 每轮清空;`self.*` `flag.*` `cfg.*` `time.*` `conv.*` 持久化到 SQLite sessions.state。
 
 ## 更新日志
 - 初始化仓库,写好 AGENTS.md / TODO.md。
+- M1–M5 完成: 126 条规则 / 6 个议程 / 词典 XML / PCFG / 拟人节奏 / 延迟回溯 / CLI / HTTP API。
+- 测试 74 项全绿(规则、NLU、生成、E2E、模糊测试、HTTP)。

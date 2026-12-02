@@ -21,23 +21,27 @@ rules:
       - "你问我我问谁，我就是个收银的"
       - "这个得去问上网的人，我手机电量只剩百分之十五，不敢查"
   - id: ood_playful
+    bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.mood: { gt: 0.25 } }
     say:
       - "#ood_tease#"
       - "#ood_tease#||#laugh_small#"
   - id: ood_mood_bad
+    bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.mood: { lt: -0.2 } }
     add: { self.obsession_pulls: 1 }
     say:
       - "#ood_mood_bad#"
       - "#ood_mood_bad#||#pull#"
   - id: ood_trust_why
+    bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.trust: { gt: 0.5 } }
     expect: ood_explain
     say:
       - "#ood_why#"
       - "#ood_why#||你是不是有心事？"
   - id: ood_curt_pull
+    bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.patience: { lt: 0.35 } }
     add: { self.obsession_pulls: 1 }
     say:
@@ -50,6 +54,7 @@ rules:
       - "你问我我问谁。#pull#"
       - "这种问题我真回答不了。#pull#"
   - id: ood_silent
+    bonus: 0.5
     when: { user.ood: true, self.mood: { lt: -0.3 }, self.patience: { lt: 0.3 } }
     chance: 0.6
     silent: true

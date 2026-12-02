@@ -55,7 +55,7 @@
   </speech_acts>
 
   <topics>
-    <topic name="time"><p>(几点了?|现在.{0,3}(点|时间)|什么时间|啥时候了|现在是)</p></topic>
+    <topic name="time"><p>(几点了|几点钟|现在几点|现在.{0,3}时间|什么时间|啥时候了|几点[?？]*$)</p></topic>
     <topic name="shift_end"><p>(几点下班|什么时候下班|啥时候下班|下班了吗|还要.{0,3}(多久|几个小时)|几点交班|熬到几点|几点换班)</p></topic>
     <topic name="shift"><p>(夜班|值班|上班|通宵|值夜|站岗|打工|兼职|收银|店员|营业|打烊)</p></topic>
     <topic name="name"><p>(你叫(什么|啥)|你的名字|怎么称呼|贵姓|叫什么名字|你是谁)</p></topic>
@@ -96,7 +96,7 @@
   </entities>
 
   <!-- generic "我的X" capture: keeps unknown nouns the dictionary does not cover -->
-  <generic_entity cat="misc" weight="0.7">我(?:的|家的|们的?)([\u4e00-\u9fff]{2,3}?)(?=[，。！？,.!?\s的了是吗呢吧啊都就在很也还有不没会]|$)</generic_entity>
+  <generic_entity cat="misc" weight="0.7">我(?:的|家的|们的?)([\u4e00-\u9fff]{2,3}?)(?=[，。！？,.!?\s的了是吗呢吧啊都就在很也还有不没会坏丢跑病死出找疯烦卡掉飞被又总老真太刚变开发]|$)</generic_entity>
   <generic_entity_junk>话|意思|名字|样子|想法|事情|时候|人生|感觉|问题|心情|身体|生活|情况|天啊|老天|朋友圈|意见|看法</generic_entity_junk>
 
   <sentiment>

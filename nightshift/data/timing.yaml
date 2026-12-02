@@ -30,3 +30,16 @@ typos:                # wrong -> right is shown as "*right" in a follow-up bubbl
 
 away_ms: [20000, 90000]             # how long "@@" (walked away) lasts before she is back
 busy_factor: 1.6                    # first-bubble delay multiplier while she is on a gig
+
+# "hyato 撤回了一条消息": she typed something, thought better of it. Users may ask about it (rules/human.yaml).
+recall_chance: 0.06
+recall_min_len: 6
+
+# voice: how mood / energy / closeness leak into punctuation, stretching and emoji
+style:
+  emoji_chance: 0.22          # scaled by emotional strength (|mood|, tiredness)
+  tilde_chance: 0.18          # "好呀～" only when she likes you (trust) and is in a good mood
+  stretch_chance: 0.5         # 哈哈 -> 哈哈哈哈 when happy
+  emoji_pos: ["😂", "🤣", "😆", "🥹", "✌️"]
+  emoji_neg: ["😮‍💨", "😭", "🥲", "🙃"]
+  emoji_tired: ["😴", "🥱", "😮‍💨"]

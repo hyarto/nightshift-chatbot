@@ -76,3 +76,5 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - 只有一个话题条件的“关于她自己”的规则要 `bonus: 0.8`,否则会被实体泛聊 `entity_*`(1.6 分)压住;带状态变体的默认规则(how_are_you_default)反而要压低到 0.5。
 - 测试夹具 `engine` 关闭了随机生活事件(`e.life.events = []`),保证规则测试确定;事件用 `tests/test_life.py` 单独测。
 - 同一执念的台词要 ≥4 条且 `penalty_window: 30`,否则几轮内就会重复。
+- M8.5/8.7 完成: `Message.kind=recall`(“撤回了一条消息”,`timing.recall_chance`;下一轮 `conv.recalled_prev` 供规则判断,用户问“撤回了什么”有对应回答,没撤回过就否认);
+  `timing.style`: 心情好→“哈哈哈哈”/emoji/“～”,心情差→🙃😭,没精力→不打句号/😴,问句不加装饰。

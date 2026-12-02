@@ -1,0 +1,23 @@
+# Small human behaviours around the chat itself (recalled messages, ...).
+# conv.recalled_prev is true when her previous reply contained a "撤回了一条消息" bubble.
+rules:
+  - id: recall_ask_yes
+    when: { user.topics: { contains: recall_ask }, conv.recalled_prev: true }
+    bonus: 1.5
+    say:
+      - "没什么，打错字了，重打"
+      - "发错了，不是发给你的…开玩笑的，就是打了一半觉得不对"
+      - "哎，本来想说个什么，说到一半觉得太丧了"
+      - "你看到了啊，没事，我就是手滑"
+  - id: recall_ask_yes_trust
+    when: { user.topics: { contains: recall_ask }, conv.recalled_prev: true, self.trust: { gt: 0.5 } }
+    bonus: 1.7
+    say:
+      - "本来想吐槽一下房租的，又觉得老说这个你会烦"
+      - "刚才说得有点矫情，删了。你别问，问了我就说"
+  - id: recall_ask_no
+    when: { user.topics: { contains: recall_ask }, conv.recalled_prev: false }
+    bonus: 1.5
+    say:
+      - "我没撤回啊，你看错了吧"
+      - "哈？我没撤回，是你的错觉吧"

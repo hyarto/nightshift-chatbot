@@ -121,6 +121,7 @@ class ChatEngine:
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
+        bb.set("conv.recalled_prev", bool(bb.get("conv.recalled", False)))   # did she delete a message last turn?
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
         bb.set("conv.expect", st.get("expect") or "none")
         st["expect"] = None
@@ -197,7 +198,9 @@ class ChatEngine:
         silent = bool(rule and rule.silent)
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
-            "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False)})
+            "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
+            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0)})
+        bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
 
         # 5. persist
         bb.set("conv.last_act", a.speech_act)

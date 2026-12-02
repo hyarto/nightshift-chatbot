@@ -85,3 +85,43 @@ def test_period_table():
     from nightshift.agenda import period_of
     assert period_of(3) == "late_night" and period_of(6) == "dawn" and period_of(12) == "noon"
     assert period_of(18) == "rush_eve" and period_of(23) == "late_night"
+
+
+# ------------------------------------------------------------------ recall (撤回) + voice style
+def test_recall_bubble_and_follow_up(pack):
+    p = HumanPlanner({"recall_chance": 1.0, "recall_min_len": 4}, random.Random(3))
+    msgs = p.plan("我觉得今天还可以吧", {"energy": 0.7, "user_len": 3})
+    assert [m.kind for m in msgs] == ["recall", "normal"]
+    assert msgs[0].text == "撤回了一条消息" and msgs[0].typing_ms > 0
+
+
+def test_user_asking_about_recall_gets_a_matching_answer(pack):
+    e = ChatEngine(pack, seed=1)
+    e.life.events = []
+    e.planner.recall_chance = 1.0
+    e.planner.recall_min_len = 2
+    e.opening("s")
+    r = say(e, "s", "你叫什么名字")
+    assert any(m.kind == "recall" for m in r.messages)
+    r2 = say(e, "s", "你刚才撤回了什么")
+    assert r2.rule_id.startswith("recall_ask_yes")
+    e2 = ChatEngine(pack, seed=1)
+    e2.life.events = []
+    r3 = say(e2, "t", "你刚才撤回了什么")      # nothing was recalled: she denies it
+    assert r3.rule_id == "recall_ask_no"
+
+
+def test_style_is_state_dependent():
+    cfg = {"style": {"emoji_chance": 1.0, "tilde_chance": 0.0, "stretch_chance": 0.0,
+                     "emoji_pos": ["😂"], "emoji_neg": ["🙃"], "emoji_tired": ["😴"]}}
+    happy = HumanPlanner(cfg, random.Random(1)).plan("今天挺顺的", {"mood": 0.8, "energy": 0.8, "trust": 0.2})
+    sad = HumanPlanner(cfg, random.Random(1)).plan("今天挺烦的", {"mood": -0.8, "energy": 0.8, "trust": 0.2})
+    tired_runs = [HumanPlanner(cfg, random.Random(i)).plan("好困啊。", {"mood": 0.0, "energy": 0.1, "trust": 0.2})
+                  for i in range(30)]
+    flat = HumanPlanner(cfg, random.Random(1)).plan("行吧", {"mood": 0.0, "energy": 0.8, "trust": 0.2})
+    assert happy[-1].text.endswith("😂") and sad[-1].text.endswith("🙃")
+    assert any(r[-1].text.endswith("😴") for r in tired_runs)       # too tired: sometimes just an emoji
+    assert all(not r[-1].text.endswith("。") for r in tired_runs)    # ... and never bothers with a full stop
+    assert flat[-1].text == "行吧"                        # neutral state: no decoration
+    q = HumanPlanner(cfg, random.Random(1)).plan("真的吗？", {"mood": 0.8, "energy": 0.8})
+    assert q[-1].text == "真的吗？"                       # never decorate a question

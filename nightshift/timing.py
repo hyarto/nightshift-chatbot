@@ -31,6 +31,10 @@ class HumanPlanner:
         self.typo_chance = c.get("typo_chance", 0.0)
         self.typos: Dict[str, str] = c.get("typos", {})
         self.strip_period = c.get("strip_period_chance", 0.85)
+        self.recall_chance = float(c.get("recall_chance", 0.0))   # "hyato 撤回了一条消息"
+        self.recall_min_len = int(c.get("recall_min_len", 6))
+        self.style = {"emoji_chance": 0.0, "tilde_chance": 0.0, "stretch_chance": 0.0,
+                      "emoji_pos": [], "emoji_neg": [], "emoji_tired": [], **c.get("style", {})}
         self.away_ms = c.get("away_ms", [20000, 90000])        # how long she is gone ("@@")
         self.busy_factor = float(c.get("busy_factor", 1.6))    # slower replies while on a gig
 
@@ -73,6 +77,38 @@ class HumanPlanner:
                 break
         return chunks
 
+    # -- recall: she types something, thinks better of it, deletes it
+    def _recall(self, chunks: List[Tuple[str, str]]) -> Tuple[List[Tuple[str, str]], bool]:
+        if self.recall_chance <= 0 or self.rng.random() >= self.recall_chance:
+            return chunks, False
+        ok = [i for i, (t, k) in enumerate(chunks) if k == "normal" and len(t) >= self.recall_min_len]
+        if not ok:
+            return chunks, False
+        i = self.rng.choice(ok)
+        return chunks[:i] + [("撤回了一条消息", "recall")] + chunks[i:], True
+
+    # -- voice: mood / energy / closeness change punctuation, stretching and emoji
+    def _style(self, txt: str, ctx: Dict[str, Any]) -> str:
+        st = self.style
+        mood, trust = float(ctx.get("mood", 0.0)), float(ctx.get("trust", 0.0))
+        energy = float(ctx.get("energy", 0.7))
+        if not any(st[k] for k in ("emoji_chance", "tilde_chance", "stretch_chance")):
+            return txt
+        if "哈哈" in txt and mood > 0.2 and self.rng.random() < st["stretch_chance"]:
+            txt = txt.replace("哈哈哈", "哈哈", 1).replace("哈哈", "哈哈哈" + "哈" * self.rng.randint(0, 2), 1)
+        if energy < 0.3:
+            txt = txt.rstrip("。！～~")                      # too tired to punctuate
+        if txt.endswith(("？", "?")) or any(ch in txt[-2:] for ch in "😂😭🥲🙃😮😴🥹"):
+            return txt
+        if trust > 0.45 and mood > 0.15 and self.rng.random() < st["tilde_chance"]:
+            return txt.rstrip("。！") + "～"
+        strength = min(1.0, 0.4 + abs(mood) * 1.5 + max(0.0, 0.3 - energy))
+        if self.rng.random() < st["emoji_chance"] * strength:
+            pool = st["emoji_pos"] if mood > 0.15 else st["emoji_tired"] if energy < 0.3 else st["emoji_neg"] if mood < -0.15 else []
+            if pool:
+                return txt.rstrip("。") + self.rng.choice(pool)
+        return txt
+
     def plan(self, text: str, ctx: Dict[str, Any]) -> List[Message]:
         raw = [p.strip() for p in text.split("||") if p.strip()]
         chunks: List[Tuple[str, str]] = []
@@ -88,15 +124,23 @@ class HumanPlanner:
                 chunks += [(c, "normal") for c in self._auto_split(part)]
         chunks = [(t, k) for t, k in chunks if t.strip()]
         chunks = self._typo(chunks)
+        chunks, _ = self._recall(chunks)
 
         energy = float(ctx.get("energy", 0.7))
         speed = min(1.5, max(0.8, 1 + (0.6 - energy) * 0.5))  # tired -> a bit slower
         t = self.typing
         msgs: List[Message] = []
         for i, (txt, kind) in enumerate(chunks):
+            if kind == "recall":
+                # the typing bubble appears, then vanishes: count as a short message of its own
+                delay = _rng_range(self.rng, self.think) if not msgs else _rng_range(self.rng, self.between)
+                msgs.append(Message(txt, int(delay * speed), int(_rng_range(self.rng, [900, 2200]) * speed), "recall"))
+                continue
             txt = self._finish(txt, last=i == len(chunks) - 1)
             if not txt:
                 continue
+            if kind in ("normal", "away_return") and i == len(chunks) - 1:
+                txt = self._style(txt, ctx)
             if not msgs:
                 delay = _rng_range(self.rng, self.think) + int(ctx.get("user_len", 0)) * self.read_ms_per_char
             elif kind == "away_return":
@@ -111,8 +155,8 @@ class HumanPlanner:
             typing = len(txt) / t["cps"] * 1000 * jitter * speed
             if kind == "correction":
                 typing *= 0.5
-            if i == 0 and ctx.get("busy"):
+            if not msgs and ctx.get("busy"):
                 delay *= self.busy_factor
-            msgs.append(Message(txt, int(delay * speed), int(max(t["min_ms"] if kind != "correction" else 300,
+            msgs.append(Message(txt, int(delay if kind == "away_return" else delay * speed), int(max(t["min_ms"] if kind != "correction" else 300,
                                                                     min(t["max_ms"], typing))), kind))
         return msgs

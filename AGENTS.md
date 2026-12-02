@@ -81,3 +81,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M8.6/8.8 完成: `engine.nudge(sid, idle_s)` 三级主动搭话(阈值 `persona.idle.after_s`),第三级她“去忙了”(`conv.gone`),用户回来时 `idle_user_back`(interrupt 通道)先打招呼再回答;
   CLI 脚本里写 `/idle 60` 模拟沉默,交互模式 `--idle-after N`;HTTP `POST /idle`。
   `engine.opening()` 对老会话: `mem.returning`/`mem.gap_h`(临时键),隔 ≥6h 视为新的一天(`life.new_day`: 换零工、手机满电、收入清零),并可回访旧话题。
+- M8.9/8.10 第一轮审阅(热络型/冷淡型/试探型三类用户脚本,见 `tests/test_review.py`): 修了 词典漏词(最近怎么样/不稳定/你爸妈怎么看/周末干嘛/要不要一起)、
+  实体泛聊压住 tease、代词错位(我妈→你妈,`engine._flip`)、被打断那轮不再追加 append、期待回答的规则不再劫持 谢谢/晚安、`你好烦` 不是 greet(词典用负向先行断言)、
+  新增边界规则(不给小区地址/不发自拍)、被说烦时会反驳(`blamed`)。**工作流: 写脚本 → 跑 `python -m nightshift --fast --seed N --script x.txt` → 读 → 修 → 把句子加进回归测试。**

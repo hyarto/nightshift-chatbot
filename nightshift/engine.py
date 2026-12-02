@@ -27,6 +27,11 @@ from .storage import Storage
 from .timing import HumanPlanner
 
 
+def _flip(text: str) -> str:
+    """Her reply is about the *user's* things: 我妈 -> 你妈, 我的猫 -> 你的猫."""
+    return "你" + text[1:] if text and text[0] == "我" and len(text) > 1 else text
+
+
 class ChatEngine:
     def __init__(self, pack: Union[DataPack, str, Path, None] = None, db_path: str = ":memory:",
                  seed: Optional[int] = None, realtime: bool = False) -> None:
@@ -66,14 +71,14 @@ class ChatEngine:
         s: Dict[str, str] = {}
         ent = a.main_entity
         if ent:
-            s["entity"], s["entity_cat"] = ent.text, ent.cat
+            s["entity"], s["entity_cat"] = _flip(ent.text), ent.cat
         if a.echo_adj:
             s["echo_adj"] = a.echo_adj
         word, at = st["entrain"].get("catch", (None, -99))
         if word and turn - at <= self.entrain_ttl:
             s["echo_catch"] = word
         if bb.get("mem.callback_ready"):
-            s["callback_entity"] = bb.get("mem.callback_entity")
+            s["callback_entity"] = _flip(bb.get("mem.callback_entity"))
             s["callback_cat"] = bb.get("mem.callback_cat")
         if bb.get("flag.user_name"):
             s["user_name"] = bb.get("flag.user_name")
@@ -242,20 +247,6 @@ class ChatEngine:
         if not parts or not parts[0]:
             if not (rule and rule.silent):
                 parts = [self.rng.choice(self.safety)]
-        append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect:
-            ex = [rule.group] if rule.group else []
-            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
-            if am:
-                atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
-                if atext:
-                    apply_effects(bb, am.rule.set, am.rule.add)
-                    usage.touch(am.rule, turn)
-                    touched += [am.rule.id] + ([f"g:{am.rule.group}"] if am.rule.group else [])
-                    st["expect"] = am.rule.expect or st["expect"]
-                    used_cb |= am.rule.callback
-                    parts.append(atext)
-                    append_id = am.rule.id
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
@@ -268,6 +259,20 @@ class ChatEngine:
                     touched += [im.rule.id]
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
+        append_id = None
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id:
+            ex = [rule.group] if rule.group else []
+            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
+            if am:
+                atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
+                if atext:
+                    apply_effects(bb, am.rule.set, am.rule.add)
+                    usage.touch(am.rule, turn)
+                    touched += [am.rule.id] + ([f"g:{am.rule.group}"] if am.rule.group else [])
+                    st["expect"] = am.rule.expect or st["expect"]
+                    used_cb |= am.rule.callback
+                    parts.append(atext)
+                    append_id = am.rule.id
         if used_cb and cb:
             self.memory.mark_called(sid, cb["id"], turn)
             st["cb_entity"] = cb["entity"]

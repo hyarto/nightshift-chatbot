@@ -70,24 +70,24 @@ rules:
 
   # ---- the user's answer to "后来怎么样了？"
   - id: cb_answer_pos
-    when: { conv.expect: callback_answer, user.sentiment: pos, user.is_question: false, user.new_topic: false }
+    when: { conv.expect: callback_answer, user.act: { nin: [thanks, bye, greet, apology, compliment, insult] }, user.sentiment: pos, user.is_question: false, user.new_topic: false }
     say:
       - "那就好，我还担心呢"
       - "那挺好，说明没白惦记"
   - id: cb_answer_neg
     no_append: true
-    when: { conv.expect: callback_answer, user.sentiment: neg, user.is_question: false, user.new_topic: false }
+    when: { conv.expect: callback_answer, user.act: { nin: [thanks, bye, greet, apology, compliment, insult] }, user.sentiment: neg, user.is_question: false, user.new_topic: false }
     add: { self.trust: 0.08 }
     say:
       - "啊…那还是没解决啊"
       - "唉，那也太不容易了。#comfort#"
   - id: cb_answer_ack
-    when: { conv.expect: callback_answer, user.act: ack, user.new_topic: false }
+    when: { conv.expect: callback_answer, user.act: { nin: [thanks, bye, greet, apology, compliment, insult] }, user.act: ack, user.new_topic: false }
     say:
       - "不想说就算了，我就随口一问"
       - "行，不提了"
   - id: cb_answer_any
-    when: { conv.expect: callback_answer, user.is_question: false, user.new_topic: false }
+    when: { conv.expect: callback_answer, user.act: { nin: [thanks, bye, greet, apology, compliment, insult] }, user.is_question: false, user.new_topic: false }
     say:
       - "哦这样啊"
       - "嗯，行吧，反正你自己有数"

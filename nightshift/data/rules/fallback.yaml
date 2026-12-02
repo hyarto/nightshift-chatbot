@@ -1,0 +1,61 @@
+# Out-of-domain routing (idea #2). When nothing in the input hooks into the vocabulary
+# (user.ood: true) we NEVER say "I don't understand". The parse failure is routed through
+# the character's inner state, so it reads as personality instead of a bug:
+#
+#   low patience  -> perfunctory acknowledgement + drag the chat to the agenda
+#   high trust    -> ask why the user suddenly brought this up
+#   bad mood      -> brush off or go silent
+#   good mood     -> playful tease
+#   otherwise     -> the diegetic shrug: "我就是个收银的"
+rules:
+  - id: ood_default
+    when: { user.ood: true }
+    say:
+      - "#ood_deflect#"
+      - "#ood_deflect#||#pull_soft#"
+      - "#ood_tease#"
+  - id: ood_question
+    when: { user.ood: true, user.is_question: true }
+    say:
+      - "#ood_deflect#"
+      - "你问我我问谁，我就是个收银的"
+      - "这个得去问上网的人，我手机电量只剩百分之十五，不敢查"
+  - id: ood_playful
+    when: { user.ood: true, self.mood: { gt: 0.25 } }
+    say:
+      - "#ood_tease#"
+      - "#ood_tease#||#laugh_small#"
+  - id: ood_mood_bad
+    when: { user.ood: true, self.mood: { lt: -0.2 } }
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "#ood_mood_bad#"
+      - "#ood_mood_bad#||#pull#"
+  - id: ood_trust_why
+    when: { user.ood: true, self.trust: { gt: 0.5 } }
+    expect: ood_explain
+    say:
+      - "#ood_why#"
+      - "#ood_why#||你是不是有心事？"
+  - id: ood_curt_pull
+    when: { user.ood: true, self.patience: { lt: 0.35 } }
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "#ood_curt#||#pull#"
+      - "#ood_curt# #pull#"
+  - id: ood_question_curt
+    when: { user.ood: true, user.is_question: true, self.patience: { lt: 0.35 } }
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "你问我我问谁。#pull#"
+      - "这种问题我真回答不了。#pull#"
+  - id: ood_silent
+    when: { user.ood: true, self.mood: { lt: -0.3 }, self.patience: { lt: 0.3 } }
+    chance: 0.6
+    silent: true
+  - id: ood_explain_followup
+    when: { conv.expect: ood_explain }
+    say:
+      - "哦，原来是这样"
+      - "行，那你继续说，我听着"
+      - "有点意思，你接着讲"

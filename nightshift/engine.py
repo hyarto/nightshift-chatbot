@@ -1,0 +1,193 @@
+"""ChatEngine: the facade that wires the whole pipeline together.
+
+    reply = engine.respond("session-1", "今天老板又让我加班")
+    for m in reply.messages: ...   # each has text / delay_ms / typing_ms
+
+The engine never sleeps; whoever renders the messages (CLI, HTTP client)
+decides whether to honour the delays.
+"""
+from __future__ import annotations
+
+import random
+import threading
+from typing import Any, Dict, Optional, Union
+from pathlib import Path
+
+from .agenda import Agenda
+from .blackboard import Blackboard
+from .config import DataPack, load_pack
+from .grammar import Grammar
+from .interfaces import Analysis, Reply
+from .memory import EpisodicMemory
+from .nlu import LexiconAnalyzer
+from .rules import RuleEngine, UsageState, apply_effects
+from .storage import Storage
+from .timing import HumanPlanner
+
+
+class ChatEngine:
+    def __init__(self, pack: Union[DataPack, str, Path, None] = None, db_path: str = ":memory:",
+                 seed: Optional[int] = None) -> None:
+        self.pack = pack if isinstance(pack, DataPack) else load_pack(pack)
+        self.rng = random.Random(seed)
+        p = self.pack
+        self.storage = Storage(db_path)
+        self.analyzer = LexiconAnalyzer(p.lexicon)
+        self.rules = RuleEngine(p.rules, self.rng)
+        g = p.grammar
+        self.grammar = Grammar(g.get("symbols", {}), self.rng,
+                               penalty=g.get("repeat_penalty", 0.2), window=g.get("penalty_window", 8))
+        self.planner = HumanPlanner(p.timing, self.rng)
+        self.agenda = Agenda(p.persona, self.rng)
+        self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
+        self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
+        self.safety = p.persona.get("safety_say", ["嗯。"])
+        self._lock = threading.RLock()
+
+    # ---------------------------------------------------------------- state
+    def _load(self, sid: str) -> Dict[str, Any]:
+        st = self.storage.load_session(sid)
+        if st is None:
+            st = {"bb": self.agenda.initial_state(), "grammar": {}, "expect": None,
+                  "entrain": {}, "last_text": "", "opened": False}
+        return st
+
+    def state(self, sid: str) -> Dict[str, Any]:
+        """Read-only view of the character's inner state (for debugging / UIs)."""
+        st = self.storage.load_session(sid)
+        return st["bb"] if st else {}
+
+    # ---------------------------------------------------------------- slots
+    def _slots(self, bb: Blackboard, a: Analysis, st: Dict[str, Any], turn: int) -> Dict[str, str]:
+        s: Dict[str, str] = {}
+        ent = a.main_entity
+        if ent:
+            s["entity"], s["entity_cat"] = ent.text, ent.cat
+        if a.echo_adj:
+            s["echo_adj"] = a.echo_adj
+        word, at = st["entrain"].get("catch", (None, -99))
+        if word and turn - at <= self.entrain_ttl:
+            s["echo_catch"] = word
+        if bb.get("mem.callback_ready"):
+            s["callback_entity"] = bb.get("mem.callback_entity")
+            s["callback_cat"] = bb.get("mem.callback_cat")
+        if bb.get("flag.user_name"):
+            s["user_name"] = bb.get("flag.user_name")
+        s.update(self.agenda.time_slots(bb))
+        s.update(self.agenda.obsession_slots(bb))
+        return {k: v for k, v in s.items() if v}
+
+    # ---------------------------------------------------------------- API
+    def opening(self, sid: str) -> Reply:
+        """The character speaks first (rules in channel 'open')."""
+        with self._lock:
+            st = self._load(sid)
+            bb = Blackboard(st["bb"], self.agenda.bounds)
+            usage = self.storage.load_usage(sid)
+            self.agenda._advance_clock(bb)
+            m = self.rules.select(bb, "open", usage, 0)
+            a = Analysis(text="")
+            slots = self._slots(bb, a, st, 0)
+            text = self.grammar.realize(m.rule.id, m.rule.say, slots, 0) if m else self.safety[0]
+            msgs = self.planner.plan(text, {"energy": bb.get("self.energy", 0.7), "user_len": 0})
+            st["bb"], st["grammar"], st["opened"] = bb.snapshot(), self.grammar.export_state(), True
+            self.storage.save_session(sid, st)
+            self.storage.log_turn(sid, 0, "bot", "||".join(x.text for x in msgs), m.rule.id if m else None)
+            return Reply(msgs, rule_id=m.rule.id if m else None)
+
+    def respond(self, sid: str, text: str) -> Reply:
+        with self._lock:
+            return self._respond(sid, text)
+
+    def _respond(self, sid: str, text: str) -> Reply:
+        st = self._load(sid)
+        self.grammar.load_state(st.get("grammar"))
+        bb = Blackboard(st["bb"], self.agenda.bounds)
+        usage = self.storage.load_usage(sid)
+
+        turn = int(bb.get("conv.turn", 0)) + 1
+        bb.set("conv.turn", turn)
+        bb.clear_ephemeral()
+
+        # 1. shallow pragmatic analysis -> blackboard
+        a = self.analyzer.analyze(text)
+        bb.update(a.to_blackboard())
+        norm = a.text.lower()
+        bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
+        cold = a.speech_act in ("ack",) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
+        bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
+        bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
+        bb.set("conv.expect", st.get("expect") or "none")
+        st["expect"] = None
+        if a.name:
+            bb.set("flag.user_name", a.name)
+        if a.echo_catch:
+            st["entrain"]["catch"] = [a.echo_catch, turn]
+
+        # 2. episodic memory: remember first, then see if something is due for a callback
+        self.memory.remember(sid, turn, a)
+        cb = self.memory.pick_callback(sid, turn, cold=bb.get("conv.cold_streak", 0) >= 1)
+        bb.set("mem.callback_ready", cb is not None)
+        bb.set("mem.callback_due", bool(cb and cb["due"]))
+        if cb:
+            bb.update({"mem.callback_entity": cb["entity"], "mem.callback_cat": cb["cat"],
+                       "mem.callback_sentiment": cb["sentiment"], "mem.callback_age": cb["age"]})
+
+        # 3. private agenda: patience / trust / mood, clock, obsession
+        self.agenda.step(bb)
+
+        # 4. rule selection (main channel, then optional append channel)
+        touched = []
+        match = self.rules.select(bb, "main", usage, turn)
+        rule = match.rule if match else None
+        rule_id = rule.id if rule else "_safety"
+        slots = self._slots(bb, a, st, turn)
+        used_cb = False
+        parts = []
+        if rule:
+            apply_effects(bb, rule.set, rule.add)
+            usage.touch(rule, turn)
+            touched += [rule.id] + ([f"g:{rule.group}"] if rule.group else [])
+            st["expect"] = rule.expect
+            used_cb |= rule.callback
+            if not rule.silent:
+                parts.append(self.grammar.realize(rule.id, rule.say, slots, turn))
+        if not parts or not parts[0]:
+            if not (rule and rule.silent):
+                parts = [self.rng.choice(self.safety)]
+        append_id = None
+        if rule and not rule.silent and not rule.no_append and not rule.expect:
+            ex = [rule.group] if rule.group else []
+            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
+            if am:
+                atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
+                if atext:
+                    apply_effects(bb, am.rule.set, am.rule.add)
+                    usage.touch(am.rule, turn)
+                    touched += [am.rule.id] + ([f"g:{am.rule.group}"] if am.rule.group else [])
+                    st["expect"] = am.rule.expect or st["expect"]
+                    used_cb |= am.rule.callback
+                    parts.append(atext)
+                    append_id = am.rule.id
+        if used_cb and cb:
+            self.memory.mark_called(sid, cb["id"], turn)
+
+        silent = bool(rule and rule.silent)
+        msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
+            "user_len": a.length, "energy": bb.get("self.energy", 0.7),
+            "patience": bb.get("self.patience", 0.7)})
+
+        # 5. persist
+        bb.set("conv.last_act", a.speech_act)
+        st["last_text"] = norm
+        st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()
+        self.storage.save_session(sid, st)
+        self.storage.save_usage(sid, usage, touched)
+        self.storage.log_turn(sid, turn, "user", text, meta={"act": a.speech_act, "sent": a.sentiment})
+        self.storage.log_turn(sid, turn, "bot", "||".join(m.text for m in msgs) or "(silent)", rule_id,
+                              meta={"append": append_id})
+        return Reply(msgs, silent=silent, rule_id=rule_id, append_id=append_id, analysis=a, debug={
+            "score": match.score if match else 0, "runners_up": match.runners_up if match else [],
+            "patience": round(bb.get("self.patience", 0), 2), "trust": round(bb.get("self.trust", 0), 2),
+            "mood": round(bb.get("self.mood", 0), 2), "obsession": bb.get("self.obsession"),
+            "fired": bb.get("agenda.fired")})

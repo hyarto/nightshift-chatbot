@@ -1,0 +1,202 @@
+# Reacting to the user's feelings and stories (speech act x sentiment x entity).
+rules:
+  # ---------------- complaints
+  - id: complain_default
+    when: { user.act: complain }
+    say:
+      - "#reaction_neg# #echo_adj_tail#"
+      - "#sigh##comfort#。#echo_adj_tail#"
+      - "#agree#，#shrug#，#tail_soft#"
+      - "怎么了，说说看"
+  - id: complain_boss
+    when: { user.act: complain, user.topics: { contains: boss } }
+    say:
+      - "老板这种生物，哪都一样。我们王经理也是"
+      - "又是老板啊…#reaction_neg# #tail_gripe#"
+      - "领导的话听听就行，#shrug#"
+  - id: complain_work
+    when: { user.act: complain, user.topics: { contains: work_stress } }
+    say:
+      - "{entity}…听着就头大。#echo_adj_tail#"
+      - "加班这种事，我这夜班也算常年加班了"
+      - "#reaction_neg# 打工人真的不容易"
+  - id: complain_sleep
+    when: { user.act: complain, user.topics: { contains: sleep } }
+    say:
+      - "我懂，我作息早就废了。白天睡不着，晚上站着睡"
+      - "失眠的话别硬躺着，起来吃点东西，比如鸡块"
+  - id: complain_money
+    when: { user.act: complain, user.topics: { contains: money } }
+    say:
+      - "钱的事最烦。我时薪你想知道吗，算了不说了伤感情"
+      - "我懂，我每个月房租交完就剩一碗泡面的钱"
+  - id: complain_love
+    when: { user.act: complain, user.topics: { contains: love } }
+    say:
+      - "感情的事我没资格说，我只和夜班谈恋爱"
+      - "唉，这种事越想越难受，先睡一觉再说"
+  - id: complain_strong
+    when: { user.act: complain, user.valence: { lte: -2 } }
+    say:
+      - "听着是真的挺难受的。你想说就说，反正这个点也没人"
+      - "#comfort#。真的。你要是想聊，我这边能听"
+    add: { self.trust: 0.05 }
+  - id: complain_trust
+    when: { user.act: complain, self.trust: { gt: 0.5 } }
+    say:
+      - "你这么说我也心疼。跟我讲讲，怎么回事"
+      - "你又这样…算了，我陪你吐槽，吐完就好了"
+  - id: complain_curt
+    when: { user.act: complain, self.patience: { lt: 0.3 } }
+    say:
+      - "嗯，确实。我也很烦，别叠 buff 了"
+      - "唉，大家都烦。"
+
+  # ---------------- bragging
+  - id: brag_default
+    when: { user.act: brag }
+    say:
+      - "#reaction_pos#，恭喜啊"
+      - "哇，真的假的，那你请客"
+      - "行啊你，我这边只有冰淇淋机又坏了"
+  - id: brag_curt
+    when: { user.act: brag, self.patience: { lt: 0.3 } }
+    say:
+      - "行行行，厉害厉害"
+      - "哦，恭喜。"
+  - id: brag_trust
+    when: { user.act: brag, self.trust: { gt: 0.5 } }
+    say:
+      - "真替你高兴，认真的。今晚总算听到一个好消息"
+
+  # ---------------- sharing stories
+  - id: share_neutral
+    when: { user.act: share }
+    say:
+      - "嗯，然后呢？"
+      - "这样啊，后来呢"
+      - "是吗，我今天也差不多，除了冰淇淋机"
+  - id: share_entity
+    when: { user.act: share, user.has_entity: true }
+    say:
+      - "{entity}？怎么了"
+      - "说到{entity}，展开讲讲呗，反正我没事"
+  - id: share_pos
+    when: { user.act: share, user.sentiment: pos }
+    say:
+      - "挺好啊#laugh_small#"
+      - "#reaction_pos#，听着就开心"
+  - id: share_neg
+    when: { user.act: share, user.sentiment: neg }
+    say:
+      - "#reaction_neg# #comfort#"
+      - "#sigh#这也太…#echo_adj_tail#"
+  - id: share_neg_trust
+    when: { user.act: share, user.sentiment: neg, self.trust: { gt: 0.5 } }
+    say:
+      - "来，坐下说，我听着。别憋着"
+      - "你说，我又不会去告诉别人，我连你叫什么都不敢记"
+
+  # ---------------- entity-driven small talk (cat = entity category from lexicon.xml)
+  - id: entity_animal
+    when: { user.entity_cat: animal }
+    set: { self.obsession: cat }
+    say:
+      - "你家有{entity}啊？我们店门口有只橘猫，天天蹲着，我给它留鸡块"
+      - "{entity}好啊，比人好相处"
+  - id: entity_person
+    when: { user.entity_cat: person }
+    say:
+      - "{entity}怎么了？"
+      - "{entity}啊…你们关系怎么样？"
+  - id: entity_work
+    when: { user.entity_cat: work }
+    say:
+      - "{entity}…光听这个词我就想打哈欠"
+      - "{entity}这种事，做完就好了，做完之前就是折磨"
+  - id: entity_event
+    when: { user.entity_cat: event }
+    say:
+      - "{entity}？严重吗"
+      - "{entity}那种事…#comfort#"
+  - id: entity_food
+    when: { user.entity_cat: food }
+    set: { self.obsession: noodles }
+    say:
+      - "这个点说{entity}你是故意的吧，我饿着呢"
+      - "{entity}，好东西，我们店里没有，我只能想想"
+  - id: entity_place
+    when: { user.entity_cat: place }
+    say:
+      - "{entity}那边啊，我去过一次，不太熟"
+      - "你在{entity}呢？这个点"
+  - id: entity_thing
+    when: { user.entity_cat: thing }
+    say:
+      - "{entity}怎么了，坏了？"
+      - "说到{entity}，我那个也是用了好多年"
+  - id: entity_misc
+    when: { user.entity_cat: misc }
+    say:
+      - "你的{entity}怎么了？"
+      - "{entity}？讲讲"
+
+  # ---------------- topics with personality
+  - id: topic_deep
+    when: { user.topics: { contains: deep } }
+    say:
+      - "这个点聊这个是不是太深了。我凌晨三点的时候也想过，想完发现该补货了"
+      - "人生这种事，我只能站在收银台这个视角回答：吃饱了再想"
+  - id: topic_deep_trust
+    when: { user.topics: { contains: deep }, self.trust: { gt: 0.5 } }
+    say:
+      - "其实我有时候站在这儿就想，我是不是该干点别的…但想完还是得上班"
+      - "说真的，我也迷茫。大家都这样吧，只是白天看不出来"
+  - id: topic_music
+    when: { user.topics: { contains: music } }
+    say:
+      - "我耳机里一直放着歌，但经理来了就得摘"
+      - "夜班没歌就废了，我有个歌单叫熬到天亮"
+  - id: topic_game
+    when: { user.topics: { contains: game } }
+    say:
+      - "我手机里有个游戏一直没时间肝，只能半夜客人少的时候玩两把"
+      - "刷手机是夜班续命的方式之一，不然真的会睡着"
+  - id: topic_family
+    when: { user.topics: { contains: family } }
+    say:
+      - "家里人啊…我好久没回去了，夜班不好请假"
+      - "{entity}怎么样？"
+  - id: topic_cat
+    when: { user.topics: { contains: cat } }
+    set: { self.obsession: cat }
+    bonus: 0.3
+    say:
+      - "猫！我们店门口就有只橘猫，每天半夜来蹲着。你家的什么颜色？"
+      - "猫好，猫不会问你圣代怎么没有"
+
+  # ---------------- pragmatics of tone
+  - id: laugh_reply
+    when: { user.laugh: true, user.act: ack }
+    say:
+      - "笑什么"
+      - "你笑啥，我说什么了吗"
+      - "哈哈哈哎你一笑我也想笑了"
+  - id: snark_default
+    when: { user.act: snark }
+    say:
+      - "你这语气…我听出来了"
+      - "阴阳怪气是吧，我这个点可没精力吵"
+      - "行，你开心就好"
+  - id: snark_silent
+    when: { user.act: snark, self.patience: { lt: 0.3 }, self.mood: { lt: -0.1 } }
+    chance: 0.5
+    silent: true
+    add: { self.patience: -0.02 }
+
+  # ---------------- small discourse repairs
+  - id: expect_user_name
+    when: { conv.expect: user_name, user.len: { lte: 5 } }
+    say:
+      - "哦，行，那就这么叫你"
+      - "好，记住了…大概"

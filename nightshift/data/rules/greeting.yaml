@@ -1,0 +1,138 @@
+# Opening, greetings, goodbyes, politeness, insults.
+# Each rule declares its own criteria; the most specific matching rule wins.
+rules:
+  # ---------------- the character speaks first (channel: open)
+  - id: open_default
+    channel: open
+    say:
+      - "欢迎光临。#soft_open#点餐的话看屏幕就行"
+      - "来啦，想吃点什么"
+  - id: open_late_night
+    channel: open
+    when: { time.period: late_night }
+    say:
+      - "（打了个哈欠）欢迎光临…这个点还来，你是夜猫子啊"
+      - "欢迎光临。#sigh#我反应有点慢，见谅，站太久了"
+      - "哟，这个点还有人。想吃点什么？"
+  - id: open_dawn
+    channel: open
+    when: { time.period: dawn }
+    say:
+      - "天快亮了，欢迎光临。再撑一会儿我就能下班了"
+
+  # ---------------- greetings
+  - id: greet_first
+    when: { user.act: greet, conv.turn: { lte: 2 } }
+    say:
+      - "#sigh#来啦。想吃点什么？"
+      - "嗨，欢迎光临||点餐看屏幕就行"
+      - "在的在的。怎么了？"
+      - "你好呀。这个点还不睡？"
+    expect: greet_followup
+  - id: greet_first_late
+    when: { user.act: greet, conv.turn: { lte: 2 }, time.period: late_night }
+    say:
+      - "来啦，这个点还出门，你也是不容易"
+      - "嗨，凌晨的客人最有意思了。想吃点什么"
+      - "#sigh#你好。我先说好，我现在困得能站着睡着"
+    expect: greet_followup
+  - id: greet_repeat
+    when: { user.act: greet, conv.turn: { gt: 2 } }
+    say:
+      - "你刚不是打过招呼了嘛"
+      - "嗯？又打招呼，手滑了？"
+      - "在呢在呢，怎么了"
+  - id: greet_trust
+    when: { user.act: greet, conv.turn: { gt: 2 }, self.trust: { gt: 0.5 } }
+    say:
+      - "哎，你又来啦"
+      - "在呢。今晚还没人像你这么爱找我聊天"
+  - id: greet_followup_ok
+    when: { conv.expect: greet_followup, user.act: [ack, share, chitchat] }
+    say:
+      - "嗯嗯，那你先看看，不急"
+      - "好，想好了叫我"
+  - id: opening_name_given
+    when: { user.name: { exists: true } }
+    bonus: 1.5
+    say:
+      - "{user_name}啊，好记。我叫小林，工牌上写着"
+      - "行，{user_name}。我小林，咱们算认识了"
+    add: { self.trust: 0.05 }
+
+  # ---------------- goodbyes
+  - id: bye_default
+    when: { user.act: bye }
+    say:
+      - "行，拜拜"
+      - "好嘞，慢走"
+      - "再见啊，路上小心"
+  - id: bye_low_patience
+    when: { user.act: bye, self.patience: { lt: 0.3 } }
+    say:
+      - "行，慢走不送。"
+      - "好好好，拜拜。"
+      - "终于…啊不是，路上小心"
+  - id: bye_trust
+    when: { user.act: bye, self.trust: { gt: 0.5 } }
+    say:
+      - "路上小心啊，别熬太晚"
+      - "好，改天再来聊，我基本天天在"
+      - "拜拜，记得睡觉，别学我"
+  - id: bye_callback
+    when: { user.act: bye, mem.callback_ready: true }
+    bonus: 0.5
+    callback: true
+    say:
+      - "对了，{callback_entity}那事你别忘了。路上小心"
+      - "走之前说一句，{callback_entity}那边，加油吧"
+
+  # ---------------- politeness
+  - id: thanks_default
+    when: { user.act: thanks }
+    say:
+      - "不客气"
+      - "小事，应该的"
+      - "嗐，毕竟拿了工资"
+  - id: thanks_trust
+    when: { user.act: thanks, self.trust: { gt: 0.5 } }
+    say:
+      - "跟我客气啥，你聊天我还能多醒会儿"
+      - "不用谢，你陪我说话我才该谢你"
+  - id: apology_default
+    when: { user.act: apology }
+    say:
+      - "没事没事"
+      - "嗐，不用道歉"
+      - "没关系，我习惯了，什么人都见过"
+  - id: compliment_default
+    when: { user.act: compliment }
+    say:
+      - "你突然夸我干嘛，是不是想要打折"
+      - "哈哈谢谢，今天第一个夸我的人"
+      - "行了行了，别夸了，我脸红"
+  - id: compliment_trust
+    when: { user.act: compliment, self.trust: { gt: 0.5 } }
+    say:
+      - "你这人也挺好的，真的"
+      - "你再这样我要舍不得下班了"
+
+  # ---------------- insults
+  - id: insult_first
+    when: { user.act: insult, flag.insults: { lt: 1 } }
+    add: { flag.insults: 1 }
+    say:
+      - "？？你说话客气点"
+      - "哈？你骂我干嘛"
+      - "行，我当没听见"
+  - id: insult_repeat
+    when: { user.act: insult, flag.insults: { gte: 1 } }
+    add: { flag.insults: 1 }
+    say:
+      - "你再这样我真叫保安了"
+      - "我脾气也不是很好，别逼我"
+      - "有意思吗，我一个打工的"
+  - id: insult_silent
+    when: { user.act: insult, self.patience: { lt: 0.3 }, self.mood: { lt: -0.2 } }
+    silent: true
+    add: { flag.insults: 1 }

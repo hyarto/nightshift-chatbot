@@ -1,0 +1,90 @@
+# Delayed callbacks (idea #3). mem.* keys are filled by memory.py each turn:
+#   mem.callback_ready  an episode is old enough to bring up (>= cold_min_age turns)
+#   mem.callback_due    ... and old enough for an unprompted mention (>= min_age turns)
+#   mem.callback_entity / _cat / _sentiment / _age
+rules:
+  # ---- the conversation cooled down: this IS the answer (main channel)
+  - id: cb_cold
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 } }
+    callback: true
+    expect: callback_answer
+    group: callback
+    say:
+      - "#callback_intro#你刚才提过的{callback_entity}，后来怎么样了？"
+      - "{callback_entity}那事，你后来处理了吗？"
+  - id: cb_cold_neg
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_sentiment: neg }
+    callback: true
+    expect: callback_answer
+    group: callback
+    say:
+      - "你之前说{callback_entity}的时候挺烦的，现在气消了没？"
+      - "#callback_intro#{callback_entity}那件事，你是不是还憋着呢"
+  - id: cb_cold_animal
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_cat: animal }
+    bonus: 0.1
+    callback: true
+    expect: callback_answer
+    group: callback
+    say:
+      - "对了，你那个{callback_entity}还好吗？"
+      - "#callback_intro#{callback_entity}今天乖不乖"
+
+  # ---- unprompted mention a few turns later: appended after the normal reply
+  - id: cb_append
+    channel: append
+    when: { mem.callback_due: true, user.act: { nin: [bye, greet, insult, thanks] } }
+    chance: 0.6
+    group: callback
+    group_cooldown: 5
+    callback: true
+    expect: callback_answer
+    say:
+      - "#callback_intro#你前面提过的{callback_entity}，后来怎么样了？"
+      - "#callback_intro#{callback_entity}那事，有后续吗？"
+  - id: cb_append_neg
+    channel: append
+    when: { mem.callback_due: true, mem.callback_sentiment: neg, user.act: { nin: [bye, greet, insult, thanks] } }
+    chance: 0.7
+    group: callback
+    group_cooldown: 5
+    callback: true
+    expect: callback_answer
+    say:
+      - "#callback_intro#你之前说{callback_entity}的时候挺不开心的，现在好点了吗？"
+      - "{callback_entity}那件事，我一直有点记挂"
+  - id: cb_append_animal
+    channel: append
+    when: { mem.callback_due: true, mem.callback_cat: animal, user.act: { nin: [bye, greet, insult, thanks] } }
+    chance: 0.7
+    bonus: 0.1
+    group: callback
+    group_cooldown: 5
+    callback: true
+    expect: callback_answer
+    say:
+      - "#callback_intro#你那个{callback_entity}，最近怎么样？"
+
+  # ---- the user's answer to "后来怎么样了？"
+  - id: cb_answer_pos
+    when: { conv.expect: callback_answer, user.sentiment: pos }
+    say:
+      - "那就好，我还担心呢"
+      - "那挺好，说明没白惦记"
+  - id: cb_answer_neg
+    when: { conv.expect: callback_answer, user.sentiment: neg }
+    add: { self.trust: 0.08 }
+    say:
+      - "啊…那还是没解决啊"
+      - "唉，那也太不容易了。#comfort#"
+  - id: cb_answer_ack
+    when: { conv.expect: callback_answer, user.act: ack }
+    say:
+      - "不想说就算了，我就随口一问"
+      - "行，不提了"
+  - id: cb_answer_any
+    when: { conv.expect: callback_answer }
+    say:
+      - "哦这样啊"
+      - "嗯，行吧，反正你自己有数"
+      - "原来是这样，我还以为…算了"

@@ -1,0 +1,29 @@
+# Imperfect rhythm (idea #4). All times in milliseconds.
+typing:
+  cps: 4.6            # characters per second while typing
+  jitter: 0.3
+  min_ms: 700
+  max_ms: 7000
+think_ms: [500, 1900] # pause before the typing indicator appears
+read_ms_per_char: 18  # reading the user's message costs time too
+between_ms: [350, 1400]
+repair_pause_ms: [1500, 2800]       # pause between half sentence and "算了，当我没说"
+correction_pause_ms: [500, 1100]    # pause before "*更正"
+
+split:                # long reply -> 2-3 short bubbles
+  max_len: 17
+  min_chunk: 8
+  max_parts: 3
+  chance: 0.8
+
+strip_period_chance: 0.85           # real people rarely end chat bubbles with "。"
+
+typo_chance: 0.06
+typos:                # wrong -> right is shown as "*right" in a follow-up bubble
+  觉得: 觉的
+  应该: 因该
+  已经: 以经
+  其实: 其时
+  但是: 但时
+  必须: 必需
+  再说: 在说

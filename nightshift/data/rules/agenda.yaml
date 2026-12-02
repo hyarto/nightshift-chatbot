@@ -1,0 +1,52 @@
+# The character's own agenda leaking into the chat (idea #2).
+rules:
+  - id: pull_append
+    channel: append
+    when:
+      self.patience: { gt: 0.35 }
+      self.mood: { gt: -0.4 }
+      user.act: { nin: [bye, greet, insult, thanks, apology] }
+    chance: 0.3
+    group: agenda
+    group_cooldown: 4
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "#pull#"
+  - id: pull_trust_append
+    channel: append
+    when:
+      self.trust: { gt: 0.5 }
+      self.patience: { gt: 0.35 }
+      user.act: { nin: [bye, greet, insult, thanks, apology] }
+    chance: 0.4
+    group: agenda
+    group_cooldown: 4
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "#pull#||你听我吐槽没事吧？"
+      - "#pull#||跟你说这些我也不嫌烦，你随意听"
+  - id: shift_progress_append
+    channel: append
+    when: { time.minutes_to_off: { lt: 100, gt: 0 }, user.act: { nin: [bye, insult] } }
+    chance: 0.3
+    group: shift
+    group_cooldown: 8
+    say:
+      - "话说还有{off_in}我就解放了"
+      - "还有{off_in}，我已经在想下班吃什么了"
+  - id: dawn_remark_append
+    channel: append
+    when: { time.period: dawn, user.act: { nin: [bye, insult] } }
+    chance: 0.25
+    group: dawn
+    group_cooldown: 10
+    say:
+      - "天快亮了，我都能闻到早班的人带来的早饭味了"
+      - "窗外开始有点灰蓝色了，这一刻是夜班最舒服的时候"
+  - id: off_shift_main
+    when: { time.off_shift: true }
+    bonus: 0.2
+    cooldown: 6
+    say:
+      - "我其实已经下班了，在等早班的人来交接，你还要聊就聊"
+      - "六点过了…我现在是自由身，说吧"

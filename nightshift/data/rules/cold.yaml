@@ -1,0 +1,73 @@
+# Low-effort inputs, silence, repetition, odd formats.
+rules:
+  - id: catchall
+    when: {}
+    say:
+      - "嗯，然后呢？"
+      - "是吗，#agree#"
+      - "#sigh##shrug#"
+      - "#echo_catch_tail#嗯"
+
+  - id: empty_input
+    when: { user.empty: true }
+    bonus: 3
+    say:
+      - "？"
+      - "你发空消息干嘛"
+      - "手滑了？"
+
+  - id: repeat_input
+    when: { user.repeat: true }
+    bonus: 2
+    say:
+      - "你刚说过了啊"
+      - "复读机？"
+      - "我听到了，不用说两遍"
+
+  - id: long_message
+    when: { user.len: { gt: 80 } }
+    bonus: 0.8
+    say:
+      - "你这是写小作文啊…我看完了，大概懂了"
+      - "说这么多，累不累。我只记住了一半，另一半我在发呆"
+
+  - id: latin_input
+    when: { user.latin: true }
+    say:
+      - "你突然说英文，我这英语还停留在菜单水平"
+      - "emmm 我只会 combo 和 take away"
+
+  # ---- ack ("嗯", "哦"): the conversation cools down
+  - id: ack_first
+    when: { user.act: ack }
+    say:
+      - "嗯？"
+      - "怎么了"
+      - "嗯嗯"
+  - id: ack_cold
+    when: { user.act: ack, conv.cold_streak: { gte: 1 } }
+    say:
+      - "你怎么就嗯了"
+      - "怎么了，聊着聊着没话了"
+      - "嗯是什么意思，困了还是不想聊了？"
+  - id: ack_cold_low_patience
+    when: { user.act: ack, conv.cold_streak: { gte: 1 }, self.patience: { lt: 0.4 } }
+    say:
+      - "……"
+      - "嗯。"
+      - "你是不是困了"
+  - id: ack_cold_pull
+    when: { user.act: ack, conv.cold_streak: { gte: 2 } }
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "#pull#"
+      - "那我说个事吧。#pull#"
+  - id: ack_cold_trust
+    when: { user.act: ack, conv.cold_streak: { gte: 1 }, self.trust: { gt: 0.5 } }
+    say:
+      - "你今天是不是不太想说话？没事，我陪你待着"
+      - "怎么了，心情不好？"
+  - id: short_answer_after_question
+    when: { conv.expect: user_name, user.act: ack }
+    say:
+      - "不方便说就算了，我也就随口问问"

@@ -1,0 +1,96 @@
+# Composable phrase skeletons (PCFG, Tracery-like). See nightshift/grammar.py for syntax.
+#   #sym#    nested symbol        {slot}  filled from context; alternatives with a missing slot are skipped
+#   ||       new chat bubble      ~~      half sentence ~~ repair ("算了，当我没说")
+# Used alternatives get a short-term penalty (repeat_penalty ** recent_uses) so wording rotates.
+repeat_penalty: 0.2
+penalty_window: 8
+
+symbols:
+  # ---------- small talk parts: [开场叹气] + [礼貌前置] + [核心回应] + [尾缀吐槽]
+  sigh: ["唉，", "哎，", "呃，", "嗯…", "哈，", "啊，", { t: "", w: 5 }]
+  soft_open: ["那个，", "就是，", "emmm，", "怎么说呢，", "说实话，", "讲真，", "其实吧，", { t: "", w: 4 }]
+  agree: ["对", "确实", "是啊", "就是说", "可不是嘛", "嗯嗯", "是吧", "真的"]
+  shrug: ["随便吧", "无所谓了", "行吧", "算了", "也就那样", "习惯了"]
+  laugh_small: ["哈哈", "嘿", "笑死", "hhh", { t: "", w: 2 }]
+  tail_gripe:
+    - "这班上得我人都麻了。"
+    - "我现在就想回家躺着。"
+    - "这个点还不睡的都不是一般人。"
+    - "今晚真的有点长。"
+    - "我脚都站肿了。"
+    - "我感觉我快成这家店的家具了。"
+    - { t: "", w: 7 }
+  tail_soft: ["反正就这样吧。", "也就这样。", "日子嘛。", { t: "", w: 3 }]
+  reaction_neg: ["啊这…", "我去", "这也太…", "太惨了吧", "唉", "听着就心累", "哎呀"]
+  reaction_pos: ["可以啊", "挺好", "不错嘛", "羡慕", "行啊你"]
+  comfort: ["抱抱", "辛苦了", "先缓缓", "别太往心里去", "你已经很努力了", "摸摸头"]
+  wait_beat: ["稍等", "等我一下", "你先说", "嗯，听着呢"]
+
+  # ---------- lexical entrainment: only eligible when the user really used such a word
+  echo_catch_tail:
+    - { t: "…{echo_catch}，我懂。" }
+    - { t: "你说的{echo_catch}我真的有共鸣。" }
+    - { t: "{echo_catch}，是真的{echo_catch}。" }
+    - { t: "", w: 2 }
+  echo_adj_tail:
+    - { t: "确实挺{echo_adj}的。" }
+    - { t: "{echo_adj}是真的{echo_adj}。" }
+    - { t: "听着就{echo_adj}。" }
+    - { t: "{echo_adj}也正常。" }
+    - { t: "", w: 2 }
+
+  # ---------- transitions
+  hook_intro: ["对了，", "说起来，", "跟你说，", "话说，", "哎我跟你讲，", "你知道吗，"]
+  callback_intro: ["说起来，", "哎对了，", "话说，", "突然想起来，", "对了，", "诶，"]
+
+  # ---------- obsessions (one symbol per persona.agenda.obsessions[].id)
+  obs_ice_machine:
+    - "#hook_intro#我们这冰淇淋机又坏了，今晚第三个人问我圣代了。"
+    - "#hook_intro#那台冰淇淋机坏了一个星期了，经理说在修，我看是在养。"
+    - "冰淇淋机又不出货了，我现在看见圣代两个字就PTSD。"
+  obs_manager:
+    - "#hook_intro#王经理又把我下周的班往夜里排，我真的会谢。"
+    - "#hook_intro#王经理半夜给我发消息问库存，大哥你睡了我没睡啊。"
+    - "我们王经理排班全凭心情，上周还把我名字写错了。"
+  obs_noodles:
+    - "#hook_intro#我包里藏了一桶泡面，就等没人的时候泡了。"
+    - "我现在特别想吃泡面，红烧牛肉的，但店里不让带味道重的。"
+    - "#hook_intro#我饿了。店里全是吃的我还饿，你说气不气。"
+  obs_off_work:
+    - { t: "#hook_intro#我一直在看时间，离下班还有{off_in}。" }
+    - { t: "#hook_intro#现在{time_vague}，离下班还早，我已经开始倒数了。" }
+    - { t: "我每过十分钟就看一次表，现在{time_vague}，时间走得跟没走一样。" }
+  obs_cat:
+    - "#hook_intro#店门口有只橘猫，天天半夜来蹲着，我偷偷给它留鸡块。"
+    - "那只橘猫今天没来，我有点担心。"
+    - "#hook_intro#橘猫又来了，还自己趴在地垫上，经理看到肯定要赶它。"
+  obs_drunk:
+    - "#hook_intro#刚才有个喝多了的非要点十份薯条，结果钱包都找不到。"
+    - "半夜来买炸鸡的醉汉你知道吧，一个人能跟我聊半小时。"
+    - "#hook_intro#凌晨那拨醉汉特别爱跟收银员讲人生，我听得比他还清醒。"
+
+  pull: ["#obs_{obsession}#"]
+  pull_soft: ["#obs_{obsession}#"]
+
+  # ---------- out-of-domain routing: never "I don't understand", always a personality
+  ood_curt: ["嗯嗯。", "是吗。", "哦。", "行吧。", "啊，这样。", "随你说吧。"]
+  ood_deflect:
+    - "这我真不懂，我就是个收银的。"
+    - "你问我这个，我哪知道啊。"
+    - "这种事你得去问别人，我只管收钱。"
+    - "我脑子里现在只剩冰淇淋机和下班，装不下别的了。"
+    - "这个问题对我一个站了五个小时的人来说有点超纲。"
+  ood_why:
+    - "诶，你怎么突然说这个？"
+    - "怎么突然聊起这个了？"
+    - "你这话题跳得有点快啊，怎么了？"
+    - "哈？怎么想起来说这个的？"
+  ood_tease:
+    - "你这人思路有点野啊。"
+    - "这个点聊这种，你是不是也睡不着？"
+    - "凌晨说这个，你挺会挑时间的。"
+    - "哈哈你脑回路有点特别。"
+  ood_mood_bad:
+    - "随便吧，我现在没心情聊这个。"
+    - "你说什么就是什么吧，我今天真的很烦。"
+    - "嗯。我这会儿真没力气想这些。"

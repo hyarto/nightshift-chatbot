@@ -64,4 +64,15 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - **提醒用户**: 对话中出现过的 GitHub 令牌应立即在 GitHub 设置里吊销并换新。
 - **M8 开始**: 用户要求把角色改成 hyato(女,无正式工作的兼职打工人),并继续加“更像真人”的设计。计划见 TODO.md M8。
   工作方式: 小步提交、每步 push;改完规则跑 `pytest` + `python -m nightshift.tools coverage`;并用 `--script` 真实跑对话审阅。
-- 推送脚本(沙箱内,不在仓库里): `GH_TOKEN=xxx /tmp/push.sh \"msg\"`; 本质是 `git -c http.extraHeader=\"Authorization: Basic base64(x-access-token:TOKEN)\" push`。
+- 推送脚本(沙箱内,不在仓库里): `GH_TOKEN=xxx /tmp/push.sh "msg"`; 本质是 `git -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push`。
+- M8.1-8.4 完成: 人设数据全换成 hyato; 新增 `life.py` + `data/life.yaml`(今日零工/电量/饥饿/收入/当前活动/随机事件);
+  新增规则通道 `interrupt`(先说“等下”,`@@` 之后是“回来了”,**然后仍然回答用户刚才的问题**);`Message.kind=away_return`。
+
+## M8 新增约定 / 踩坑
+- **YAML 1.1 陷阱**: 键名 `on`/`off`/`yes`/`no` 会被 PyYAML 解析成布尔!`life.yaml` 里用 `active`,测试里有回归检查。
+- 规则通道: `main`(主回复) / `append`(追加一条) / `open`(她先开口) / `interrupt`(生活打断,先于主回复输出)。
+- 文法里的 `@@` = 离开再回来(planner 加 20-90s 停顿,CLI 里只等几秒并显示“离开了一会儿”)。
+- `{doing}` 的取值必须以“在…”开头且**不含逗号**(否则自动拆条会拆在怪地方);`{gig_label}` 是谓语,用法 “今天{gig_label}”。
+- 只有一个话题条件的“关于她自己”的规则要 `bonus: 0.8`,否则会被实体泛聊 `entity_*`(1.6 分)压住;带状态变体的默认规则(how_are_you_default)反而要压低到 0.5。
+- 测试夹具 `engine` 关闭了随机生活事件(`e.life.events = []`),保证规则测试确定;事件用 `tests/test_life.py` 单独测。
+- 同一执念的台词要 ≥4 条且 `penalty_window: 30`,否则几轮内就会重复。

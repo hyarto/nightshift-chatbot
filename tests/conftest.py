@@ -19,7 +19,11 @@ def pack():
 
 @pytest.fixture
 def engine(pack):
-    return ChatEngine(pack, db_path=":memory:", seed=42)
+    """Calm engine: random life interruptions (battery/order pings...) are off so rule tests stay deterministic.
+    Life events are covered by tests/test_life.py and by the fuzz test (which uses a normal engine)."""
+    e = ChatEngine(pack, db_path=":memory:", seed=42)
+    e.life.events = []
+    return e
 
 
 def force(engine, sid, **kv):

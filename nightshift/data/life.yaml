@@ -1,0 +1,116 @@
+# hyato's small world (consumed by nightshift/life.py).
+#
+# One gig is drawn per session ("今天接的活"); it stays consistent for the whole chat:
+# she cannot be a delivery rider at noon and a tutor one turn later.
+# `active` = parts of the day (see persona.clock.periods) in which she is actually working it.
+# Outside those periods she falls back to idle_doing.
+
+battery_start: [35, 90]
+
+rates:
+  hunger_per_turn: 0.025
+  battery_drop: [1, 3]
+  battery_drop_on_gig: [2, 4]
+  max_gap_min: 45
+
+gigs:
+  - id: delivery
+    label: 跑外卖
+    weight: 3
+    active: [noon, rush_eve, evening]
+    rate: [22, 38]
+    pay: 一单也就五六块
+    doing:
+      noon: ["在商家门口等餐", "在等下一单", "在电动车上等红灯"]
+      rush_eve: ["在跑晚高峰的单子", "在小区门口等人下楼拿外卖", "在商家那边排队取餐"]
+      evening: ["在跑最后几单", "在路边歇口气"]
+  - id: warehouse
+    label: 去仓库做分拣
+    weight: 2
+    active: [morning, noon, afternoon]
+    rate: [18, 24]
+    pay: 一小时二十块上下，日结
+    doing:
+      morning: ["在仓库分拣", "在仓库领工牌"]
+      noon: ["在仓库休息区啃面包", "在仓库午休趴着"]
+      afternoon: ["在仓库扫码打包", "在打包区偷偷看手机"]
+  - id: promo
+    label: 在商场做地推
+    weight: 2
+    active: [noon, afternoon, rush_eve]
+    rate: [15, 22]
+    pay: 一天一百二，包一顿盒饭
+    doing:
+      noon: ["在商场门口拉人扫码", "在吃地推的盒饭"]
+      afternoon: ["在商场门口举易拉宝", "在商场门口发传单"]
+      rush_eve: ["在商场门口熬最后一小时", "在拉人关注公众号"]
+  - id: tutor
+    label: 去上家教
+    weight: 1
+    active: [rush_eve, evening]
+    rate: [60, 100]
+    pay: 一小时八十，但没几个学生
+    doing:
+      rush_eve: ["在去学生家的路上", "在公交上备课"]
+      evening: ["在下课回家的路上", "在给初二的小孩讲分式方程"]
+  - id: editing
+    label: 在家接单剪视频
+    weight: 2
+    active: [afternoon, evening, late_night]
+    rate: [25, 50]
+    pay: 一条几十块，看甲方心情
+    doing:
+      afternoon: ["在改一条甲方改了三遍的视频", "在等视频导出"]
+      evening: ["在赶一条明早要交的片子", "在对着时间线发呆"]
+      late_night: ["在熬夜赶稿", "在等甲方回消息"]
+  - id: event
+    label: 去展会做兼职
+    weight: 1
+    active: [morning, noon, afternoon]
+    rate: [25, 32]
+    pay: 一天两百，站一天
+    doing:
+      morning: ["在展会门口做签到", "在展会布展搬东西"]
+      noon: ["在后台吃盒饭", "在后台歇五分钟"]
+      afternoon: ["在展台前发资料", "在展台前陪笑"]
+  - id: rest
+    label: 休息，没排到活
+    weight: 1
+    active: []
+    doing: {}
+
+# what she does when she is not on a gig
+idle_doing:
+  late_night: ["窝在被子里刷手机", "在躺着刷接单群", "在泡面", "在看没营养的视频"]
+  dawn: ["在床上缓神", "在跟被窝告别", "在看今天有没有活"]
+  morning: ["在家刷接单群找日结", "在床上赖着", "在楼下买早饭"]
+  noon: ["在楼下吃盖饭", "在家点外卖", "在家躺着"]
+  afternoon: ["在家躺着刷手机", "在投简历顺便刷短视频", "在咖啡店蹭空调"]
+  rush_eve: ["在煮面", "在回家的地铁上", "在超市等打折"]
+  evening: ["在沙发上瘫着", "在跟麻薯玩", "在刷剧"]
+
+# random interruptions: each is checked once per turn, first hit wins.
+# `when` is evaluated over the blackboard; rules/life.yaml reacts to life.event.
+events:
+  - id: battery_low
+    when: { life.battery: { lt: 12 } }
+    chance: 1.0
+    cooldown: 40
+  - id: order_ping
+    when: { life.gig: delivery, life.on_gig: true }
+    chance: 0.22
+    cooldown: 6
+  - id: stomach
+    when: { life.hunger: { gt: 0.75 } }
+    chance: 0.4
+    cooldown: 14
+  - id: mom_call
+    chance: 0.035
+    cooldown: 40
+  - id: gig_msg
+    chance: 0.08
+    cooldown: 14
+  - id: cat_chaos
+    when: { life.on_gig: false }
+    chance: 0.05
+    cooldown: 20

@@ -6,7 +6,7 @@
 #   high trust    -> ask why the user suddenly brought this up
 #   bad mood      -> brush off or go silent
 #   good mood     -> playful tease
-#   otherwise     -> the diegetic shrug: "我就是个收银的"
+#   otherwise     -> the diegetic shrug: "我就是个打零工的"
 rules:
   - id: ood_default
     when: { user.ood: true }
@@ -28,8 +28,8 @@ rules:
     when: { user.ood: true, user.is_question: true }
     say:
       - "#ood_deflect#"
-      - "你问我我问谁，我就是个收银的"
-      - "这个得去问上网的人，我手机电量只剩百分之十五，不敢查"
+      - "你问我我问谁，我就是个打零工的"
+      - "这个得去问别人，我手机电量{battery_pct}，不敢查"
   - id: ood_playful
     bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.mood: { gt: 0.25 } }

@@ -13,7 +13,7 @@ from nightshift.server import serve
 
 from conftest import BANNED, force
 
-FILLER = ["几点了", "你叫什么名字", "外面下雨了吗", "你们家什么好吃", "你几点下班", "你累不累", "你住哪"]
+FILLER = ["几点了", "你叫什么名字", "外面下雨了吗", "你吃什么", "你忙完了吗", "你累不累", "你住哪"]
 
 
 def say(engine, sid, text):
@@ -260,7 +260,7 @@ def test_messages_carry_human_timing(engine):
 def test_help_requests_are_answered_in_world(engine):
     r = say(engine, "s", "你能帮我写一段代码吗")
     assert r.analysis.speech_act == "help"
-    assert any(w in r.text for w in ("收银", "炸鸡", "点餐"))
+    assert any(w in r.text for w in ("打零工", "跑腿", "接单"))
 
 
 def test_virtual_clock_advances_and_is_used(engine):
@@ -268,15 +268,15 @@ def test_virtual_clock_advances_and_is_used(engine):
     r = say(engine, "s", "几点了")
     assert r.rule_id == "ask_time"
     assert "点" in r.text
-    r2 = say(engine, "s", "你几点下班")
-    assert "下班" in r2.text or "六点" in r2.text
+    r2 = say(engine, "s", "你今天几点收工")
+    assert r2.rule_id == "ask_wrap_up"
 
 
 # ------------------------------------------------------------------ fuzz: robustness
 def test_fuzz_always_answers_without_banned_text(pack):
     import random
     corpus = ["你好", "嗯", "哦", "?", "。。。", "", "  ", "哈哈哈哈", "我叫阿强", "我的显示器坏了", "你是谁",
-              "来两份鸡块", "好烦", "老板让我加班", "再见", "hello", "量子力学", "你喜欢我吗", "你是机器人吗",
+              "来两份炸鸡", "好烦", "老板让我加班", "再见", "hello", "量子力学", "你喜欢我吗", "你是机器人吗",
               "傻逼", "谢谢", "对不起", "我刚升职了", "人生的意义是什么", "我最近睡不着", "外面下雨了",
               "我爸妈催我结婚", "呵呵真棒", "哈哈", "好吧", "a" * 120, "我想吃泡面", "你猜我是谁"]
     rng = random.Random(0)
@@ -340,17 +340,17 @@ def test_packaging_ships_sql_schema():
     assert "data/*.sql" in text and "data/rules/*.yaml" in text
 
 
-def test_time_based_rules_fire_near_end_of_shift(pack):
-    seen_progress, seen_off = False, False
-    for seed in range(40):
+def test_life_driven_rules_fire(pack):
+    """Body/time state leaks into the chat: hunger, night remarks, earned money."""
+    seen = set()
+    for seed in range(60):
         e = ChatEngine(pack, seed=seed)
-        force(e, "s", **{"time.minutes": 300.0})
-        for t in ["几点了啊", "你叫什么", "外面下雨吗"]:
+        force(e, "s", **{"life.hunger": 0.9, "time.minutes": 120.0})
+        for t in ["几点了啊", "你叫什么", "外面下雨吗", "我今天去了趟公园"]:
             r = say(e, "s", t)
-            seen_progress |= r.append_id == "shift_progress_append"
-        force(e, "o", **{"time.minutes": 362.0})
-        seen_off |= say(e, "o", "你怎么样").rule_id == "off_shift_main"
-    assert seen_progress and seen_off
+            seen.update([r.append_id, r.rule_id, r.interrupt_id])
+    assert {"hungry_append", "night_remark_append"} & seen
+    assert "ev_stomach" in seen
 
 
 def test_first_ack_is_light_and_later_acks_are_noticed(engine):
@@ -360,8 +360,8 @@ def test_first_ack_is_light_and_later_acks_are_noticed(engine):
     assert r.rule_id.startswith("ack_cold") or r.rule_id.startswith("cb_cold")
 
 
-def test_menu_words_without_verbs_are_not_orders(engine):
-    r = say(engine, "s", "冰淇淋机坏了吗")
-    assert r.rule_id == "ice_machine_talk"
-    r = say(engine, "t", "你们有鸡腿堡吗")
-    assert r.rule_id == "menu_ask"
+def test_gig_words_are_not_small_talk(engine):
+    r = say(engine, "s", "外卖被差评了好烦")
+    assert r.analysis.speech_act == "complain"
+    r = say(engine, "t", "你一个月能赚多少")
+    assert r.rule_id.startswith("income_q")

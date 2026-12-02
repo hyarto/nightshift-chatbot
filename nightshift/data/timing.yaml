@@ -27,3 +27,6 @@ typos:                # wrong -> right is shown as "*right" in a follow-up bubbl
   但是: 但时
   必须: 必需
   再说: 在说
+
+away_ms: [20000, 90000]             # how long "@@" (walked away) lasts before she is back
+busy_factor: 1.6                    # first-bubble delay multiplier while she is on a gig

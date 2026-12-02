@@ -31,6 +31,8 @@ class HumanPlanner:
         self.typo_chance = c.get("typo_chance", 0.0)
         self.typos: Dict[str, str] = c.get("typos", {})
         self.strip_period = c.get("strip_period_chance", 0.85)
+        self.away_ms = c.get("away_ms", [20000, 90000])        # how long she is gone ("@@")
+        self.busy_factor = float(c.get("busy_factor", 1.6))    # slower replies while on a gig
 
     # -- text shaping
     def _auto_split(self, part: str) -> List[str]:
@@ -75,7 +77,11 @@ class HumanPlanner:
         raw = [p.strip() for p in text.split("||") if p.strip()]
         chunks: List[Tuple[str, str]] = []
         for part in raw:
-            if "~~" in part:
+            if "@@" in part:   # she walks away; the rest comes after a long pause
+                a, b = part.split("@@", 1)
+                chunks += [(c, "normal") for c in self._auto_split(a.strip())] if a.strip() else []
+                chunks += [(b.strip(), "away_return")]
+            elif "~~" in part:
                 a, b = part.split("~~", 1)
                 chunks += [(a.strip(), "normal"), (b.strip(), "repair")]
             else:
@@ -93,6 +99,8 @@ class HumanPlanner:
                 continue
             if not msgs:
                 delay = _rng_range(self.rng, self.think) + int(ctx.get("user_len", 0)) * self.read_ms_per_char
+            elif kind == "away_return":
+                delay = _rng_range(self.rng, self.away_ms)
             elif kind == "repair":
                 delay = _rng_range(self.rng, self.repair_pause)
             elif kind == "correction":
@@ -103,6 +111,8 @@ class HumanPlanner:
             typing = len(txt) / t["cps"] * 1000 * jitter * speed
             if kind == "correction":
                 typing *= 0.5
+            if i == 0 and ctx.get("busy"):
+                delay *= self.busy_factor
             msgs.append(Message(txt, int(delay * speed), int(max(t["min_ms"] if kind != "correction" else 300,
                                                                     min(t["max_ms"], typing))), kind))
         return msgs

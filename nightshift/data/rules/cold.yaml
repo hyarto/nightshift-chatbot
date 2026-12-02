@@ -35,8 +35,8 @@ rules:
     when: { user.latin: true }
     bonus: 1.5
     say:
-      - "你突然说英文，我这英语还停留在菜单水平"
-      - "emmm 我只会 combo 和 take away"
+      - "你突然说英文，我这英语还停留在四级水平"
+      - "emmm 我只会 ok 和 thank you，还是外卖客户教的"
 
   # ---- ack ("嗯", "哦"): the conversation cools down
   - id: ack_first
@@ -50,13 +50,13 @@ rules:
     say:
       - "你怎么就嗯了"
       - "怎么了，聊着聊着没话了"
-      - "嗯是什么意思，困了还是不想聊了？"
+      - "嗯是什么意思，忙吗还是不想聊了？"
   - id: ack_cold_low_patience
     when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     say:
       - "……"
       - "嗯。"
-      - "你是不是困了"
+      - "你是不是在忙"
   - id: ack_cold_pull
     group: agenda
     when: { user.act: ack, conv.cold_streak: { gte: 3 } }
@@ -67,7 +67,7 @@ rules:
   - id: ack_cold_trust
     when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
     say:
-      - "你今天是不是不太想说话？没事，我陪你待着"
+      - "你今天是不是不太想说话？没事，我陪你待着，我反正也没什么事"
       - "怎么了，心情不好？"
   - id: short_answer_after_question
     when: { conv.expect: user_name, user.act: ack }

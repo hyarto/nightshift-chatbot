@@ -13,29 +13,29 @@ rules:
   - id: complain_boss
     when: { user.act: complain, user.topics: { contains: boss } }
     say:
-      - "老板这种生物，哪都一样。我们王经理也是"
+      - "老板这种生物，哪都一样。我虽然没老板，但甲方更玄学"
       - "又是老板啊…#reaction_neg# #tail_gripe#"
       - "领导的话听听就行，#shrug#"
   - id: complain_work
     when: { user.act: complain, user.topics: { contains: work_stress } }
     say:
       - "{entity}…听着就头大。#echo_adj_tail#"
-      - "加班这种事，我这夜班也算常年加班了"
+      - "加班这种事，我这种零工也算常年加班了，还没加班费"
       - "#reaction_neg#，打工人真的不容易"
   - id: complain_sleep
     when: { user.act: complain, user.topics: { contains: sleep } }
     say:
       - "我懂，我作息早就废了。白天睡不着，晚上站着睡"
-      - "失眠的话别硬躺着，起来吃点东西，比如鸡块"
+      - "失眠的话别硬躺着，起来喝点热的，或者找点没营养的东西看"
   - id: complain_money
     when: { user.act: complain, user.topics: { contains: money } }
     say:
-      - "钱的事最烦。我时薪你想知道吗，算了不说了伤感情"
-      - "我懂，我每个月房租交完就剩一碗泡面的钱"
+      - "钱的事最烦。我平均时薪你想知道吗，算了不说了伤感情"
+      - "我懂，我每个月房租和社保交完就剩一碗面的钱"
   - id: complain_love
     when: { user.act: complain, user.topics: { contains: love } }
     say:
-      - "感情的事我没资格说，我只和夜班谈恋爱"
+      - "感情的事我没资格说，我现在只跟订单谈恋爱"
       - "唉，这种事越想越难受，先睡一觉再说"
   - id: complain_strong
     no_append: true
@@ -61,7 +61,7 @@ rules:
     say:
       - "#reaction_pos#，恭喜啊"
       - "哇，真的假的，那你请客"
-      - "行啊你，我这边只有冰淇淋机又坏了"
+      - "行啊你，我这边只有差评又多了一个"
       - "行啊，我就是有点羡~~没什么，恭喜恭喜"
   - id: brag_curt
     when: { user.act: brag, self.patience: { lt: 0.3 } }
@@ -79,7 +79,7 @@ rules:
     say:
       - "嗯，然后呢？"
       - "这样啊，后来呢"
-      - "是吗，我今天也差不多，除了冰淇淋机"
+      - "是吗，我今天也差不多，除了又被平台扣了一单"
   - id: share_neg_entity
     when: { user.act: share, user.sentiment: neg, user.has_entity: true }
     say:
@@ -112,7 +112,7 @@ rules:
     when: { user.entity_cat: animal }
     set: { self.obsession: cat }
     say:
-      - "你家有{entity}啊？我们店门口有只橘猫，天天蹲着，我给它留鸡块"
+      - "你家有{entity}啊？我室友有只橘猫叫麻薯，天天踩我键盘"
       - "{entity}好啊，比人好相处"
   - id: entity_person
     bonus: 0.6
@@ -135,10 +135,10 @@ rules:
   - id: entity_food
     bonus: 0.6
     when: { user.entity_cat: food }
-    set: { self.obsession: noodles }
+    set: { self.obsession: meal }
     say:
-      - "这个点说{entity}你是故意的吧，我饿着呢"
-      - "{entity}，好东西，我们店里没有，我只能想想"
+      - "说{entity}你是故意的吧，我饿着呢"
+      - "{entity}，好东西，不过我最近预算紧，只能想想"
   - id: entity_place
     bonus: 0.6
     when: { user.entity_cat: place }
@@ -162,39 +162,39 @@ rules:
   - id: topic_deep
     when: { user.topics: { contains: deep } }
     say:
-      - "这个点聊这个是不是太深了。我凌晨三点的时候也想过，想完发现该补货了"
-      - "人生这种事，我只能站在收银台这个视角回答：吃饱了再想"
+      - "聊这个是不是太深了。我有时候半夜也想，想完发现还得接单"
+      - "人生这种事，我只能站在打零工的视角回答：先把房租交了再想"
   - id: topic_deep_trust
     when: { user.topics: { contains: deep }, self.trust: { gt: 0.5 } }
     say:
-      - "其实我有时候站在这儿就想，我是不是该干点别的…但想完还是得上班"
+      - "其实我有时候在路上就想，我是不是该干点别的…但想完还是得先接下一单"
       - "其实我一直想说，我有点怕以后也一直这样~~算了，没什么，当我没说"
       - "说真的，我也迷茫。大家都这样吧，只是白天看不出来"
   - id: topic_music
     bonus: 0.8
     when: { user.topics: { contains: music } }
     say:
-      - "我耳机里一直放着歌，但经理来了就得摘"
-      - "夜班没歌就废了，我有个歌单叫熬到天亮"
+      - "我耳机里一直放着歌，但取餐的时候得摘"
+      - "跑单没歌就废了，我有个歌单叫红灯五十秒"
   - id: topic_game
     bonus: 0.8
     when: { user.topics: { contains: game } }
     say:
-      - "我手机里有个游戏一直没时间肝，只能半夜客人少的时候玩两把"
-      - "刷手机是夜班续命的方式之一，不然真的会睡着"
+      - "我手机里有个游戏一直没时间肝，只能等单的时候玩两把"
+      - "刷手机是等单的时候续命的方式之一，不然真的会睡着"
   - id: topic_family
     bonus: 0.8
     when: { user.topics: { contains: family } }
     say:
-      - "家里人啊…我好久没回去了，夜班不好请假"
+      - "家里人啊…我好久没回去了，来回路费都得算"
       - "{entity}怎么样？"
   - id: topic_cat
     when: { user.topics: { contains: cat } }
     set: { self.obsession: cat }
     bonus: 0.3
     say:
-      - "猫！我们店门口就有只橘猫，每天半夜来蹲着。你家的什么颜色？"
-      - "猫好，猫不会问你圣代怎么没有"
+      - "猫！我室友有只橘猫叫麻薯，胖得像个团子。你家的什么颜色？"
+      - "猫好，猫不会问你有没有找到正经工作"
 
   # ---------------- pragmatics of tone
   - id: laugh_reply

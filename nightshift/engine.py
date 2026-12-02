@@ -18,6 +18,7 @@ from .blackboard import Blackboard
 from .config import DataPack, load_pack
 from .grammar import Grammar
 from .interfaces import Analysis, Reply
+from .life import Life
 from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
@@ -27,7 +28,7 @@ from .timing import HumanPlanner
 
 class ChatEngine:
     def __init__(self, pack: Union[DataPack, str, Path, None] = None, db_path: str = ":memory:",
-                 seed: Optional[int] = None) -> None:
+                 seed: Optional[int] = None, realtime: bool = False) -> None:
         self.pack = pack if isinstance(pack, DataPack) else load_pack(pack)
         self.rng = random.Random(seed)
         p = self.pack
@@ -38,7 +39,8 @@ class ChatEngine:
         self.grammar = Grammar(g.get("symbols", {}), self.rng,
                                penalty=g.get("repeat_penalty", 0.2), window=g.get("penalty_window", 8))
         self.planner = HumanPlanner(p.timing, self.rng)
-        self.agenda = Agenda(p.persona, self.rng)
+        self.agenda = Agenda(p.persona, self.rng, realtime=realtime)
+        self.life = Life(p.life, self.rng)
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
@@ -48,7 +50,7 @@ class ChatEngine:
     def _load(self, sid: str) -> Dict[str, Any]:
         st = self.storage.load_session(sid)
         if st is None:
-            st = {"bb": self.agenda.initial_state(), "grammar": {}, "expect": None,
+            st = {"bb": {**self.agenda.initial_state(), **self.life.initial_state()}, "grammar": {}, "expect": None,
                   "entrain": {}, "last_text": "", "opened": False}
         return st
 
@@ -74,6 +76,7 @@ class ChatEngine:
         if bb.get("flag.user_name"):
             s["user_name"] = bb.get("flag.user_name")
         s.update(self.agenda.time_slots(bb))
+        s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
         return {k: v for k, v in s.items() if v}
 
@@ -85,6 +88,8 @@ class ChatEngine:
             bb = Blackboard(st["bb"], self.agenda.bounds)
             usage = self.storage.load_usage(sid)
             self.agenda._advance_clock(bb)
+            self.life.step(bb, 0)
+            bb.set("conv.opened", True)
             m = self.rules.select(bb, "open", usage, 0)
             a = Analysis(text="")
             slots = self._slots(bb, a, st, 0)
@@ -138,6 +143,7 @@ class ChatEngine:
 
         # 3. private agenda: patience / trust / mood, clock, obsession
         self.agenda.step(bb)
+        self.life.step(bb, turn)
 
         # 4. rule selection (main channel, then optional append channel)
         touched = []
@@ -172,6 +178,18 @@ class ChatEngine:
                     used_cb |= am.rule.callback
                     parts.append(atext)
                     append_id = am.rule.id
+        # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
+        interrupt_id = None
+        if bb.get("life.event", "none") != "none" and parts and not (rule and rule.silent):
+            im = self.rules.select(bb, "interrupt", usage, turn)
+            if im:
+                itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
+                if itext:
+                    apply_effects(bb, im.rule.set, im.rule.add)
+                    usage.touch(im.rule, turn)
+                    touched += [im.rule.id]
+                    parts.insert(0, itext)
+                    interrupt_id = im.rule.id
         if used_cb and cb:
             self.memory.mark_called(sid, cb["id"], turn)
             st["cb_entity"] = cb["entity"]
@@ -179,7 +197,7 @@ class ChatEngine:
         silent = bool(rule and rule.silent)
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
-            "patience": bb.get("self.patience", 0.7)})
+            "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False)})
 
         # 5. persist
         bb.set("conv.last_act", a.speech_act)
@@ -189,8 +207,8 @@ class ChatEngine:
         self.storage.save_usage(sid, usage, touched)
         self.storage.log_turn(sid, turn, "user", text, meta={"act": a.speech_act, "sent": a.sentiment})
         self.storage.log_turn(sid, turn, "bot", "||".join(m.text for m in msgs) or "(silent)", rule_id,
-                              meta={"append": append_id})
-        return Reply(msgs, silent=silent, rule_id=rule_id, append_id=append_id, analysis=a, debug={
+                              meta={"append": append_id, "interrupt": interrupt_id})
+        return Reply(msgs, silent=silent, rule_id=rule_id, append_id=append_id, interrupt_id=interrupt_id, analysis=a, debug={
             "score": match.score if match else 0, "runners_up": match.runners_up if match else [],
             "patience": round(bb.get("self.patience", 0), 2), "trust": round(bb.get("self.trust", 0), 2),
             "mood": round(bb.get("self.mood", 0), 2), "obsession": bb.get("self.obsession"),

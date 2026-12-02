@@ -10,7 +10,7 @@ def nlu(pack):
 
 @pytest.mark.parametrize("text,act", [
     ("你好", "greet"), ("再见啦", "bye"), ("谢谢你", "thanks"), ("对不起", "apology"),
-    ("你是机器人吗", "probe_bot"), ("你是真人吗？", "probe_bot"), ("来一份圣代", "order"),
+    ("你是机器人吗", "probe_bot"), ("你是真人吗？", "probe_bot"), ("周末要不要出来见个面", "invite"),
     ("你这个傻逼", "insult"), ("我刚升职了", "brag"), ("好累好烦", "complain"),
     ("嗯", "ack"), ("哦哦", "ack"), ("呵呵，真是好样的", "snark"), ("几点了", "question"),
     ("我今天去逛了一下公园", "share"), ("你喜欢我吗", "tease"),
@@ -20,7 +20,7 @@ def test_speech_acts(nlu, text, act):
 
 
 def test_greet_only_when_short(nlu):
-    assert nlu.analyze("你好，请问你们几点下班，我想算算时间").speech_act != "greet"
+    assert nlu.analyze("你好，请问你今天几点收工，我想算算时间").speech_act != "greet"
 
 
 def test_sentiment_and_negation(nlu):

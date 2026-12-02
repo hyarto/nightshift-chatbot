@@ -1,0 +1,52 @@
+# Interruptions from the little world in life.yaml (events are rolled by nightshift/life.py).
+# `@@` = she walks away and comes back minutes later (the planner inserts a long pause).
+# Channel `interrupt` is spoken FIRST, then (after the pause) the normal answer to what the user said:
+# a real person drops the chat when the phone pings, comes back, and still answers your question.
+rules:
+  - id: ev_battery_low
+    channel: interrupt
+    when: { life.event: battery_low, user.act: { nin: [bye, insult, probe_bot] } }
+    set: { life.battery: 65 }
+    say:
+      - "啊，我手机只剩{battery_pct}了，我去找个插座@@回来了，充上了"
+      - "等下，手机要关机了，我去充电@@回来了，插上了，刚才聊到哪了"
+  - id: ev_order_ping
+    channel: interrupt
+    when: { life.event: order_ping, user.act: { nin: [bye, insult, probe_bot] } }
+    add: { life.earned: 7, self.mood: 0.02 }
+    say:
+      - "等一下，来单了@@回来了，刚接了一单"
+      - "啊我这边来单了，先抢一下，一会儿聊@@回来了，抢到了，还是个远单"
+      - "稍等，派单了，不接就超时@@回来了，送完了，才五块钱"
+  - id: ev_stomach
+    channel: interrupt
+    when: { life.event: stomach, user.act: { nin: [bye, insult, probe_bot] } }
+    set: { life.hunger: 0.1 }
+    say:
+      - "不行我饿得肚子叫了，我去煮个面@@回来了，吃了两口，好多了"
+      - "等一下，我先吃点东西，再不吃要晕了@@回来了，吃完了，满血复活"
+  - id: ev_mom_call
+    channel: interrupt
+    when: { life.event: mom_call, user.act: { nin: [bye, insult, probe_bot] } }
+    add: { self.mood: -0.08, self.money_stress: 0.05 }
+    say:
+      - "啊，我妈打电话来了，等我一下@@回来了，被问了二十分钟有没有找到正经工作"
+      - "我妈来电话了，不接她会一直打@@回来了，接完了，一句话总结：不放心"
+
+  # --- asides: she says it while still chatting (append channel)
+  - id: ev_gig_msg
+    channel: append
+    when: { life.event: gig_msg, user.act: { nin: [bye, insult, probe_bot] } }
+    group: aside
+    group_cooldown: 6
+    say:
+      - "诶群里有个明天的日结，我先看看"
+      - "接单群里跳出来一个活，我手痒了一下"
+  - id: ev_cat_chaos
+    channel: append
+    when: { life.event: cat_chaos, user.act: { nin: [bye, insult, probe_bot] } }
+    group: aside
+    group_cooldown: 6
+    say:
+      - "麻薯趴到我腿上了，我打字可能会有点怪"
+      - "室友的猫在我脚边打滚，我动不了了"

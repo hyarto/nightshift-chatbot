@@ -3,9 +3,10 @@ rules:
   - id: pull_append
     channel: append
     when:
+      conv.turn: { gt: 2 }
       self.patience: { gt: 0.35 }
       self.mood: { gt: -0.4 }
-      user.act: { nin: [bye, greet, insult, thanks, apology] }
+      user.act: { nin: [bye, greet, insult, thanks, apology, complain, brag, probe_bot, invite, tease] }
     chance: 0.3
     group: agenda
     group_cooldown: 4
@@ -15,9 +16,10 @@ rules:
   - id: pull_trust_append
     channel: append
     when:
+      conv.turn: { gt: 2 }
       self.trust: { gt: 0.5 }
       self.patience: { gt: 0.35 }
-      user.act: { nin: [bye, greet, insult, thanks, apology] }
+      user.act: { nin: [bye, greet, insult, thanks, apology, complain, brag, probe_bot, invite, tease] }
     chance: 0.4
     group: agenda
     group_cooldown: 4
@@ -26,15 +28,33 @@ rules:
       - "#pull#"
       - "#pull#"
       - "#pull#||你听我吐槽没事吧？"
-  - id: shift_progress_append
+  - id: money_progress_append
     channel: append
-    when: { time.minutes_to_off: { lt: 100, gt: 0 }, user.act: { nin: [bye, insult] } }
+    when: { life.on_gig: true, life.earned: { gt: 60 }, user.act: { nin: [bye, insult] } }
     chance: 0.3
-    group: shift
+    group: progress
     group_cooldown: 8
     say:
-      - "话说还有{off_in}我就解放了"
-      - "还有{off_in}，我已经在想下班吃什么了"
+      - "话说我今天{gig_label}，已经赚了{earned_text}了，比昨天强点"
+      - "今天{earned_text}到手了，离目标还差一截"
+  - id: hungry_append
+    channel: append
+    when: { life.hunger: { gt: 0.6 }, user.act: { nin: [bye, insult] } }
+    chance: 0.3
+    group: body
+    group_cooldown: 8
+    say:
+      - "我有点饿了，刚才光顾着忙"
+      - "我这会儿肚子在叫，但是得省着吃"
+  - id: night_remark_append
+    channel: append
+    when: { time.is_night: true, user.act: { nin: [bye, insult] } }
+    chance: 0.25
+    group: dawn
+    group_cooldown: 10
+    say:
+      - "这个点了我居然还没睡，作息又完蛋了"
+      - "夜里最安静了，我有时候觉得这是一天里唯一属于我的时间"
   - id: dawn_remark_append
     channel: append
     when: { time.period: dawn, user.act: { nin: [bye, insult] } }
@@ -42,12 +62,5 @@ rules:
     group: dawn
     group_cooldown: 10
     say:
-      - "天快亮了，我都能闻到早班的人带来的早饭味了"
-      - "窗外开始有点灰蓝色了，这一刻是夜班最舒服的时候"
-  - id: off_shift_main
-    when: { time.off_shift: true }
-    bonus: 0.2
-    cooldown: 6
-    say:
-      - "我其实已经下班了，在等早班的人来交接，你还要聊就聊"
-      - "六点过了…我现在是自由身，说吧"
+      - "天快亮了，我今天还有活，不能睡"
+      - "刚醒的时候总觉得，今天会不会不一样，然后看看接单群，还是一样"

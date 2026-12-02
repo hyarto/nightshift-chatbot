@@ -6,6 +6,7 @@ Everything numeric is declared in persona.yaml (``initial``, ``bounds``,
 """
 from __future__ import annotations
 
+import datetime as _dt
 import random
 from typing import Any, Dict, List, Optional
 
@@ -65,10 +66,26 @@ def duration_text(mins: float) -> str:
     return f"{'两' if h == 2 else num2cn(h)}个小时左右"
 
 
+_DEFAULT_PERIODS = [[0, "late_night"], [5, "dawn"], [8, "morning"], [11, "noon"],
+                    [14, "afternoon"], [17, "rush_eve"], [20, "evening"], [23, "late_night"]]
+
+
+def period_of(hour: int, periods: Any = None) -> str:
+    """Name of the part of the day an hour belongs to (table: persona.clock.periods)."""
+    table = sorted(periods or _DEFAULT_PERIODS, key=lambda x: x[0])
+    name = table[-1][1]
+    for h, n in table:
+        if hour >= h:
+            name = n
+    return name
+
+
 class Agenda:
-    def __init__(self, persona: Dict[str, Any], rng: Optional[random.Random] = None) -> None:
+    def __init__(self, persona: Dict[str, Any], rng: Optional[random.Random] = None,
+                 realtime: bool = False) -> None:
         self.p = persona
         self.rng = rng or random.Random()
+        self.realtime = realtime
         a = persona.get("agenda", {})
         self.obsessions: List[str] = [o["id"] for o in a.get("obsessions", [])]
         self.labels: Dict[str, str] = {o["id"]: o.get("label", o["id"]) for o in a.get("obsessions", [])}
@@ -88,10 +105,9 @@ class Agenda:
         if self.obsessions:
             st["self.obsession"] = self.obsessions[0]
             st["self.obsession_pulls"] = 0
-        lo, hi = self.clock.get("start_range", ["01:00", "03:00"])
+        lo, hi = self.clock.get("start_range", ["08:00", "23:00"])
         tm = lambda s: int(s.split(":")[0]) * 60 + int(s.split(":")[1])
-        st["time.minutes"] = float(self.rng.randint(tm(lo), tm(hi)))
-        st["time.off_minutes"] = float(tm(self.clock.get("off_work", "06:00")))
+        st["time.minutes"] = float(self._wall_minutes() if self.realtime else self.rng.randint(tm(lo), tm(hi)))
         st["conv.turn"] = 0
         st["conv.cold_streak"] = 0
         return st
@@ -111,15 +127,22 @@ class Agenda:
         self._advance_clock(bb)
         self._rotate(bb)
 
+    def _wall_minutes(self) -> float:
+        now = _dt.datetime.now()
+        return float(now.hour * 60 + now.minute)
+
     def _advance_clock(self, bb: Blackboard) -> None:
-        lo, hi = self.clock.get("minutes_per_turn", [2, 6])
-        bb.add("time.minutes", self.rng.randint(lo, hi))
+        """Virtual clock (a few minutes per user turn) or, with ``realtime``, the wall clock."""
+        if self.realtime:
+            bb.set("time.minutes", self._wall_minutes())
+        else:
+            lo, hi = self.clock.get("minutes_per_turn", [2, 6])
+            bb.set("time.minutes", (bb.get("time.minutes", 0.0) + self.rng.randint(lo, hi)) % 1440)
         m = bb.get("time.minutes", 0.0)
-        off = bb.get("time.off_minutes", 360.0)
-        bb.set("time.hour", int(m // 60) % 24)
-        bb.set("time.period", "late_night" if m < 240 else "dawn" if m < off else "morning")
-        bb.set("time.minutes_to_off", max(0, int(off - m)))
-        bb.set("time.off_shift", m >= off)
+        hour = int(m // 60) % 24
+        bb.set("time.hour", hour)
+        bb.set("time.period", period_of(hour, self.clock.get("periods")))
+        bb.set("time.is_night", hour >= 23 or hour < 5)
 
     def _rotate(self, bb: Blackboard) -> None:
         if not self.obsessions:
@@ -133,11 +156,7 @@ class Agenda:
     # -- slot helpers
     def time_slots(self, bb: Blackboard) -> Dict[str, str]:
         m = bb.get("time.minutes", 0.0)
-        slots = {"time_text": clock_text(m), "time_vague": clock_vague(m)}
-        left = bb.get("time.minutes_to_off", 0)
-        if left > 0:
-            slots["off_in"] = duration_text(left)
-        return slots
+        return {"time_text": clock_text(m), "time_vague": clock_vague(m)}
 
     def obsession_slots(self, bb: Blackboard) -> Dict[str, str]:
         o = bb.get("self.obsession")

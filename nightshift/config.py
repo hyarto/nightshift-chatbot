@@ -23,7 +23,9 @@ DEFAULT_PACK = Path(__file__).parent / "data"
 
 KNOWN_SLOTS = {
     "entity", "entity_cat", "echo_catch", "echo_adj", "callback_entity", "callback_cat",
-    "user_name", "time_vague", "time_text", "off_in", "obsession", "obsession_label",
+    "user_name", "time_vague", "time_text", "obsession", "obsession_label",
+    # life layer (life.py)
+    "gig_label", "gig_pay", "doing", "earned_text", "battery_pct",
 }
 
 
@@ -38,6 +40,7 @@ class DataPack:
     lexicon: Lexicon
     grammar: Dict[str, Any]
     timing: Dict[str, Any]
+    life: Dict[str, Any] = field(default_factory=dict)
     rules: List[Rule] = field(default_factory=list)
 
 
@@ -66,6 +69,7 @@ def load_pack(path: Union[str, Path, None] = None, validate: bool = True) -> Dat
         lexicon=Lexicon.from_xml(str(root / "lexicon.xml")),
         grammar=_yaml(root / "grammar.yaml"),
         timing=_yaml(root / "timing.yaml"),
+        life=_yaml(root / "life.yaml") if (root / "life.yaml").exists() else {},
         rules=rules,
     )
     if validate:

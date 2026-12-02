@@ -74,7 +74,7 @@ class Message:
     text: str
     delay_ms: int = 0  # pause before the typing indicator starts
     typing_ms: int = 0  # how long the typing indicator is shown
-    kind: str = "normal"  # normal | repair | correction
+    kind: str = "normal"  # normal | repair | correction | away_return | recall
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -86,6 +86,7 @@ class Reply:
     silent: bool = False
     rule_id: Optional[str] = None
     append_id: Optional[str] = None
+    interrupt_id: Optional[str] = None
     analysis: Optional[Analysis] = None
     debug: Dict[str, Any] = field(default_factory=dict)
 
@@ -101,6 +102,7 @@ class Reply:
         if debug:
             out["rule_id"] = self.rule_id
             out["append_id"] = self.append_id
+            out["interrupt_id"] = self.interrupt_id
             out["debug"] = self.debug
         return out
 

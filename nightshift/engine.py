@@ -114,11 +114,14 @@ class ChatEngine:
         bb.update(a.to_blackboard())
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
-        cold = a.speech_act in ("ack",) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
+        cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
         bb.set("conv.expect", st.get("expect") or "none")
         st["expect"] = None
+        # did the user answer the callback, or start something new?
+        cb_prev = st.get("cb_entity") or ""
+        bb.set("user.new_topic", bool(a.entities) and not (cb_prev and cb_prev in a.text))
         if a.name:
             bb.set("flag.user_name", a.name)
         if a.echo_catch:
@@ -171,6 +174,7 @@ class ChatEngine:
                     append_id = am.rule.id
         if used_cb and cb:
             self.memory.mark_called(sid, cb["id"], turn)
+            st["cb_entity"] = cb["entity"]
 
         silent = bool(rule and rule.silent)
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {

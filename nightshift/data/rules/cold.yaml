@@ -57,6 +57,7 @@ rules:
       - "嗯。"
       - "你是不是困了"
   - id: ack_cold_pull
+    group: agenda
     when: { user.act: ack, conv.cold_streak: { gte: 2 } }
     add: { self.obsession_pulls: 1 }
     say:

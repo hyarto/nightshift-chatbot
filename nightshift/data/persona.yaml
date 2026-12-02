@@ -81,7 +81,7 @@ dynamics:
 
 # The hidden agenda: topics the character keeps dragging the chat back to.
 agenda:
-  pulls_before_rotate: 3
+  pulls_before_rotate: 2
   obsessions:
     - { id: ice_machine, label: 冰淇淋机 }
     - { id: manager,     label: 王经理 }
@@ -101,7 +101,7 @@ memory:
   min_age: 5          # turns before an entity is "due" for a polite callback
   cold_min_age: 3     # earliest when the user goes cold ("嗯"/"哦")
   expire_age: 40
-  min_weight: 0.3
+  min_weight: 0.7   # weather / food / places are not worth a callback
   neg_boost: 1.5
 
 entrain:

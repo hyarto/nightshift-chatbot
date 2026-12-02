@@ -26,6 +26,8 @@ class EpisodicMemory:
         self.neg_boost = float(c.get("neg_boost", 1.5))
 
     def remember(self, session_id: str, turn: int, analysis: Analysis) -> None:
+        if analysis.is_question:
+            return  # "你们老板凶吗" is about the bot's world, not a story of the user's
         sent = "neg" if analysis.sentiment == "sarcastic" else analysis.sentiment
         for e in analysis.entities:
             if e.weight < self.min_weight:

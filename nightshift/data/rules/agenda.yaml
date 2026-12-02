@@ -23,8 +23,9 @@ rules:
     group_cooldown: 4
     add: { self.obsession_pulls: 1 }
     say:
+      - "#pull#"
+      - "#pull#"
       - "#pull#||你听我吐槽没事吧？"
-      - "#pull#||跟你说这些我也不嫌烦，你随意听"
   - id: shift_progress_append
     channel: append
     when: { time.minutes_to_off: { lt: 100, gt: 0 }, user.act: { nin: [bye, insult] } }

@@ -11,14 +11,14 @@ repair_pause_ms: [1500, 2800]       # pause between half sentence and "算了，
 correction_pause_ms: [500, 1100]    # pause before "*更正"
 
 split:                # long reply -> 2-3 short bubbles
-  max_len: 17
-  min_chunk: 8
-  max_parts: 3
+  max_len: 20
+  min_chunk: 9
+  max_parts: 2
   chance: 0.8
 
 strip_period_chance: 0.85           # real people rarely end chat bubbles with "。"
 
-typo_chance: 0.06
+typo_chance: 0.08
 typos:                # wrong -> right is shown as "*right" in a follow-up bubble
   觉得: 觉的
   应该: 因该

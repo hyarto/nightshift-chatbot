@@ -48,7 +48,7 @@ rules:
       - "哎，你又来啦"
       - "在呢。今晚还没人像你这么爱找我聊天"
   - id: greet_followup_ok
-    when: { conv.expect: greet_followup, user.act: [ack, share, chitchat] }
+    when: { conv.expect: greet_followup, user.act: ack }
     say:
       - "嗯嗯，那你先看看，不急"
       - "好，想好了叫我"

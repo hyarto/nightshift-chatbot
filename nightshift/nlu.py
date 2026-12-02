@@ -164,6 +164,8 @@ class LexiconAnalyzer:
                 act = "question"
             elif a.topics or a.entities:
                 act = "chitchat"
+            elif n <= 3:
+                act = "ack"  # "对吧" "是哦": too short to be out-of-domain, it is a back-channel
             else:
                 act = "ood"
         if a.sentiment == "sarcastic" and act in ("ack", "share", "chitchat", "ood", "question", "thanks"):

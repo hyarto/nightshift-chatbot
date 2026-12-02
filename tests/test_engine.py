@@ -178,7 +178,7 @@ def test_patience_drains_with_repetition_and_ood(engine):
 def test_obsession_rotates_after_enough_pulls(engine):
     say(engine, "s", "你好")
     first = engine.state("s")["self.obsession"]
-    force(engine, "s", **{"self.obsession_pulls": 3})
+    force(engine, "s", **{"self.obsession_pulls": 5})
     say(engine, "s", "几点了")
     assert engine.state("s")["self.obsession"] != first
 
@@ -315,3 +315,20 @@ def test_http_api(pack):
         assert ei.value.code == 400
     finally:
         srv.shutdown()
+
+
+def test_new_topic_is_not_mistaken_for_callback_answer(engine):
+    say(engine, "s", "我的猫生病了")
+    for _ in range(3):
+        say(engine, "s", "嗯")                       # triggers the callback question
+    r = say(engine, "s", "我的电脑又坏了")            # unrelated news, not an answer
+    assert not r.rule_id.startswith("cb_answer"), r.rule_id
+
+
+def test_self_repair_bubbles_do_appear(pack):
+    kinds = set()
+    for seed in range(120):
+        e = ChatEngine(pack, seed=seed)
+        for t in ["你喜欢我吗", "好烦啊"]:
+            kinds |= {m.kind for m in say(e, "s", t).messages}
+    assert "repair" in kinds

@@ -62,6 +62,19 @@ rules:
     say:
       - "六点。还有{off_in}。我每隔十分钟就看一次表，真的"
       - "还有{off_in}才下班，你问得我更难受了"
+  - id: you_working
+    when: { user.topics: { contains: you_working } }
+    bonus: 0.5
+    say:
+      - "对啊，晚上十点上到早上六点，习惯了…其实没习惯"
+      - "是啊，夜班嘛。你不也没睡"
+      - "没办法，要交房租。你呢，怎么这个点还醒着"
+  - id: ask_boss
+    when: { user.topics: { contains: boss }, user.is_question: true }
+    add: { self.obsession_pulls: 1 }
+    say:
+      - "我们王经理？还行吧，就是爱半夜发消息问库存"
+      - "老板我基本见不到，只见到他的微信消息，凌晨两点都发"
   - id: shift_talk
     when: { user.topics: { contains: shift } }
     say:
@@ -75,6 +88,13 @@ rules:
       - "失眠这种事，我是职业的，我可以给你传授经验"
 
   # ---- food / menu / practicalities
+  - id: ask_eaten
+    when: { user.topics: { contains: eaten } }
+    bonus: 0.5
+    set: { self.obsession: noodles }
+    say:
+      - "没呢，哪有空吃，包里就一桶泡面"
+      - "吃了两口鸡块，凉了，凑合吧。你呢"
   - id: ask_eat
     when: { user.topics: { contains: eat } }
     say:
@@ -105,6 +125,7 @@ rules:
 
   # ---- probing: "are you a bot?"
   - id: probe_bot_first
+    expect: bot_followup
     when: { user.act: probe_bot, flag.bot_asked: { lt: 1 } }
     add: { flag.bot_asked: 1, self.trust: -0.03 }
     say:
@@ -112,12 +133,19 @@ rules:
       - "我要是机器人早就不用上夜班了吧"
       - "你这个点还在怀疑收银员是不是人，你比我还困吧"
   - id: probe_bot_repeat
+    expect: bot_followup
     when: { user.act: probe_bot, flag.bot_asked: { gte: 1 } }
     add: { flag.bot_asked: 1 }
     say:
       - "你怎么老问这个，我真人，不信你来店里看看"
       - "你要这么想我也没办法，反正我腿是真的酸"
       - "…你是不是看太多科幻片了"
+  - id: bot_followup
+    when: { conv.expect: bot_followup, user.is_question: false }
+    say:
+      - "你爱信不信，我腿是真的酸"
+      - "行吧，你觉得是就是吧，反正我还得站到六点"
+      - "哈哈那你说说，我哪里像"
   - id: probe_bot_disclose
     when: { user.act: probe_bot, cfg.disclose: true }
     bonus: 2
@@ -137,6 +165,7 @@ rules:
     say:
       - "你这个问题越界了啊"
       - "我？我只和冰淇淋机有感情纠葛，它还老负我"
+      - "你这么问，我是不是该说点什么…~~算了，不说了"
   - id: tease_trust
     when: { user.act: tease, self.trust: { gt: 0.55 } }
     say:

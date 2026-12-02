@@ -6,8 +6,10 @@ rules:
     say:
       - "#reaction_neg# #echo_adj_tail#"
       - "#sigh##comfort#。#echo_adj_tail#"
-      - "#agree#，#shrug#，#tail_soft#"
+      - "#agree#，#reaction_neg#，#comfort#"
       - "怎么了，说说看"
+      - "#comfort#。#echo_catch_tail#"
+      - "你要不要干脆~~算了，当我没说，你自己有数"
   - id: complain_boss
     when: { user.act: complain, user.topics: { contains: boss } }
     say:
@@ -19,7 +21,7 @@ rules:
     say:
       - "{entity}…听着就头大。#echo_adj_tail#"
       - "加班这种事，我这夜班也算常年加班了"
-      - "#reaction_neg# 打工人真的不容易"
+      - "#reaction_neg#，打工人真的不容易"
   - id: complain_sleep
     when: { user.act: complain, user.topics: { contains: sleep } }
     say:
@@ -36,6 +38,7 @@ rules:
       - "感情的事我没资格说，我只和夜班谈恋爱"
       - "唉，这种事越想越难受，先睡一觉再说"
   - id: complain_strong
+    no_append: true
     when: { user.act: complain, user.valence: { lte: -2 } }
     say:
       - "听着是真的挺难受的。你想说就说，反正这个点也没人"
@@ -59,6 +62,7 @@ rules:
       - "#reaction_pos#，恭喜啊"
       - "哇，真的假的，那你请客"
       - "行啊你，我这边只有冰淇淋机又坏了"
+      - "行啊，我就是有点羡~~没什么，恭喜恭喜"
   - id: brag_curt
     when: { user.act: brag, self.patience: { lt: 0.3 } }
     say:
@@ -90,8 +94,9 @@ rules:
     when: { user.act: share, user.sentiment: neg }
     say:
       - "#reaction_neg# #comfort#"
-      - "#sigh#这也太…#echo_adj_tail#"
+      - "#sigh#这也太难了#echo_adj_tail#"
   - id: share_neg_trust
+    no_append: true
     when: { user.act: share, user.sentiment: neg, self.trust: { gt: 0.5 } }
     say:
       - "来，坐下说，我听着。别憋着"
@@ -151,6 +156,7 @@ rules:
     when: { user.topics: { contains: deep }, self.trust: { gt: 0.5 } }
     say:
       - "其实我有时候站在这儿就想，我是不是该干点别的…但想完还是得上班"
+      - "其实我一直想说，我有点怕以后也一直这样~~算了，没什么，当我没说"
       - "说真的，我也迷茫。大家都这样吧，只是白天看不出来"
   - id: topic_music
     when: { user.topics: { contains: music } }
@@ -177,6 +183,7 @@ rules:
 
   # ---------------- pragmatics of tone
   - id: laugh_reply
+    bonus: 1.5
     when: { user.laugh: true, user.act: ack }
     say:
       - "笑什么"

@@ -120,6 +120,11 @@ class Life:
             return eid
         return "none"
 
+    def new_day(self, bb: Blackboard) -> None:
+        """She comes back after many hours: a different day, a different gig, a fresh phone."""
+        if self.enabled:
+            bb.update({k: v for k, v in self.initial_state().items() if k != "life.ev_last"})
+
     # ----------------------------------------------------------------- slots
     def slots(self, bb: Blackboard) -> Dict[str, str]:
         if not self.enabled:

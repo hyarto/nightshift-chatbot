@@ -3,6 +3,7 @@
     POST /chat   {"session": "s1", "text": "你好", "debug": false}  -> {"messages": [...], "silent": false}
     GET  /open?session=s1                                          -> character speaks first
     GET  /state?session=s1                                         -> inner state (blackboard snapshot)
+    POST /idle   {"session": "s1", "idle_s": 60}                    -> she may speak first (None -> {"messages": [], "nudged": false})
     GET  /health
 
 Each message carries ``delay_ms`` + ``typing_ms`` so a client can animate a typing indicator.
@@ -50,7 +51,19 @@ def make_handler(engine: ChatEngine):
                 self._send(404, {"error": "not found"})
 
         def do_POST(self) -> None:
-            if urlparse(self.path).path != "/chat":
+            path = urlparse(self.path).path
+            if path == "/idle":
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                    idle_s = float(body["idle_s"])
+                except (ValueError, KeyError, TypeError):
+                    return self._send(400, {"error": "expected JSON body {session?, idle_s}"})
+                r = engine.nudge(str(body.get("session", "default")), idle_s)
+                if r is None:
+                    return self._send(200, {"messages": [], "silent": False, "nudged": False})
+                return self._send(200, {**r.to_dict(debug=bool(body.get("debug"))), "nudged": True})
+            if path != "/chat":
                 return self._send(404, {"error": "not found"})
             try:
                 n = int(self.headers.get("Content-Length", "0"))
@@ -77,8 +90,9 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--db", default="nightshift.sqlite")
     ap.add_argument("--pack", default=None)
+    ap.add_argument("--realtime", action="store_true", help="use the wall clock for what she is doing right now")
     a = ap.parse_args(argv)
-    srv = serve(ChatEngine(a.pack, db_path=a.db), a.host, a.port)
+    srv = serve(ChatEngine(a.pack, db_path=a.db, realtime=a.realtime), a.host, a.port)
     print(f"nightshift API on http://{a.host}:{a.port}")
     try:
         srv.serve_forever()

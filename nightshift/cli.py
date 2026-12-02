@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import select
 import sys
 import time
 import uuid
@@ -29,8 +30,33 @@ def render(reply: Reply, fast: bool = False, out=sys.stdout, name: str = "hyato"
             out.flush()
             time.sleep(m.typing_ms / 1000)
             out.write(" " * 24 + "\r")
+        if m.kind == "recall":
+            out.write(f"  （{name} 撤回了一条消息）\n")
+            out.flush()
+            continue
         out.write(f"{name}: {m.text}\n")
         out.flush()
+
+
+def _read_line(engine: ChatEngine, sid: str, args, idle_clock: float):
+    """input() that lets hyato speak first when you stay silent (interactive, non --fast only)."""
+    if args.fast or args.idle_after <= 0 or not sys.stdin.isatty():
+        return input("你: ")
+    print("你: ", end="", flush=True)
+    while True:
+        ready, _, _ = select.select([sys.stdin], [], [], 1.0)
+        if ready:
+            line = sys.stdin.readline()
+            if not line:
+                raise EOFError
+            return line.rstrip("\n")
+        idle = time.time() - idle_clock
+        if idle >= args.idle_after:
+            n = engine.nudge(sid, idle)
+            if n:
+                print()
+                render(n, False)
+                print("你: ", end="", flush=True)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -41,18 +67,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--session", default=None, help="会话 ID (默认新建)")
     ap.add_argument("--pack", default=None, help="自定义数据包目录")
     ap.add_argument("--seed", type=int, default=None)
-    ap.add_argument("--script", default=None, help="从文本文件逐行读取用户输入 (非交互)")
+    ap.add_argument("--script", default=None,
+                    help="从文本文件逐行读取用户输入 (非交互); 行 '/idle 60' = 用户沉默 60 秒, 看她会不会主动搭话")
+    ap.add_argument("--realtime", action="store_true", help="用真实时钟决定她“此刻在干嘛”(默认虚拟时钟)")
+    ap.add_argument("--idle-after", type=float, default=45.0,
+                    help="交互模式下用户多少秒没输入就让她主动搭话 (0=关闭, 仅非 --fast 生效)")
     args = ap.parse_args(argv)
 
-    engine = ChatEngine(args.pack, db_path=args.db, seed=args.seed)
+    engine = ChatEngine(args.pack, db_path=args.db, seed=args.seed, realtime=args.realtime)
     sid = args.session or uuid.uuid4().hex[:8]
-    first = engine.state(sid) == {}
     lines = open(args.script, encoding="utf-8").read().splitlines() if args.script else None
 
     print(f"[session {sid}]  Ctrl-C / 空行连按两次退出\n")
-    if first:
-        render(engine.opening(sid), args.fast)
+    render(engine.opening(sid), args.fast)     # new chat: she speaks first; old chat: she notices you are back
     li, blank = 0, 0
+    idle_clock = time.time()
     while True:
         try:
             if lines is not None:
@@ -60,8 +89,18 @@ def main(argv: Optional[List[str]] = None) -> int:
                     break
                 text = lines[li]; li += 1
                 print(f"你: {text}")
+                if text.startswith("/idle"):
+                    secs = float(text.split()[1]) if len(text.split()) > 1 else 60.0
+                    n = engine.nudge(sid, secs)
+                    if n:
+                        render(n, args.fast)
+                    else:
+                        print("  （没动静）")
+                    continue
             else:
-                text = input("你: ")
+                text = _read_line(engine, sid, args, idle_clock)
+                if text is None:
+                    continue
         except (EOFError, KeyboardInterrupt):
             print()
             break
@@ -70,6 +109,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             break
         r = engine.respond(sid, text)
         render(r, args.fast)
+        idle_clock = time.time()
         if args.debug:
             d = r.debug
             print(f"   [rule={r.rule_id} +{r.append_id} ~{r.interrupt_id} act={r.analysis.speech_act} sent={r.analysis.sentiment} "

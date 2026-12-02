@@ -78,3 +78,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - 同一执念的台词要 ≥4 条且 `penalty_window: 30`,否则几轮内就会重复。
 - M8.5/8.7 完成: `Message.kind=recall`(“撤回了一条消息”,`timing.recall_chance`;下一轮 `conv.recalled_prev` 供规则判断,用户问“撤回了什么”有对应回答,没撤回过就否认);
   `timing.style`: 心情好→“哈哈哈哈”/emoji/“～”,心情差→🙃😭,没精力→不打句号/😴,问句不加装饰。
+- M8.6/8.8 完成: `engine.nudge(sid, idle_s)` 三级主动搭话(阈值 `persona.idle.after_s`),第三级她“去忙了”(`conv.gone`),用户回来时 `idle_user_back`(interrupt 通道)先打招呼再回答;
+  CLI 脚本里写 `/idle 60` 模拟沉默,交互模式 `--idle-after N`;HTTP `POST /idle`。
+  `engine.opening()` 对老会话: `mem.returning`/`mem.gap_h`(临时键),隔 ≥6h 视为新的一天(`life.new_day`: 换零工、手机满电、收入清零),并可回访旧话题。

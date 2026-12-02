@@ -47,6 +47,39 @@ rules:
       - "嗨，我这会儿{doing}，可能回得慢，别介意啊"
       - "来了。我{doing}，你先说，我抽空回"
 
+  # ---- the user comes back to an old chat (mem.returning / mem.gap_h are set by engine.opening)
+  - id: open_return
+    channel: open
+    when: { mem.returning: true }
+    bonus: 1.0
+    say:
+      - "诶，你又来啦"
+      - "你回来啦，我还以为你不理我了"
+      - "嗨，又见面了，我{doing}"
+  - id: open_return_long
+    channel: open
+    when: { mem.returning: true, mem.gap_h: { gte: 20 } }
+    bonus: 1.2
+    say:
+      - "好久不见，这几天我又换了个活，{doing}"
+      - "你终于出现了，我还以为你把我忘了"
+  - id: open_return_trust
+    channel: open
+    when: { mem.returning: true, self.trust: { gt: 0.5 } }
+    bonus: 1.2
+    say:
+      - "哎你来啦，我刚还在想你上次说的事"
+      - "来啦来啦，正好，我有点想找人说话"
+  - id: open_return_callback
+    channel: open
+    when: { mem.returning: true, mem.callback_ready: true }
+    bonus: 1.6
+    callback: true
+    expect: callback_answer
+    say:
+      - "诶你来啦。上次你说的{callback_entity}，后来怎么样了？"
+      - "你回来啦，{callback_entity}那事，有进展吗"
+
   # ---------------- greetings
   - id: greet_first
     when: { user.act: greet, conv.turn: { lte: 2 } }

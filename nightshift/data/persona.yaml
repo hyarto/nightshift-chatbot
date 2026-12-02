@@ -139,6 +139,11 @@ memory:
   expire_age: 40
   min_weight: 0.7   # weather / food / places are not worth a callback
   neg_boost: 1.5
+  new_day_after_h: 6   # reopening a chat after this many hours = a new day (new gig, fresh phone)
+
+# proactive messages when the user goes quiet (engine.nudge): seconds of silence before nudge 1 / 2 / 3
+idle:
+  after_s: [40, 150, 420]
 
 entrain:
   catch_ttl: 6        # how many turns the user's catchphrase stays "warm"

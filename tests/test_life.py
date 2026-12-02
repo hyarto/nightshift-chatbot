@@ -125,3 +125,99 @@ def test_style_is_state_dependent():
     assert flat[-1].text == "行吧"                        # neutral state: no decoration
     q = HumanPlanner(cfg, random.Random(1)).plan("真的吗？", {"mood": 0.8, "energy": 0.8})
     assert q[-1].text == "真的吗？"                       # never decorate a question
+
+
+# ------------------------------------------------------------------ proactive nudges (M8.6)
+def test_nudge_escalates_then_she_walks_away_and_greets_your_return(pack):
+    e = ChatEngine(pack, seed=2)
+    e.life.events = []
+    e.planner.recall_chance = 0
+    e.opening("s")
+    say(e, "s", "你好")
+    assert e.nudge("s", 5) is None                       # too early: people do not poke after 5 seconds
+    n1 = e.nudge("s", 60)
+    assert n1 and n1.rule_id.startswith("idle_1")
+    assert e.nudge("s", 60) is None                      # level 2 needs a longer silence
+    n2 = e.nudge("s", 200)
+    assert n2 and n2.rule_id.startswith("idle_2")
+    n3 = e.nudge("s", 500)
+    assert n3 and n3.rule_id.startswith("idle_3")
+    assert e.nudge("s", 5000) is None                    # she already left: no more pestering
+    back = say(e, "s", "我回来了，你叫什么")
+    assert back.interrupt_id == "idle_user_back"         # she notices you are back ...
+    assert back.rule_id == "ask_name"                    # ... and still answers
+
+
+def test_nudge_resets_when_user_speaks_and_time_passes(pack):
+    e = ChatEngine(pack, seed=2)
+    e.life.events = []
+    e.opening("s")
+    say(e, "s", "你好")
+    t0 = e.state("s")["time.minutes"]
+    assert e.nudge("s", 60)
+    assert e.state("s")["conv.nudges"] == 1
+    assert e.state("s")["time.minutes"] != t0            # a minute went by in her world
+    say(e, "s", "在的")
+    assert e.state("s")["conv.nudges"] == 0
+    assert e.nudge("s", 60).rule_id.startswith("idle_1")  # a new silence starts from level 1 again
+
+
+def test_nudge_asks_for_the_name_she_is_waiting_for(pack):
+    e = ChatEngine(pack, seed=4)
+    e.life.events = []
+    e.planner.recall_chance = 0
+    say(e, "s", "你叫什么名字")                            # she answers and asks "你呢"
+    n = e.nudge("s", 60)
+    assert n.rule_id == "idle_1_expect_name"
+
+
+def test_nudge_unknown_session_and_http(pack):
+    import json
+    import threading
+    import urllib.request
+    from nightshift.server import serve
+    e = ChatEngine(pack, seed=1)
+    assert e.nudge("nobody", 999) is None
+    e.opening("h")
+    e.respond("h", "你好")
+    srv = serve(e, port=0)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        def post(path, body):
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", json.dumps(body).encode(),
+                                         {"Content-Type": "application/json"})
+            return json.loads(urllib.request.urlopen(req).read())
+        assert post("/idle", {"session": "h", "idle_s": 1})["nudged"] is False
+        out = post("/idle", {"session": "h", "idle_s": 90})
+        assert out["nudged"] is True and out["messages"]
+    finally:
+        srv.shutdown()
+
+
+# ------------------------------------------------------------------ coming back to an old chat (M8.8)
+def test_returning_user_gets_a_callback_and_new_day(tmp_path, pack):
+    db = str(tmp_path / "r.sqlite")
+    e1 = ChatEngine(pack, db_path=db, seed=1)
+    e1.life.events = []
+    e1.opening("u")
+    for t in ["我的论文被导师打回来了好烦", "唉真的好累", "好烦"]:
+        say(e1, "u", t)
+    e1.storage.db.execute("UPDATE turns SET ts = ts - 30 * 3600 WHERE session_id='u'")   # 30 hours ago
+    e1.storage.db.commit()
+    e1.storage.close()
+
+    seen_callback, seen_gigs = False, set()
+    for seed in range(12):
+        import shutil
+        db2 = str(tmp_path / f"r{seed}.sqlite")
+        shutil.copy(db, db2)
+        e2 = ChatEngine(pack, db_path=db2, seed=seed)
+        r = e2.opening("u")
+        assert r.messages and r.rule_id.startswith("open_return")
+        seen_callback |= r.rule_id == "open_return_callback"
+        seen_gigs.add(e2.state("u")["life.gig"])
+        assert e2.state("u")["life.earned"] == 0.0 or e2.state("u")["life.on_gig"]   # a fresh day
+        assert "mem.returning" not in e2.state("u")                                    # ephemeral
+    assert seen_callback                       # "上次你说的论文，后来怎么样了"
+    assert len(seen_gigs) > 1                  # 30h later it is another day: not always the same gig as before

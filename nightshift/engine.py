@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import random
 import threading
+import time
 from typing import Any, Dict, Optional, Union
 from pathlib import Path
 
@@ -44,6 +45,7 @@ class ChatEngine:
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
+        self.idle_cfg = {"after_s": [40, 150, 420], "minutes_per_nudge": 1, **p.persona.get("idle", {})}
         self._lock = threading.RLock()
 
     # ---------------------------------------------------------------- state
@@ -80,24 +82,96 @@ class ChatEngine:
         s.update(self.agenda.obsession_slots(bb))
         return {k: v for k, v in s.items() if v}
 
+
+    # ---------------------------------------------------------------- proactive messages
+    def nudge(self, sid: str, idle_s: float) -> Optional[Reply]:
+        """The user has been silent for ``idle_s`` seconds: maybe she says something first.
+
+        Up to three escalating nudges ("在吗" -> "是不是睡着了" -> "那我先去忙了") per silence;
+        returns None when it is not (yet) time or she already walked off. Thresholds: persona.idle.after_s.
+        """
+        with self._lock:
+            st = self.storage.load_session(sid)
+            if st is None:
+                return None
+            bb = Blackboard(st["bb"], self.agenda.bounds)
+            level = int(bb.get("conv.nudges", 0)) + 1
+            thresholds = self.idle_cfg["after_s"]
+            if bb.get("conv.gone") or level > len(thresholds) or idle_s < thresholds[level - 1]:
+                return None
+            self.grammar.load_state(st.get("grammar"))
+            usage = self.storage.load_usage(sid)
+            turn = int(bb.get("conv.turn", 0))
+            self.agenda.skip(bb, max(1.0, idle_s / 60.0))
+            self.life.step(bb, turn)
+            bb.set("life.event", "none")
+            bb.set("idle.level", level)
+            bb.set("idle.seconds", int(idle_s))
+            bb.set("conv.expect", st.get("expect") or "none")
+            m = self.rules.select(bb, "idle", usage, turn)
+            if not m:
+                return None
+            slots = self._slots(bb, Analysis(text=""), st, turn)
+            text = self.grammar.realize(m.rule.id, m.rule.say, slots, turn)
+            if not text:
+                return None
+            apply_effects(bb, m.rule.set, m.rule.add)
+            usage.touch(m.rule, turn)
+            bb.set("conv.nudges", level)
+            msgs = self.planner.plan(text, {"energy": bb.get("self.energy", 0.7), "user_len": 0,
+                                            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0)})
+            st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()
+            self.storage.save_session(sid, st)
+            self.storage.save_usage(sid, usage, [m.rule.id])
+            self.storage.log_turn(sid, turn, "bot", "||".join(x.text for x in msgs), m.rule.id,
+                                  meta={"nudge": level, "idle_s": int(idle_s)})
+            return Reply(msgs, rule_id=m.rule.id, debug={"nudge": level, "idle_s": int(idle_s)})
+
     # ---------------------------------------------------------------- API
     def opening(self, sid: str) -> Reply:
-        """The character speaks first (rules in channel 'open')."""
+        """The character speaks first (rules in channel 'open'). For a session that already has history
+        she notices that the user is back (``mem.returning`` / ``mem.gap_h``) and may call back an old topic."""
         with self._lock:
+            known = self.storage.load_session(sid) is not None
             st = self._load(sid)
+            self.grammar.load_state(st.get("grammar"))
             bb = Blackboard(st["bb"], self.agenda.bounds)
             usage = self.storage.load_usage(sid)
+            turn = int(bb.get("conv.turn", 0))
+            cb = None
+            if known and turn > 0:
+                rows = self.storage.query("SELECT MAX(ts) AS ts FROM turns WHERE session_id=?", (sid,))
+                gap_h = (time.time() - rows[0]["ts"]) / 3600.0 if rows and rows[0]["ts"] else 0.0
+                bb.set("mem.returning", True)
+                bb.set("mem.gap_h", round(gap_h, 1))
+                if gap_h >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
+                    self.life.new_day(bb)        # a different day: other gig, fresh phone, nothing earned yet
+                cb = self.memory.pick_callback(sid, turn + self.memory.min_age, cold=True)
+                bb.set("mem.callback_ready", cb is not None)
+                if cb:
+                    bb.update({"mem.callback_entity": cb["entity"], "mem.callback_cat": cb["cat"],
+                               "mem.callback_sentiment": cb["sentiment"], "mem.callback_age": cb["age"]})
             self.agenda._advance_clock(bb)
-            self.life.step(bb, 0)
+            self.life.step(bb, turn)
+            bb.set("life.event", "none")
             bb.set("conv.opened", True)
-            m = self.rules.select(bb, "open", usage, 0)
+            m = self.rules.select(bb, "open", usage, turn)
             a = Analysis(text="")
-            slots = self._slots(bb, a, st, 0)
-            text = self.grammar.realize(m.rule.id, m.rule.say, slots, 0) if m else self.safety[0]
-            msgs = self.planner.plan(text, {"energy": bb.get("self.energy", 0.7), "user_len": 0})
+            slots = self._slots(bb, a, st, turn)
+            text = self.grammar.realize(m.rule.id, m.rule.say, slots, turn) if m else self.safety[0]
+            if m:
+                apply_effects(bb, m.rule.set, m.rule.add)
+                usage.touch(m.rule, turn)
+                if m.rule.callback and cb:
+                    self.memory.mark_called(sid, cb["id"], turn)
+                    st["cb_entity"] = cb["entity"]
+                    st["expect"] = m.rule.expect
+            msgs = self.planner.plan(text, {"energy": bb.get("self.energy", 0.7), "user_len": 0,
+                                            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0)})
             st["bb"], st["grammar"], st["opened"] = bb.snapshot(), self.grammar.export_state(), True
             self.storage.save_session(sid, st)
-            self.storage.log_turn(sid, 0, "bot", "||".join(x.text for x in msgs), m.rule.id if m else None)
+            self.storage.save_usage(sid, usage, [m.rule.id] if m else [])
+            self.storage.log_turn(sid, turn, "bot", "||".join(x.text for x in msgs), m.rule.id if m else None)
             return Reply(msgs, rule_id=m.rule.id if m else None)
 
     def respond(self, sid: str, text: str) -> Reply:
@@ -121,6 +195,9 @@ class ChatEngine:
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
+        bb.set("conv.gone_prev", bool(bb.get("conv.gone", False)))   # she walked off because the user was silent
+        bb.set("conv.gone", False)
+        bb.set("conv.nudges", 0)
         bb.set("conv.recalled_prev", bool(bb.get("conv.recalled", False)))   # did she delete a message last turn?
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
         bb.set("conv.expect", st.get("expect") or "none")
@@ -181,7 +258,7 @@ class ChatEngine:
                     append_id = am.rule.id
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
-        if bb.get("life.event", "none") != "none" and parts and not (rule and rule.silent):
+        if parts and not (rule and rule.silent):
             im = self.rules.select(bb, "interrupt", usage, turn)
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)

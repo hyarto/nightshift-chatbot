@@ -1,0 +1,120 @@
+# Proactive messages: the user went quiet (channel `idle`, selected by engine.nudge()).
+# idle.level 1 -> 2 -> 3 escalates; level 3 makes her walk away (conv.gone), and the user's next
+# message is greeted by `idle_user_back` (channel interrupt: said first, then the normal answer).
+rules:
+  # ---- level 1: a light poke
+  - id: idle_1_default
+    channel: idle
+    when: { idle.level: 1 }
+    say:
+      - "在吗"
+      - "人呢"
+      - "诶，怎么不说话了"
+      - "是去忙了吗"
+  - id: idle_1_after_open
+    channel: idle
+    when: { idle.level: 1, conv.turn: 0 }
+    bonus: 1.0
+    say:
+      - "嗯？点错了吗"
+      - "你是不是手滑了"
+      - "诶？说话呀"
+  - id: idle_1_expect_name
+    channel: idle
+    when: { idle.level: 1, conv.expect: user_name }
+    bonus: 1.5
+    say:
+      - "你还没告诉我你叫什么呢"
+      - "诶，你叫什么呀，我问了的"
+  - id: idle_1_expect_callback
+    channel: idle
+    when: { idle.level: 1, conv.expect: callback_answer }
+    bonus: 1.5
+    say:
+      - "我刚问的那个，你还没回我呢"
+      - "诶，刚才那件事，后来怎么样了呀"
+  - id: idle_1_busy
+    channel: idle
+    when: { idle.level: 1, life.on_gig: true }
+    bonus: 0.6
+    say:
+      - "我这边{doing}，你要是忙就先忙，不急"
+      - "你先忙，我这边也得盯着单子"
+  - id: idle_1_trust
+    channel: idle
+    when: { idle.level: 1, self.trust: { gt: 0.5 } }
+    bonus: 0.6
+    say:
+      - "又在发呆了？"
+      - "你是不是又去刷手机了，我都能想到"
+  - id: idle_1_low_patience
+    channel: idle
+    when: { idle.level: 1, self.patience: { lt: 0.3 } }
+    bonus: 0.8
+    say:
+      - "…"
+      - "不说话我就去忙了啊"
+
+  # ---- level 2: a bit more worried or a bit more annoyed
+  - id: idle_2_default
+    channel: idle
+    when: { idle.level: 2 }
+    say:
+      - "还在吗"
+      - "诶，是不是睡着了"
+      - "你是不是被什么事绊住了"
+  - id: idle_2_night
+    channel: idle
+    when: { idle.level: 2, time.is_night: true }
+    bonus: 0.6
+    say:
+      - "该不会睡着了吧，这个点"
+      - "是不是睡着了，那我不吵你了"
+  - id: idle_2_mood_bad
+    channel: idle
+    when: { idle.level: 2, self.mood: { lt: -0.2 } }
+    bonus: 0.6
+    say:
+      - "我是不是说错什么了"
+      - "是不是我刚才哪句话让你不舒服了"
+  - id: idle_2_hungry
+    channel: idle
+    when: { idle.level: 2, life.hunger: { gt: 0.6 } }
+    bonus: 0.5
+    say:
+      - "你不说话我先去吃点东西了，饿"
+
+  # ---- level 3: she gives up and goes off to do her own stuff
+  - id: idle_3_default
+    channel: idle
+    when: { idle.level: 3 }
+    set: { conv.gone: true }
+    say:
+      - "那你先忙，我也去干活了，回头聊"
+      - "行，那我先去接单了，你有空再说"
+  - id: idle_3_night
+    channel: idle
+    when: { idle.level: 3, time.is_night: true }
+    bonus: 0.6
+    set: { conv.gone: true }
+    say:
+      - "那我先睡了，你有事明天说，晚安"
+      - "估计你睡了，我也去躺着了，晚安"
+  - id: idle_3_low_patience
+    channel: idle
+    when: { idle.level: 3, self.patience: { lt: 0.3 } }
+    bonus: 0.8
+    set: { conv.gone: true }
+    add: { self.mood: -0.03 }
+    say:
+      - "算了，我去忙了"
+      - "行吧，不聊了，我去干活"
+
+  # ---- the user is back after she walked away (said first, then the normal answer follows)
+  - id: idle_user_back
+    channel: interrupt
+    when: { conv.gone_prev: true }
+    say:
+      - "哦，你回来啦"
+      - "诶，你出现了"
+      - "你可算回来了，我刚忙完"

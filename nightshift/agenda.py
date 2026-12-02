@@ -144,6 +144,17 @@ class Agenda:
         bb.set("time.period", period_of(hour, self.clock.get("periods")))
         bb.set("time.is_night", hour >= 23 or hour < 5)
 
+    def skip(self, bb: Blackboard, minutes: float) -> None:
+        """Let time pass while nobody talks (virtual clock only; the wall clock needs no help)."""
+        if not self.realtime:
+            bb.set("time.minutes", (bb.get("time.minutes", 0.0) + minutes) % 1440)
+        m = bb.get("time.minutes", 0.0) if not self.realtime else self._wall_minutes()
+        bb.set("time.minutes", m)
+        hour = int(m // 60) % 24
+        bb.set("time.hour", hour)
+        bb.set("time.period", period_of(hour, self.clock.get("periods")))
+        bb.set("time.is_night", hour >= 23 or hour < 5)
+
     def _rotate(self, bb: Blackboard) -> None:
         if not self.obsessions:
             return

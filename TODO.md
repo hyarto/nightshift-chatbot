@@ -4,20 +4,20 @@
 
 ## M0 脚手架
 - [x] 创建 GitHub 仓库 hyarto/nightshift-chatbot
-- [~] AGENTS.md / TODO.md / pyproject / .gitignore
+- [x] AGENTS.md / TODO.md / pyproject / .gitignore
 
 ## M1 核心骨架
-- [ ] interfaces.py(Protocol + dataclass)
-- [ ] storage.py(SQLite: sessions / turns / episodes / rule_usage)
-- [ ] blackboard.py
+- [x] interfaces.py(Protocol + dataclass)
+- [x] storage.py(SQLite: sessions / turns / episodes / rule_usage)
+- [x] blackboard.py
 - [ ] config.py(YAML/XML 加载 + 校验)
 
 ## M2 理解层 (思路 3)
-- [ ] data/lexicon.xml(言语行为 / 情绪 / 实体 / 停用词 / 口头禅)
-- [ ] nlu.py(speech act / sentiment / entity / 讽刺启发式)
+- [x] data/lexicon.xml(言语行为 / 情绪 / 实体 / 停用词 / 口头禅)
+- [x] nlu.py(speech act / sentiment / entity / 讽刺启发式)
 
 ## M3 决策层 (思路 1、2)
-- [ ] rules.py(criteria 运算符、specificity、cooldown、once、priority)
+- [x] rules.py(criteria 运算符、specificity、cooldown、once、priority)
 - [ ] agenda.py(patience / trust / mood / obsession,衰减与事件)
 - [ ] data/persona.yaml
 - [ ] data/rules/*.yaml(greeting, shift_talk, customer, emotion, fallback, callbacks…)

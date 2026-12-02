@@ -33,6 +33,9 @@
 - [x] cli.py / __main__.py
 - [x] server.py(stdlib HTTP API)
 
+## M7 展示
+- [x] Vite/React 展示页(真实引擎输出回放 + 规则检视器),不在本仓库内
+
 ## M6 质量
 - [x] pytest 单测(每个模块)
 - [x] 端到端脚本化对话测试 + 黑名单扫描

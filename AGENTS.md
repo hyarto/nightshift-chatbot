@@ -58,3 +58,5 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M1–M5 完成: 126 条规则 / 6 个议程 / 词典 XML / PCFG / 拟人节奏 / 延迟回溯 / CLI / HTTP API。
 - 测试 74 项全绿(规则、NLU、生成、E2E、模糊测试、HTTP)。
 - 覆盖率工具、CI、打包 schema.sql 修复;80 项测试全绿。
+- 展示页(React)位于沙箱工程根目录而非本仓库,数据来自 `ChatEngine(seed=4)` 的真实运行。
+- **提醒用户**: 对话中出现过的 GitHub 令牌应立即在 GitHub 设置里吊销并换新。

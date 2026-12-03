@@ -328,7 +328,7 @@ repeat:
   window: 8
   prefix_chance: 0.7
   always_topics: [doing_now, eaten, earn_today, weather, name, age, location, job, home, ate_what, eat, hobby]
-  ignore_topics: [fu_why, fu_eval, fu_what, fu_end, fu_howmuch, fu_react, fu_try, busy_today, pet_trait, pet_mess, user_angry, zaima, time, how_are_you, followup_q, really_q, bored, chat_request, feel_for_me, feelings_q, confess_to_her, vent_ask, friend_q, glad_for_me, praised_user, me_too, think_over]
+  ignore_topics: [anec_more, fu_how, fu_feel, doubt_me, reconcile_q, trouble, blame_other, fu_why, fu_eval, fu_what, fu_end, fu_howmuch, fu_react, fu_try, busy_today, pet_trait, pet_mess, user_angry, zaima, time, how_are_you, followup_q, really_q, bored, chat_request, feel_for_me, feelings_q, confess_to_her, vent_ask, friend_q, glad_for_me, praised_user, me_too, think_over]
   prefixes: ["刚说过啦，", "诶这个我刚答过吧，", "怎么又问，", "你刚问过哦，", "不是说了嘛，"]
 
 # M11: how long (turns) a crush conversation keeps the follow-ups in context
@@ -401,6 +401,13 @@ anecdotes:
   stood_up:
     - { tell: "被放过，说好一起吃饭，我对着菜单坐了半小时", then: "他最后发了个临时有事，我自己点了碗面吃完，从此约人我都留一手" }
     - { tell: "之前约了人，在商场门口等了四十分钟，人说临时有事", then: "我那天还空着肚子，在美食街买了个最便宜的饭团，边吃边气" }
+  weird:
+    - { tell: "有次送餐到一个小区，收件人说放门口就行，我放完拍照，他开门看了一眼说你为什么不敲门，我说你说放门口的，他说那你也该敲一下", then: "我就敲了，他开门，说谢谢，关门。我站在走廊里愣了十秒，还是没搞懂这个流程" }
+    - { tell: "有个客户下单让我去买一包盐，送过去，他给了二十块小费，说今天做饭发现没盐了", then: "我当时觉得这是我接过最有意义的一单，一包盐拯救了一顿饭" }
+    - { tell: "有次去地推，一个大叔拉着我聊了四十分钟他的人生，最后说你说得对，然后走了，我什么都没说过", then: "我站在原地想，原来我是个很会倾听的人，指标那天一个没完成" }
+  fight:
+    - { tell: "吵过，跟大学室友，因为她老把我的东西拿去用还不打招呼，我忍了三个月，有一天炸了", then: "后来冷战了三天，她先发消息说对不起，我们在楼下吃了顿烧烤就好了。吵完反而更熟了" }
+    - { tell: "跟我妈吵过，因为我辞职那次，吵得特别凶，我摔门走了", then: "我在楼下转了一个小时，她给我发消息说锅里炖了汤，我就回去了。我们都没提那件事，但汤很好喝" }
 
 # M14: narrative listening. After this many consecutive "user tells something" turns she only listens (no pings/asides)
 listen:

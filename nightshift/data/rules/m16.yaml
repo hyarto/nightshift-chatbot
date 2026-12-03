@@ -1,0 +1,190 @@
+# M16 (review round 26, tests/scripts/review_r26_coherence_*.txt): when the user brings up THEIR OWN trouble she stays with
+# it (engine: conv.trouble -> no asides / pings), answers self-doubt questions instead of "这样啊后来呢", gives an opinion on
+# "要不要先道歉", and handles follow-ups about her own past (你当时怎么办的 / 那你难过吗).
+rules:
+  # ------------------------------------------------------------ self-doubt questions: "我真的很敏感吗 / 我是不是不行"
+  - id: m16_doubt_sensitive
+    when: { user.topics: { contains: doubt_me }, user.text: { regex: "敏感|矫情|玻璃心|太作|情绪化|想多了" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "我觉得敏感不是毛病，只是你在意的东西比别人多一点。但得看她当时说话的语气，她是怎么说的"
+      - "敏感这个词有点伤人，尤其是吵架的时候说出来。我觉得你只是被那句话刺到了，对吧"
+      - "不一定吧。被说敏感的人，往往只是比较认真。你当时到底是哪一句让你不舒服"
+  - id: m16_doubt_bad
+    when: { user.topics: { contains: doubt_me }, user.text: { regex: "不行|差劲|没用|废物|笨|不够好|不配|有问题" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "我觉得不是。没回音和你行不行是两回事，很多时候就是岗位卡得死，或者简历根本没被人看到"
+      - "不是的吧。我自己被拒过好多次，也没觉得是自己差，更多是没碰上对的时候。你为什么突然这么想"
+      - "你会这么问，说明这阵子挺磨人的。我觉得你不是不行，只是还没遇到合适的。具体卡在哪一步了"
+  - id: m16_doubt_fault
+    when: { user.topics: { contains: doubt_me }, user.text: { regex: "问题|错|不对|做错|说错" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "不知道全部情况不好下结论，不过你会这么问，说明你其实挺在意的。你们当时具体是怎么说的"
+      - "吵架这种事很少是一个人的错。你先说说你当时说了什么，我帮你看看"
+  - id: m16_doubt_generic
+    when: { user.topics: { contains: doubt_me } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "我觉得没你想的那么糟。你为什么会这么问，是谁说了什么吗"
+      - "先别急着给自己下结论，你说说发生了什么，我听着"
+      - "不一定的，你只是这几天太累了才会这么想。具体怎么回事"
+
+  # ------------------------------------------------------------ "那我要不要先道歉"
+  - id: m16_reconcile_q
+    when: { user.topics: { contains: reconcile_q } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "要我说，你要是还在乎这个朋友，可以先发一句软话，不用认错，就说“那天我话也有点冲”。她回了再慢慢聊"
+      - "我觉得先低头不丢人。不是你错了，是这段关系比谁对谁错重要。不过你要是气还没消，晚一两天再说也行"
+      - "看你想要什么吧。想和好就先开个口，不用说对不起，一句“最近还好吗”就够了"
+  - id: m16_reconcile_reluctant
+    when: { conv.trouble: { gt: 0 }, user.is_question: false, user.text: { regex: "^(可是|但是|可|但)?我(就)?(还)?(不想|不愿意|才不|不要|拉不下脸)" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "不想就不想，没人逼你。气没消的时候硬低头也不真诚，先晾两天也行"
+      - "嗯，我懂，心里那口气还在。那就先不急，等你自己想通了再说"
+      - "也是，凭什么每次都是你先开口。那就先放放，反正你心里有数"
+  - id: m16_blame_other
+    when: { user.topics: { contains: blame_other }, user.is_question: false }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "嗯，你觉得委屈我听得出来。我不在现场不好说谁对谁错，但她那几句话确实让人不舒服。她当时具体怎么说的"
+      - "你有你的道理。我只是想知道她为什么会那样说，你们是不是之前就有点别扭了"
+      - "可能吧，换成我被那样说也会不爽。不过吵完最难受的其实是自己，对吧"
+
+  # ------------------------------------------------------------ job hunting
+  - id: m16_job_noreply
+    when: { user.text: { regex: "(简历|投了).{0,8}(没回|没消息|石沉|没音|没有回)|没回音|石沉大海" }, user.is_question: false }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "投出去没回音最磨人了，一天刷八遍邮箱，我懂。你投的是哪方面的岗位"
+      - "简历像扔进了黑洞，一点动静都没有。这种时候特别容易怀疑自己，其实多半不是你的问题。投了多久了"
+      - "那种等不到回复的感觉真的很熬，我之前也是。你是投了很多家还是只挑了几家"
+  - id: m16_job_education
+    when: { user.text: { regex: "学历.{0,4}(不|差|低|太)|没(有)?(经验|学历)" }, user.is_question: false }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "学历这东西，有的岗位卡得死，有的根本不看。我认识做运营、做剪辑的，好多都没读完大学。你想投的岗位是不是都写了学历要求"
+      - "嗯，学历确实会挡一些门，但不是全部。你有没有想过先从看重经验的岗位切进去"
+  - id: m16_job_hunting
+    when: { user.text: { regex: "(在|最近|一直|正).{0,3}(找工作|求职|找实习|投简历)|找不到(工作|活)" }, user.is_question: false }
+    bonus: 2.2
+    no_append: true
+    say:
+      - "找工作那阵子真的很熬人，我也经历过。你是想找哪方面的"
+      - "哎，这个时候压力应该挺大的。你是刚毕业还是换工作"
+      - "找工作是真的磨人，投出去没动静，约了面试又没下文。你现在是什么状态，投了多久了"
+
+  # ------------------------------------------------------------ delivery: "会不会被骂"
+  - id: m16_gig_scolded
+    when: { user.is_question: true, user.text: { regex: "(会不会|有没有|会|经常)被(骂|投诉|差评|客户骂|凶)" } }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "会啊，超时一分钟就有人骂，电梯慢、路不熟也怪我，习惯了就当没听见"
+      - "常有，最怕的是差评，一个差评扣的钱够我白跑好几单"
+      - "有过，有次客户骂我骂了五分钟，我就一直说对不起，挂了电话才发现我其实没做错"
+
+  # ------------------------------------------------------------ she asked "你有没有跟朋友吵过架": anecdotes handled in m13 (tell/more); extra reaction
+  # ------------------------------------------------------------ trouble mode: listening without 然后呢
+  - id: m16_trouble_listen
+    when: { conv.trouble: { gt: 0 }, user.telling: true, user.topic: none, user.is_question: false }
+    bonus: 1.4
+    no_append: true
+    say:
+      - "嗯，听着挺憋屈的"
+      - "换成我我也会不舒服"
+      - "你当时心里是什么感觉"
+      - "嗯嗯，我在听，你继续说"
+      - "这种事搁谁身上都得缓一缓"
+      - "那你现在是怎么想的"
+      - "唉，这种时候最难受了"
+  - id: m16_trouble_short
+    when: { conv.trouble: { gt: 0 }, user.act: { in: [ack, chitchat, ood] }, user.topic: none, user.is_question: false, user.length: { lt: 6 } }
+    bonus: 1.0
+    no_append: true
+    say:
+      - "嗯，不想说也没事，我在这"
+      - "好，你慢慢来"
+      - "嗯嗯，我陪着你"
+      - "不急，想到什么说什么"
+
+  # ------------------------------------------------------------ follow-ups about HER OWN past: 你当时怎么办的 / 那你难过吗
+  - id: m16_how_past_job
+    when: { user.fu: how, conv.focus: true, thread.rule: past_job_q }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "辞了以后先躺了一个月，花了点存款，然后开始接零工，一直干到现在"
+      - "就硬着头皮辞了，我妈三个月没理我，后来我开始送外卖，她才慢慢缓过来"
+  - id: th_how_generic
+    when: { user.fu: how, conv.focus: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "也没什么好办法，硬着头皮扛过去的，睡一觉第二天再想"
+      - "能怎么办，该干嘛干嘛，日子还得过，慢慢就过去了"
+      - "先把眼前这周熬过去，然后再看，很多事拖一拖就没那么难了"
+  - id: th_feel_generic
+    when: { user.fu: feel, conv.focus: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "当然难过啊，当时哭了一下午，现在想起来还是有点"
+      - "有点吧，不过过去了。人总得往前走"
+      - "说不难过是假的，但也只能接受"
+  - id: th_how_nocontext
+    when: { user.fu: { in: [how, feel] }, conv.focus: false }
+    bonus: 2.6
+    no_append: true
+    say:
+      - "嗯？你是问哪件事，我没跟上"
+      - "啊，你说哪个，我走神了一下"
+
+  # ------------------------------------------------------------ anecdote reaction: 真的假的 must not consume the "后来"
+  - id: m16_anec_real
+    when: { conv.expect: anec_follow, user.anec_step: real }
+    bonus: 9.0
+    expect: anec_follow
+    no_append: true
+    say:
+      - "真的，骗你干嘛，我当时也懵了"
+      - "真的啊，我自己讲出来都觉得离谱"
+      - "真事，要不是亲身经历我也不信"
+      - "千真万确，哈哈，所以我印象特别深"
+
+  # ------------------------------------------------------------ questions that are about HER ("那你房租怎么办" is not a request for advice)
+  - id: m16_you_how_rent
+    when: { user.topics: { contains: rent }, user.text: { regex: "^(那|所以|诶)?你.{0,6}(怎么办|咋办|怎么交|怎么付|怎么凑)" } }
+    bonus: 4.5
+    no_append: true
+    say:
+      - "东拼西凑呗，先跟房东商量晚几天，再多接两单，下半个月吃泡面撑着"
+      - "拆东墙补西墙，每次都踩着点交，心脏不太好"
+      - "能拖几天拖几天，催了再交，反正房东也知道我不跑"
+  - id: m16_you_how_any
+    when: { user.text: { regex: "^(那|所以|诶)?你(自己|现在|呢)?.{0,8}(怎么办|咋办)" } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "我？走一步看一步呗，真的"
+      - "我先睡一觉，天大的事睡醒再想"
+      - "还能怎么办，硬撑着，反正日子得过"
+  - id: m16_daily_q
+    when: { user.topics: { contains: daily_q } }
+    bonus: 4.0
+    say:
+      - "差不多就是早上看有没有单，白天跑外卖或者接点零工，晚上回来改点稿子，刷会儿手机就睡了"
+      - "没什么规律，有活就出门，没活就在家躺着等单。今天{gig_label}"
+      - "说出来有点惨，就是在接单、等单、吃饭、睡觉里循环，偶尔追个剧"

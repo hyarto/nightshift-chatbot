@@ -42,7 +42,8 @@ _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我
 
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
 _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
-            "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try"}
+            "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try",
+            "fu_how": "how", "fu_feel": "feel"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
@@ -518,7 +519,10 @@ class ChatEngine:
         if kind and a.speech_act != "bye":
             st["anec_now"] = self.anec.tell(st, kind)
         elif bb.get("conv.expect") == "anec_follow" and "anec_more" in a.topics:
-            st["anec_now"] = self.anec.more(st)
+            if re.match(r"^(哈+|啊|诶|哇)?[ ,，]*(真的假的|真的吗|真的假|真的啊|不会吧|骗人的?吧?|不是吧)[?？!！~ ]*$", a.text.strip()):
+                st["anec_now"] = {"anec_step": "real"}          # M16: \"真的假的\" is a reaction, it must not use up the story's second beat
+            else:
+                st["anec_now"] = self.anec.more(st)
         bb.set("user.anec_step", st["anec_now"].get("anec_step", "none"))
         bb.set("user.anec_really", bool(st["anec_now"]) and "真的" in a.text)
         rep = None if story else self.stories.close_if_reported(st, a.text)      # M12: they told her the result unasked
@@ -590,6 +594,15 @@ class ChatEngine:
         bb.set("conv.comfort_age", turn - int(ct) if ct is not None else -1)
         # venting: for a few turns after the user complains she neither walks off nor adds her own asides
         vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
+        # M16 trouble mode: the user is bringing up THEIR OWN problem (job hunt, fight with a friend, \"我是不是不行\"):
+        # she stays on it for several turns - no phone pings, no asides about her rent / client, no unrelated callbacks.
+        trig = bool({"trouble", "doubt_me", "fight_ev", "reconcile_q", "blame_other"} & set(a.topics)) or (
+            a.sentiment == "neg" and not a.is_question and a.length >= 6 and a.speech_act in ("share", "chitchat", "complain", "ood"))
+        tr_prev = int(bb.get("conv.trouble", 0))
+        trouble = int(self.pack.persona.get("listen", {}).get("trouble_turns", 5)) if trig else (
+            max(tr_prev - 1, 3) if (tr_prev > 0 and telling) else max(0, tr_prev - 1))
+        bb.set("conv.trouble", trouble)
+        vent = max(vent, trouble)
         bb.set("conv.vent", vent)
         honest = 4 if a.speech_act == "probe_bot" else max(0, int(bb.get("conv.honest", 0)) - 1)
         bb.set("conv.honest", honest)                       # she is being straight with the user: no "我妈来电话了" mid-answer
@@ -607,7 +620,7 @@ class ChatEngine:
             if t in _FU_KIND:
                 fu_kind = _FU_KIND[t]
                 break
-            if t != "me_too":
+            if t not in ("me_too", "anec_more"):      # anec_more is just \"后来呢\"-ish wording; the follow-up kind decides
                 break
         prev_ok = bool(prev) and int(bb.get("conv.prev_age", 99)) <= 3
         same_topic = bool(prev_ok and set(a.topics) & set(prev["topics"]) - {"how_are_you"})

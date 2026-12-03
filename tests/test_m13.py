@@ -329,7 +329,9 @@ def test_anecdote_tell_then_continue_then_done(engine):
 def test_anecdote_really_and_laugh(engine):
     say(engine, "你有没有遇到过奇葩客户", **CALM)
     r = engine.respond("s", "真的假的")
-    assert r.rule_id == "m13_anec_really", (r.rule_id, txt(r))
+    assert r.rule_id == "m16_anec_real", (r.rule_id, txt(r))           # M16: a reaction, the second beat is still unused
+    r = engine.respond("s", "后来呢")
+    assert r.rule_id == "m13_anec_more", (r.rule_id, txt(r))
     say(engine, "你有没有遇到过奇葩客户", "t", **CALM)
     r = engine.respond("t", "哈哈哈哈哈")
     assert r.rule_id == "m13_anec_laugh", (r.rule_id, txt(r))

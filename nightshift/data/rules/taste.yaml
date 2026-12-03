@@ -90,3 +90,24 @@ rules:
     say:
       - "{like_obj}？{like_reason}"
       - "不会啊，{like_reason}"
+
+  # ---------------- M14.2 "你吃过/去过/看过 X 吗": consistent experience (taste.experience)
+  - id: exp_often
+    when: { user.exp_level: often }
+    bonus: 1.2
+    say:
+      - "{like_obj}？{like_reason}"
+      - "有啊，{like_reason}"
+  - id: exp_once
+    when: { user.exp_level: once }
+    bonus: 1.2
+    say:
+      - "{like_obj}…{like_reason}"
+      - "有，{like_reason}"
+  - id: exp_never
+    when: { user.exp_level: never }
+    bonus: 1.2
+    say:
+      - "{like_obj}？{like_reason}"
+      - "{like_reason}"
+

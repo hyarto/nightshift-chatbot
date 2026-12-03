@@ -24,6 +24,10 @@ _END = r"[?？!！。~～ ]*$"
 _ASK = re.compile(r"^(?:那|所以|诶|哎)?你(?:到底|真的|平时|一般|是不是|会不会|也|还)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:吗|么|嘛|不|吧|呢|没)?" + _END)
 _SHARE = re.compile(r"^我(?:真的|超|特别|一直|也|还挺|比较|最|其实|就|是真的)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:的|了|啊|呀|哦|呢|啦)?" + _END)
 _SKILL = re.compile(r"^(?:那|所以|诶|哎)?你(?:还|也|平时|真的)?会(.{1,6}?)(?:吗|么|不|嘛|呀|吧|呢)?[?？!！。 ]*$")
+_EXP = re.compile(r"^(?:那|所以|诶|哎)?你(?:到底|真的|有没有|曾经|以前|之前|有)?(吃|喝|尝|去|逛|爬|坐|住|看|听|追|读|玩|用|试|学|做|买)(?:过|到过)(.{1,8}?)(?:吗|么|没有|没|嘛|呀|吧|呢)?[?？!！。~ ]*$")
+_EXP_CAT = {"吃": "eat", "喝": "eat", "尝": "eat", "去": "go", "逛": "go", "爬": "go", "坐": "go", "住": "go",
+            "看": "watch", "听": "watch", "追": "watch", "读": "watch"}      # everything else: "try" (玩/用/试/学/做/买)
+EXP_LEVELS = ("often", "once", "never")
 LEVELS = ("love", "like", "meh", "dislike", "hate")
 SKILL_LEVELS = ("good", "some", "none")
 
@@ -41,6 +45,10 @@ class Taste:
         sw = c.get("skill_weights", {"good": 15, "some": 35, "none": 50})
         self.skill_weights = [float(sw.get(k, 0)) for k in SKILL_LEVELS]
         self.skill_notes: Dict[str, list] = c.get("skill_notes", {})
+        self.exp_fixed: Dict[str, Dict[str, str]] = c.get("experience_fixed", {})
+        self.exp_notes: Dict[str, Dict[str, list]] = c.get("experience_notes", {})
+        ew = c.get("experience_weights", {"often": 18, "once": 32, "never": 50})
+        self.exp_weights = [float(ew.get(k, 0)) for k in EXP_LEVELS]
 
     @staticmethod
     def _h(s: str) -> int:
@@ -113,4 +121,29 @@ class Taste:
                 break
             x -= w
         pool = self.skill_notes.get(level) or [""]
+        return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}
+
+    def experience(self, text: str) -> Optional[Dict[str, str]]:
+        """\"你吃过海底捞吗 / 你去过北京吗\" -> {obj, level: often|once|never, note}; same thing, same answer, forever."""
+        if not self.enabled or not self.exp_notes:
+            return None
+        m = _EXP.match(text.strip().replace("？", "?").replace("！", "!"))
+        if not m:
+            return None
+        verb, obj = m.group(1), m.group(2).strip("，, ")
+        if not obj or len(obj) > 6 or obj.endswith("了") or _BAD_OBJ.search(obj):
+            return None
+        for key, v in self.exp_fixed.items():
+            if key in obj or obj in key:
+                return {"obj": obj, "level": v["level"], "note": v.get("note", "")}
+        cat = _EXP_CAT.get(verb, "try")
+        h = self._h(self.seed + "|exp|" + obj)             # keyed by object only: 吃过X / 去过X do not contradict each other
+        x = (h % 10000) / 10000 * sum(self.exp_weights)
+        level = EXP_LEVELS[-1]
+        for lv, w in zip(EXP_LEVELS, self.exp_weights):
+            if x < w:
+                level = lv
+                break
+            x -= w
+        pool = (self.exp_notes.get(cat) or {}).get(level) or [""]
         return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}

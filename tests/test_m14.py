@@ -132,3 +132,33 @@ def test_upcoming_event_gets_an_immediate_reaction(engine, text, rule):
 def test_checkup_rule_still_beats_generic_story_reaction(engine):
     r = say(engine, "我明天要去体检 有点怕", **CALM)
     assert r.rule_id == "checkup_user_say"
+
+
+# ---------------------------------------------------------------- M14.2 experience questions (你吃过X吗)
+@pytest.mark.parametrize("text,level", [
+    ("你吃过海底捞吗", "never"), ("你去过北京吗", "once"), ("你吃过火锅吗", "often"), ("你坐过飞机吗", "never"),
+])
+def test_experience_fixed_answers(engine, text, level):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == f"exp_{level}", (text, r.rule_id)
+    assert "怎么突然" not in txt(r)
+
+
+def test_experience_is_consistent_per_object_across_sessions(engine, pack):
+    from nightshift.engine import ChatEngine
+    e2 = ChatEngine(pack, db_path=":memory:", seed=999)           # different rng seed, same persona
+    e2.life.events = []
+    for obj in ["榴莲", "流浪地球", "王者荣耀", "寿司", "迪士尼乐园", "蹦极"]:
+        a = say(engine, f"你吃过{obj}吗", sid=f"a{obj}", **CALM)
+        b = say(e2, f"你去过{obj}吗", sid=f"b{obj}", **CALM)
+        assert a.rule_id == b.rule_id, (obj, a.rule_id, b.rule_id)     # verb changes the wording, never the verdict
+
+
+@pytest.mark.parametrize("text", ["你吃过饭了吗", "你见过我吗", "你看过什么电影"])
+def test_experience_ignores_non_objects(engine, text):
+    r = say(engine, text, **CALM)
+    assert not r.rule_id.startswith("exp_"), (text, r.rule_id)
+
+
+def test_specific_rules_beat_the_generic_experience_rule(engine):
+    assert say(engine, "你去过国外吗", **CALM).rule_id == "abroad_ask_say"

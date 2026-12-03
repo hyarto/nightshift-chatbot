@@ -445,13 +445,17 @@ class ChatEngine:
         if skill:                       # "你会唱歌吗": consistent per object (taste.py), note carried in like_reason
             bb.update({"user.skill_level": skill["level"], "user.like_obj": skill["obj"], "user.like_reason": skill["note"],
                        "user.ood": False})
+        exp = None if (a.flags.get("reflex") or like or skill) else self.taste.experience(a.text)
+        if exp:                         # M14.2 "你吃过海底捞吗": consistent per object (taste.experience)
+            bb.update({"user.exp_level": exp["level"], "user.like_obj": exp["obj"], "user.like_reason": exp["note"],
+                       "user.ood": False})
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         # M11.2: how many times was this very topic asked in the last few turns (reflex "你呢" does not count)
         rp = self.pack.persona.get("repeat", {})
         prim = next((t for t in a.topics if t not in rp.get("ignore_topics", [])), None)
-        if prim is None and (like or skill):
-            prim = "like:" + (like or skill)["obj"]              # "你喜欢猫吗" x3 is the same question although it has no topic
+        if prim is None and (like or skill or exp):
+            prim = "like:" + (like or skill or exp)["obj"]              # "你喜欢猫吗" x3 is the same question although it has no topic
         countable = bool(prim) and not a.flags.get("reflex") and (
             a.is_question or prim in rp.get("always_topics", []) or prim.startswith("like:"))
         hist = st.setdefault("topic_hist", [])

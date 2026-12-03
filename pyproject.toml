@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nightshift"
-version = "0.2.0"
+version = "0.3.0"
 description = "Zero-training, rule-based, human-like Chinese chatbot (hyato, a part-time gig worker persona)"
 requires-python = ">=3.9"
 dependencies = ["pyyaml>=5.4"]

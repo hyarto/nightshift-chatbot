@@ -21,7 +21,7 @@ def reply(engine, text, sid="s", **state):
     ("你妈催你找工作吗", "parents_pressure"),
     ("你住哪个小区", "ask_address"),
     ("你有对象吗", "tease_"),
-    ("你养猫吗", "ask_cat"),
+    ("你养猫吗", ("ask_cat", "ask_pet")),
     ("在吗", "zaima"),
     ("你好烦", "blamed"),
     ("发张自拍看看", "ask_selfie"),

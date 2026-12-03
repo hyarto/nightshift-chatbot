@@ -44,7 +44,7 @@ class Life:
         self.gigs: List[Dict[str, Any]] = self.cfg.get("gigs", [])
         self.idle: Dict[str, List[str]] = self.cfg.get("idle_doing", {})
         self.rates = {"hunger_per_turn": 0.025, "battery_drop": [1, 3], "battery_drop_on_gig": [2, 4],
-                      "max_gap_min": 45, **self.cfg.get("rates", {})}
+                      "max_gap_min": 45, "event_gap": 4, **self.cfg.get("rates", {})}
         self.events: List[Tuple[str, List[Criterion], float, int]] = [
             (e["id"], parse_criteria(e.get("when"), f"life.event:{e['id']}"),
              float(e.get("chance", 0.1)), int(e.get("cooldown", 8)))
@@ -108,6 +108,9 @@ class Life:
 
     def _roll_event(self, bb: Blackboard, turn: int) -> str:
         last: Dict[str, int] = dict(bb.get("life.ev_last") or {})
+        any_last = bb.get("life.ev_any")
+        if any_last is not None and turn - int(any_last) <= int(self.rates["event_gap"]):
+            return "none"          # one thing at a time: no battery + hunger + order ping pile-up
         for eid, crit, chance, cooldown in self.events:
             if eid in last and turn - last[eid] <= cooldown:
                 continue
@@ -117,6 +120,7 @@ class Life:
                 continue
             last[eid] = turn
             bb.set("life.ev_last", last)
+            bb.set("life.ev_any", turn)
             return eid
         return "none"
 

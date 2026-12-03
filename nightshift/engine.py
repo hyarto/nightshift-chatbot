@@ -82,6 +82,8 @@ class ChatEngine:
             s["callback_cat"] = bb.get("mem.callback_cat")
         if bb.get("flag.user_name"):
             s["user_name"] = bb.get("flag.user_name")
+        if st.get("last_bot"):
+            s["last_said"] = st["last_bot"]
         s.update(self.agenda.time_slots(bb))
         s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
@@ -287,6 +289,9 @@ class ChatEngine:
         # 5. persist
         bb.set("conv.last_act", a.speech_act)
         st["last_text"] = norm
+        said = [m.text for m in msgs if m.kind in ("normal", "away_return") and m.text]
+        if said:
+            st["last_bot"] = said[-1].rstrip("。！～~")[:24]
         st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()
         self.storage.save_session(sid, st)
         self.storage.save_usage(sid, usage, touched)

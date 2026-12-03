@@ -84,3 +84,12 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M8.9/8.10 第一轮审阅(热络型/冷淡型/试探型三类用户脚本,见 `tests/test_review.py`): 修了 词典漏词(最近怎么样/不稳定/你爸妈怎么看/周末干嘛/要不要一起)、
   实体泛聊压住 tease、代词错位(我妈→你妈,`engine._flip`)、被打断那轮不再追加 append、期待回答的规则不再劫持 谢谢/晚安、`你好烦` 不是 greet(词典用负向先行断言)、
   新增边界规则(不给小区地址/不发自拍)、被说烦时会反驳(`blamed`)。**工作流: 写脚本 → 跑 `python -m nightshift --fast --seed N --script x.txt` → 读 → 修 → 把句子加进回归测试。**
+
+## M9 (第二轮拟真) 进度与约定
+- M9.1 完成: 词典新增 act `advice`(建议类问题) 与 topics `pet / meta_recent / meta_old`; 新规则文件 `rules/opinion.yaml`
+  (她从不当人生导师: 先自嘲没资格,给一句具体的,再把问题抛回去 `expect: self_view`)。
+- 新 slot `{last_said}` = 她上一次真的发出的最后一条气泡(engine 存在 `st["last_bot"]`);用户问“你刚才说啥”时**引用原话**而不是编。
+  新 slot 必须登记到 `config.KNOWN_SLOTS`,否则 pack 校验失败(这是好事,防拼写错误)。
+- `life.rates.event_gap`(默认 4 轮): 任意两个生活事件之间的最小间隔,解决“饿+充电+来单”扎堆。
+- **expect 规则要防劫持**: 跟进类规则(advice_followup)必须加 `user.topic: none` + `user.new_topic: false`,否则用户换话题时被它吞掉。
+- 她问了用户问题就设 `expect`(如 ask_pet→pet_answer),并写对应跟进规则,否则 append 通道会立刻抛出无关话题(问完“你养吗”就接“房东催房租”)。

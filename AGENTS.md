@@ -249,3 +249,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - **expect 又踩坑**: 新的 `plan_go_answer` 一开始会吞掉任何下一句陈述(“我买了个新杯子”);凡设了 expect 的规则,配套的“回答”规则必须用 `user.text` 正则限定真的像回答。
 - **反复出现的陷阱**: 词典里“好看吗/为什么/然后呢”这类短问句很容易被更早的 topic 抢走或抢走别人; 改完跑 `tests/test_m15.py::test_follow_up_topics_*`。`persona.yaml: repeat.ignore_topics` 里已加入所有 fu_* (否则追问会被加“怎么又问,”前缀)。
 - r23/r24 探索脚本在 `tests/scripts/review_r23_thread.txt` / `review_r24_flow.txt`: `python3 -m nightshift --fast --seed 3 --script tests/scripts/review_r23_thread.txt`。
+
+## M16 (第九轮: 连贯性专项续) 进度与约定
+- **接手(本轮)**: clone 到 `/tmp/nightshift`; 令牌只在推送时用 `GH_TOKEN=xxx /tmp/push.sh "msg"`(脚本在 /tmp 不在仓库, 内容: `git add -A; commit; git -c credential.helper= -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push origin HEAD`)。
+  依赖 `pip install --user --break-system-packages pyyaml pytest`; 基线 601 项测试。
+- **审阅方法**: `python3 -m nightshift --fast --debug --seed 5 --script tests/scripts/review_r26_coherence_a.txt` (`--debug` 显示每轮命中的主规则/追加规则/打断规则)。
+- r26 问题清单见 TODO.md M16。关键教训: 不是缺单条规则, 而是 **“用户在倾诉”** 这种状态没有被建模(M14 telling 只在 ≥2 轮后生效, 且只看“我”字陈述句)。

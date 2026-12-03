@@ -469,6 +469,12 @@ class ChatEngine:
         if exp:                         # M14.2 "你吃过海底捞吗": consistent per object (taste.experience)
             bb.update({"user.exp_level": exp["level"], "user.like_obj": exp["obj"], "user.like_reason": exp["note"],
                        "user.ood": False})
+        habit = None
+        if not (a.flags.get("reflex") or like or skill or exp) and set(a.topics) <= {"money", "hobby"}:      # M16: "你平时看电影吗 / 你有存款吗"
+            habit = self.taste.habit(a.text) or self.taste.have(a.text)
+        if habit:
+            bb.update({"user.exp_level": habit["level"], "user.like_obj": habit["obj"], "user.like_reason": habit["note"],
+                       "user.ood": False, "user.is_question": True})
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         # M11.2: how many times was this very topic asked in the last few turns (reflex "你呢" does not count)

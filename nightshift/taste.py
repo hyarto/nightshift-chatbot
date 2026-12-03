@@ -27,6 +27,10 @@ _SKILL = re.compile(r"^(?:那|所以|诶|哎)?你(?:还|也|平时|真的)?会(.
 _EXP = re.compile(r"^(?:那|所以|诶|哎)?你(?:到底|真的|有没有|曾经|以前|之前|有)?(吃|喝|尝|去|逛|爬|坐|住|看|听|追|读|玩|用|试|学|做|买)(?:过|到过)(.{1,8}?)(?:吗|么|没有|没|嘛|呀|吧|呢)?[?？!！。~ ]*$")
 _EXP_CAT = {"吃": "eat", "喝": "eat", "尝": "eat", "去": "go", "逛": "go", "爬": "go", "坐": "go", "住": "go",
             "看": "watch", "听": "watch", "追": "watch", "读": "watch"}      # everything else: "try" (玩/用/试/学/做/买)
+_HABIT = re.compile(r"^(?:那|所以|诶|哎)?你(?:平时|平常|一般|经常|常常|有时候|周末|晚上|空了|最近|还|也)?(?:会)?(?:经常|常)?(看|玩|听|喝|逛|刷|读|写|画|练|跑|唱|追|用|做|打|吃|买)([^，。,.!?？吗么嘛呀吧呢]{0,6}?)(?:吗|么|嘛|呀|吧|不)[?？!！。 ]*$")
+_HAVE = re.compile(r"^(?:那|所以|诶|哎)?你(?:自己|现在|真的)?(?:有没有|有|养了|买了|存了)(.{1,6}?)(?:吗|么|没有|没|嘛|呀|吧)[?？!！。 ]*$")
+_HABIT_BAD = re.compile(r"[了到完]|什么|啥|哪|谁|多|怎么|样|东西|事|这|那|我|你|他|她|早饭|午饭|晚饭|宵夜|夜宵|吃饭")
+_HAVE_SKIP = re.compile(r"宠物|猫|狗|对象|男朋友|女朋友|男友|女友|朋友|室友|爸|妈|家人|时间|空|事|问题|梦想|想法|兄弟|姐妹|孩子|工作|病|意见|理想|办法")
 EXP_LEVELS = ("often", "once", "never")
 LEVELS = ("love", "like", "meh", "dislike", "hate")
 SKILL_LEVELS = ("good", "some", "none")
@@ -49,6 +53,12 @@ class Taste:
         self.exp_notes: Dict[str, Dict[str, list]] = c.get("experience_notes", {})
         ew = c.get("experience_weights", {"often": 18, "once": 32, "never": 50})
         self.exp_weights = [float(ew.get(k, 0)) for k in EXP_LEVELS]
+        self.habit_fixed: Dict[str, Dict[str, str]] = c.get("habit_fixed", {})
+        self.habit_notes: Dict[str, list] = c.get("habit_notes", {})
+        hw = c.get("habit_weights", {"often": 30, "once": 40, "never": 30})
+        self.habit_weights = [float(hw.get(k, 0)) for k in EXP_LEVELS]
+        self.have_fixed: Dict[str, Dict[str, str]] = c.get("have_fixed", {})
+        self.have_notes: Dict[str, list] = c.get("have_notes", {})
 
     @staticmethod
     def _h(s: str) -> int:
@@ -146,4 +156,48 @@ class Taste:
                 break
             x -= w
         pool = (self.exp_notes.get(cat) or {}).get(level) or [""]
+        return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}
+
+    def _pick(self, h: int, weights) -> str:
+        x = (h % 10000) / 10000 * sum(weights)
+        for lv, w in zip(EXP_LEVELS, weights):
+            if x < w:
+                return lv
+            x -= w
+        return EXP_LEVELS[-1]
+
+    def habit(self, text: str) -> Optional[Dict[str, str]]:
+        """M16 "你平时看电影吗 / 你玩游戏吗 / 你刷短视频吗" -> {obj, level: often|once|never, note}; consistent per object."""
+        if not self.enabled or not self.habit_notes:
+            return None
+        m = _HABIT.match(text.strip().replace("？", "?").replace("！", "!"))
+        if not m:
+            return None
+        obj = (m.group(1) + m.group(2)).strip()
+        if len(obj) < 2 or len(obj) > 6 or _HABIT_BAD.search(m.group(2)) or (not m.group(2) and m.group(1) not in "做"):
+            return None
+        for key, v in self.habit_fixed.items():
+            if key in obj or obj in key:
+                return {"obj": obj, "level": v["level"], "note": v.get("note", "")}
+        h = self._h(self.seed + "|habit|" + obj)
+        level = self._pick(h, self.habit_weights)
+        pool = self.habit_notes.get(level) or [""]
+        return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}
+
+    def have(self, text: str) -> Optional[Dict[str, str]]:
+        """M16 "你有存款吗 / 你有驾照吗 / 你有吉他吗" -> {obj, level: often(=有)|never(=没有), note}; consistent per object."""
+        if not self.enabled or not self.have_notes:
+            return None
+        m = _HAVE.match(text.strip().replace("？", "?").replace("！", "!"))
+        if not m:
+            return None
+        obj = m.group(1).strip("，, ")
+        if not obj or _BAD_OBJ.search(obj.replace("吉他", "")) or _HAVE_SKIP.search(obj):
+            return None
+        for key, v in self.have_fixed.items():
+            if key in obj or obj in key:
+                return {"obj": obj, "level": v["level"], "note": v.get("note", "")}
+        h = self._h(self.seed + "|have|" + obj)
+        level = "often" if (h % 100) < 35 else "never"
+        pool = self.have_notes.get(level) or [""]
         return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}

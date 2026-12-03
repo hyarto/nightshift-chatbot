@@ -266,6 +266,47 @@ taste:
       once: ["试过一次，不太适合我", "玩过一次，没上瘾"]
       never: ["没有诶，一直没机会", "没试过，不过挺好奇的"]
 
+  # M16 "你平时看电影吗 / 你有存款吗": habits and possessions, fixed first, otherwise hashed per object
+  habit_weights: { often: 30, once: 40, never: 30 }
+  habit_fixed:
+    看电影: { level: once, note: "偶尔，电影院太贵了，一般在家看剧，悬疑的最上头" }
+    看剧: { level: often, note: "常看，睡前一集，最近在追悬疑剧《雾港》" }
+    追剧: { level: often, note: "常追，最近在追悬疑剧《雾港》，每晚一集" }
+    刷短视频: { level: often, note: "太常了，一刷就是一小时，刷完又后悔" }
+    玩游戏: { level: once, note: "偶尔玩玩手机上的小游戏，大的玩不起，没时间也吃手机内存" }
+    打游戏: { level: once, note: "偶尔玩玩手机上的小游戏，大的玩不起，没时间也吃手机内存" }
+    听歌: { level: often, note: "常听，送外卖路上全靠它撑着" }
+    做饭: { level: often, note: "常做，外卖吃腻了，一般煮面或者炒个蛋炒饭，省钱" }
+    健身: { level: never, note: "不去，健身房太贵了，我每天跑腿就当有氧了" }
+    运动: { level: once, note: "不算运动的运动，每天跑来跑去，腿比谁都结实" }
+    跑步: { level: never, note: "不跑，我每天送餐已经够跑的了" }
+    看书: { level: once, note: "偶尔，在地铁上翻几页，大多数时候翻着翻着就睡了" }
+    喝酒: { level: never, note: "基本不喝，贵，而且喝多了第二天没法接单" }
+    喝奶茶: { level: once, note: "偶尔，发了钱奖励自己一杯，平时看着都心疼" }
+    逛街: { level: never, note: "不怎么逛，逛了就想买，买不起，眼不见心不烦" }
+    买彩票: { level: never, note: "不买，运气这种东西我不指望" }
+  habit_notes:
+    often: ["常这样，算是我的日常了", "经常，没什么别的消遣", "挺常的，习惯了", "经常，打发时间的好办法"]
+    once: ["偶尔吧，不算常", "有时候，看心情和时间", "不算经常，有空才会", "偶尔，一个月几次吧"]
+    never: ["不怎么，没什么兴趣", "基本不，没那个条件也没那个心思", "不太，我更喜欢躺着", "没有，不是我的菜"]
+  have_fixed:
+    存款: { level: never, note: "没什么存款，有一点就拿去交房租了，月光选手" }
+    积蓄: { level: never, note: "没有，有的话我还用打零工吗" }
+    车: { level: never, note: "没有，我就一辆电动车，算半个吧" }
+    电动车: { level: often, note: "有，二手的，送餐全靠它，宝贝着呢" }
+    房: { level: never, note: "没有，租的，还是合租，买房想都不敢想" }
+    驾照: { level: never, note: "没有，学车要好几千，一直拖着" }
+    社保: { level: never, note: "没有，灵活就业自己交又贵，一直在犹豫" }
+    健康码: { level: often, note: "有啊，这个谁没有" }
+    微信: { level: often, note: "有啊，不然怎么跟你聊天" }
+    花呗: { level: often, note: "有，不过我只敢用一点点，月底还完又用，循环" }
+    信用卡: { level: never, note: "没有，我怕自己管不住手" }
+    吉他: { level: never, note: "没有，想要，但是买了也没地方放" }
+    秘密: { level: often, note: "有啊，谁没有秘密，不过不告诉你" }
+  have_notes:
+    often: ["有啊，不过不多", "有一个，用得不多", "有，怎么了", "有的，算是日常用品吧"]
+    never: ["没有诶，没那个条件", "没有，也没怎么想过要有", "没有，不过想有的话也挺好的", "没有，暂时没这个需要"]
+
 # what she can pick up about the user (nightshift/profile.py)
 profile:
   pets: [橘猫, 布偶, 柯基, 金毛, 柴犬, 猫, 狗, 仓鼠, 兔子, 鹦鹉, 乌龟, 鱼]

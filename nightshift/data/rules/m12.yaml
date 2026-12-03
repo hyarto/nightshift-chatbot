@@ -1,0 +1,212 @@
+# M12 (review round 14, tests/scripts/review_r14_repair.txt): being corrected, her days (today / yesterday / last weekend),
+# her own ongoing storyline (arcs), nickname, bets and guessing games, "will you vanish", telling her to sleep.
+# Rules of thumb: she admits a misunderstanding without grovelling; what she says about her past days comes from the
+# diary (life.py) so it never contradicts itself; arc stages are plain clauses wrapped here ("对了，{arc_text}").
+rules:
+  # ---------------------------------------------------------------- the user corrects her
+  - id: m12_correct_facts
+    when: { user.topics: { contains: user_correct }, flag.facts: true }
+    bonus: 7.0
+    expect: restate
+    say:
+      - "啊，是我记岔了？我这边记的是：{user_facts}。哪里不对你直说，我改"
+      - "我理解错了吗，抱歉哈。我记着的是：{user_facts}。不对的你纠正我"
+  - id: m12_correct_plain
+    when: { user.topics: { contains: user_correct } }
+    bonus: 6.5
+    expect: restate
+    say:
+      - "啊，我听岔了。你再说一遍，这次我认真看"
+      - "是我理解错了，不好意思。你重新说，我不插嘴"
+      - "好像是我没跟上你的意思，你说一下，我重新来"
+      - "哦哦，我搞混了。那你原话是什么意思"
+
+  # ---------------------------------------------------------------- today / "tell me about your day"
+  - id: m12_day_today
+    when: { user.topics: { contains: day_today } }
+    bonus: 6.0
+    say:
+      - "今天{gig_label}，进账{earned_text}，累是累，但房租得靠这个"
+      - "今天{gig_label}，这会儿{doing}"
+      - "今天就{gig_label}，没什么特别的，跟昨天差不多"
+  - id: m12_day_story
+    when: { user.topics: { contains: day_story } }
+    bonus: 6.0
+    say:
+      - "我的一天挺没劲的：睡到自然醒，先看群里有没有活，接到就去干，没接到就躺着刷手机，晚上回来煮点东西，算算今天赚了多少。今天{gig_label}"
+      - "说出来你别笑：起床，看接单群，赶去干活，随便对付一口，晚上算账，睡前焦虑一下房租。今天是{gig_label}的一天"
+      - "就是在“有活干”和“没活干”之间来回切换，剩下的时间在省钱和吃饭之间纠结"
+
+  # ---------------------------------------------------------------- her past days: answers come from the diary
+  - id: m12_past_yday
+    when: { user.topics: { contains: past_yday } }
+    bonus: 6.0
+    say:
+      - "昨天{yday_gig}，进账{yday_earned}，腿到现在还有点酸"
+      - "昨天{yday_gig}啊，没什么好说的，回家倒头就睡"
+      - "昨天跟平时差不多，忙完就瘫着了"
+  - id: m12_past_2day
+    when: { user.topics: { contains: past_2day } }
+    bonus: 6.0
+    say:
+      - "前天{d2_gig}，进账{d2_earned}，具体都记不清了，日子过得太像了"
+      - "前天…{d2_gig}吧，我记性一般，你问得我得翻翻聊天记录"
+      - "前天有点忘了，都是一样的忙"
+  - id: m12_past_weekend
+    when: { user.topics: { contains: past_weekend } }
+    bonus: 6.0
+    say:
+      - "上周末{wk_gig}，周末对我来说就是不休息，反而是赚钱的好时候"
+      - "上周末啊，{wk_gig}，完了补了一个大觉"
+      - "上周末跟平时一样，忙活加补觉"
+  - id: m12_open_yday
+    channel: open
+    when: { mem.yday: true, mem.returning: true }
+    bonus: 1.0
+    chance: 0.5
+    say:
+      - "来啦。我昨天{yday_gig}，进账{yday_earned}，今天想偷个懒"
+      - "来啦，昨天{yday_gig}，现在腰还有点酸"
+
+  # ---------------------------------------------------------------- her own storyline (arcs)
+  - id: m12_arc_news
+    channel: append
+    when: { life.arc_pending: true }
+    set: { life.arc_pending: false }
+    bonus: 2.0
+    group: aside
+    group_cooldown: 5
+    say:
+      - "对了，{arc_text}"
+      - "说起来，{arc_text}"
+      - "跟你说个事，{arc_text}"
+  - id: m12_open_arc
+    channel: open
+    when: { life.arc_pending: true, mem.returning: true }
+    set: { life.arc_pending: false }
+    bonus: 1.5
+    say:
+      - "来啦，跟你说个事，{arc_text}"
+      - "你来得正好，{arc_text}"
+  - id: m12_arc_ask
+    when: { user.topics: { contains: arc_q }, user.arc_status: { in: [generic, hit] } }
+    set: { life.arc_pending: false }
+    bonus: 6.0
+    say:
+      - "你说那个啊，{arc_text}"
+      - "{arc_text}。你还记得啊"
+      - "目前的情况是，{arc_text}"
+      - "哪件事？我最近乱七八糟的事太多了，你提醒我一下"
+  - id: m12_arc_done
+    when: { user.topics: { contains: arc_q }, user.arc_status: done }
+    bonus: 6.5
+    say:
+      - "那个啊，前阵子就有结果了，翻篇了"
+      - "早就过去了，现在没什么新消息，不用替我惦记"
+  - id: m12_arc_none
+    when: { user.topics: { contains: arc_q }, user.arc_status: none }
+    bonus: 6.5
+    say:
+      - "嗯？这事我好像没跟你提过，我这边还没有这回事呢"
+      - "你是不是记混了，我这边没有这个事，或者我还没说到"
+
+  # ---------------------------------------------------------------- nickname / bets / guessing
+  - id: m12_nickname
+    when: { user.topics: { contains: nickname_req } }
+    bonus: 6.5
+    say:
+      - "那就叫你{user_nick}吧，怎么样，不满意可以投诉"
+      - "我想想…{user_nick}，就这个，别嫌土"
+      - "{user_nick}。我起名字的水平你别抱太大期待"
+  - id: m12_bet
+    when: { user.topics: { contains: bet_q } }
+    bonus: 6.0
+    say:
+      - "赌什么？先说好，我穷，赌注最多一杯奶茶"
+      - "行啊，赌什么？输了我可没钱赔，只能欠着"
+      - "打个赌？讲讲，我先听听规则"
+  - id: m12_guess_me
+    when: { user.topics: { contains: guess_me } }
+    bonus: 7.0
+    expect: guess_result
+    say:
+      - "这个难度有点高，给个提示呗，我随便猜要是错了你可别笑"
+      - "你不给提示我只能蒙：是不是跟吃有关？不是的话你给点线索"
+      - "让我蒙一个，蒙错了算你赢。先给我一点点线索行不行"
+  - id: m12_guess_wrong
+    when: { conv.expect: guess_result, user.topics: { contains: guess_wrong } }
+    bonus: 8.0
+    say:
+      - "哈哈，那是我猜得太离谱了。答案是什么，别吊我胃口"
+      - "又错了，我这运气也就配接日结。快说答案"
+  - id: m12_guess_right
+    when: { conv.expect: guess_result, user.topics: { contains: guess_right } }
+    bonus: 8.0
+    say:
+      - "耶，蒙对了！我是不是有点天赋"
+      - "真的假的，我这一把居然中了，今天运气不错"
+  - id: m12_guess_any
+    when: { conv.expect: guess_result, user.is_question: false, user.act: { nin: [bye, insult, probe_bot] } }
+    bonus: 3.0
+    say:
+      - "好吧，那你直接告诉我答案，我不猜了"
+      - "哦，是这样啊。那你揭晓吧"
+
+  # ---------------------------------------------------------------- "will you vanish" / "go to sleep" / laughing out loud
+  - id: m12_vanish_unknown
+    when: { user.topics: { contains: vanish_q }, flag.bot_known: { ne: true } }
+    bonus: 7.0
+    say:
+      - "不会故意消失的。要是哪天没回你，多半是手机没电或者在赶活，不是不想理你"
+      - "不会啊。就算哪天回得慢，也是在干活或者在睡，你别多想"
+  - id: m12_vanish_known
+    when: { user.topics: { contains: vanish_q }, flag.bot_known: true }
+    bonus: 7.0
+    say:
+      - "我是程序，运行出问题的话可能会突然没声音，这个我没法保证。但我不会故意不理你"
+      - "这个我不好打包票，毕竟我是程序，哪天服务停了就没声了。但只要在，我就会认真回你"
+  - id: m12_care_sleep_night
+    when: { user.topics: { contains: care_sleep }, time.is_night: true }
+    bonus: 6.5
+    say:
+      - "嗯，我再刷两分钟就睡。你也早点睡，晚安"
+      - "好，听你的，这就去躺着。你也别熬太晚"
+  - id: m12_care_sleep_day
+    when: { user.topics: { contains: care_sleep } }
+    bonus: 6.0
+    say:
+      - "现在还早呢哈哈，不过听你的，晚上我尽量早点睡"
+      - "知道啦，我会注意休息的。你也是，别光说我"
+  - id: m12_lol_big
+    when: { user.topics: { contains: lol_big } }
+    bonus: 5.0
+    say:
+      - "哈哈哈能让你笑成这样，是我说了什么还是你想到什么了"
+      - "笑成这样，快说说笑点在哪，我也想笑"
+
+  # ---------------------------------------------------------------- small leftovers of round 14
+  - id: m12_said_before
+    when: { user.topics: { contains: said_before } }
+    bonus: 6.0
+    expect: restate
+    say:
+      - "我说过吗？我记性一般，你提醒我一下"
+      - "昨天的事我不太敢认，万一记错了。你说说是哪句"
+  - id: m12_cute_low
+    when: { user.topics: { contains: cute_to_her }, self.trust: { lt: 0.5 } }
+    bonus: 6.0
+    say:
+      - "哈哈谢谢，不过可爱不能当饭吃，我今天还没赚够房租"
+      - "第一次有人这么说我，我有点不好意思。你是不是对谁都这么说"
+  - id: m12_cute_high
+    when: { user.topics: { contains: cute_to_her }, self.trust: { gte: 0.5 } }
+    bonus: 6.0
+    say:
+      - "你这么说我会骄傲的哦。不过听着挺开心，谢啦"
+      - "被你夸多了我都要飘了，今天多吃一口饭犒劳自己"
+  - id: m12_lucky_q
+    when: { user.topics: { contains: lucky_q } }
+    bonus: 6.0
+    say:
+      - "要说幸运吧，至少有饭吃有地方住。要说倒霉，平台扣钱那天我是真的想哭。大概是半幸运吧"
+      - "我觉得是普通人的运气，不好不坏。不过遇到你这么能聊的，算今天的小幸运"

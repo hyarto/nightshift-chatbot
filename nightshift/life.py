@@ -50,6 +50,8 @@ class Life:
              float(e.get("chance", 0.1)), int(e.get("cooldown", 8)))
             for e in self.cfg.get("events", [])]
         self.enabled = bool(self.gigs)
+        self.arcs: List[Dict[str, Any]] = self.cfg.get("arcs", [])
+        self.arc_cfg = {"min_gap_turns": 8, "chance": 0.3, "day_chance": 0.7, **self.cfg.get("arc_rates", {})}
 
     # ------------------------------------------------------------------ init
     def _pick_gig(self) -> Dict[str, Any]:
@@ -67,6 +69,7 @@ class Life:
             "life.hunger": round(self.rng.uniform(0.1, 0.5), 3),
             "life.event": "none", "life.doing": "", "life.doing_period": "",
             "life.last_min": None, "life.ev_last": {},
+            "life.day": 0, "life.arc": "", "life.arc_i": -1, "life.arc_turn": 0, "life.arc_done": [],
         }
 
     def gig(self, bb: Blackboard) -> Optional[Dict[str, Any]]:
@@ -105,6 +108,62 @@ class Life:
             bb.set("life.doing_period", period)
 
         bb.set("life.event", self._roll_event(bb, turn))
+        self._arc_tick(bb, turn)
+
+    # ------------------------------------------------------------------ arcs (her own ongoing little stories)
+    def arc(self, bb: Blackboard) -> Optional[Dict[str, Any]]:
+        aid = bb.get("life.arc")
+        return next((a for a in self.arcs if a["id"] == aid), None) if aid else None
+
+    def _arc_advance(self, bb: Blackboard, turn: int) -> bool:
+        """Move the current story one stage on; a finished story is retired and the next one begins."""
+        arc, i = self.arc(bb), int(bb.get("life.arc_i", -1))
+        done = list(bb.get("life.arc_done") or [])
+        if arc is not None and 0 <= i + 1 < len(arc["stages"]):
+            bb.set("life.arc_i", i + 1)
+        else:
+            if arc is not None and arc["id"] not in done:
+                done.append(arc["id"])
+                bb.set("life.arc_done", done)
+            pool = [a for a in self.arcs if a["id"] not in done]
+            if not pool:                      # she has lived through all of them: life repeats (rent comes every month)
+                pool = [a for a in self.arcs if arc is None or a["id"] != arc["id"]] or self.arcs
+                if not pool:
+                    bb.update({"life.arc": "", "life.arc_i": -1})
+                    return False
+            bb.update({"life.arc": self.rng.choice(pool)["id"], "life.arc_i": 0})
+        bb.set("life.arc_turn", turn)
+        bb.set("mem.arc_new", True)
+        bb.set("life.arc_pending", True)      # not lost if this turn has no room for an aside: told when she can
+        return True
+
+    def _arc_tick(self, bb: Blackboard, turn: int) -> None:
+        if not self.arcs:
+            return
+        if self.arc(bb) is None and not bb.get("life.arc_done"):          # her life already has a storyline when you meet
+            self._arc_advance(bb, turn)
+            bb.update({"mem.arc_new": False, "life.arc_pending": False})
+            return
+        if turn - int(bb.get("life.arc_turn", 0)) >= int(self.arc_cfg["min_gap_turns"]) \
+                and self.rng.random() < float(self.arc_cfg["chance"]):
+            self._arc_advance(bb, turn)
+
+    def arc_status(self, bb: Blackboard, text: str) -> str:
+        """User asks \"后来呢\": which of her stories do they mean? generic (no keyword) | hit (the running one) |
+        done (already resolved) | none (never happened: she says so instead of inventing it)."""
+        hit = next((a for a in self.arcs if any(k in text for k in a.get("keys", []))), None)
+        if hit is None:
+            return "generic"
+        if hit["id"] == bb.get("life.arc"):
+            return "hit"
+        return "done" if hit["id"] in (bb.get("life.arc_done") or []) else "none"
+
+    def arc_text(self, bb: Blackboard) -> str:
+        arc, i = self.arc(bb), int(bb.get("life.arc_i", -1))
+        if arc is None or not (0 <= i < len(arc["stages"])):
+            return ""
+        st = arc["stages"][i]
+        return st if isinstance(st, str) else st.get("say", "")
 
     def _roll_event(self, bb: Blackboard, turn: int) -> str:
         last: Dict[str, int] = dict(bb.get("life.ev_last") or {})
@@ -124,10 +183,57 @@ class Life:
             return eid
         return "none"
 
+    _KEEP = ("life.ev_last", "life.day", "life.arc", "life.arc_i", "life.arc_turn", "life.arc_done")
+
+    def close_day(self, bb: Blackboard) -> Optional[Dict[str, Any]]:
+        """Summary of the day that is ending (kept in the diary so \"你昨天干嘛了\" has a consistent answer)."""
+        g = self.gig(bb) if self.enabled else None
+        if g is None:
+            return None
+        return {"gig": g["id"], "earned": int(float(bb.get("life.earned", 0.0) or 0.0))}
+
     def new_day(self, bb: Blackboard) -> None:
         """She comes back after many hours: a different day, a different gig, a fresh phone."""
         if self.enabled:
-            bb.update({k: v for k, v in self.initial_state().items() if k != "life.ev_last"})
+            day = int(bb.get("life.day", 0)) + 1
+            bb.update({k: v for k, v in self.initial_state().items() if k not in self._KEEP})
+            bb.set("life.day", day)
+            if self.arcs and self.rng.random() < float(self.arc_cfg["day_chance"]):   # a night went by: her story moved on
+                self._arc_advance(bb, int(bb.get("conv.turn", 0)))
+
+    # ------------------------------------------------------------------ diary
+    def past_entry(self, diary: Dict[str, Any], day: int, offset: int) -> Optional[Dict[str, Any]]:
+        """What she did ``offset`` days ago. Real days come from the diary; days before the first chat are\n        invented once and then kept (so she never contradicts herself)."""
+        if not self.enabled or offset < 1:
+            return None
+        key = str(day - offset)
+        if key not in diary:
+            diary[key] = self._invent_day()
+        return diary[key]
+
+    def _invent_day(self) -> Dict[str, Any]:
+        g = self._pick_gig()
+        rate = g.get("rate")
+        earned = int(self.rng.uniform(*rate) * self.rng.uniform(4, 8)) if rate else 0
+        return {"gig": g["id"], "earned": earned}
+
+    def weekend_entry(self, diary: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if not self.enabled:
+            return None
+        if "weekend" not in diary:
+            diary["weekend"] = self._invent_day()
+        return diary["weekend"]
+
+    def past_slots(self, entry: Optional[Dict[str, Any]], prefix: str) -> Dict[str, str]:
+        if not entry:
+            return {}
+        g = next((x for x in self.gigs if x["id"] == entry.get("gig")), None)
+        out: Dict[str, str] = {}
+        if g:
+            out[f"{prefix}_gig"] = g.get("label", "")
+            if entry.get("earned", 0) >= 10:
+                out[f"{prefix}_earned"] = money_text(entry["earned"])
+        return {k: v for k, v in out.items() if v}
 
     # ----------------------------------------------------------------- slots
     def slots(self, bb: Blackboard) -> Dict[str, str]:
@@ -144,4 +250,5 @@ class Life:
         earned = bb.get("life.earned", 0.0)
         if earned >= 10:
             s["earned_text"] = money_text(earned)
+        s["arc_text"] = self.arc_text(bb)
         return {k: v for k, v in s.items() if v}

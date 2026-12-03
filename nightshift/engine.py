@@ -86,7 +86,7 @@ class ChatEngine:
     def _nickname(self, bb: Blackboard, st: Dict[str, Any], turn: int, text: str) -> str:
         """Once she is comfortable with you she occasionally calls you by name (never robotically often)."""
         cfg = {"min_trust": 0.45, "chance": 0.15, "cooldown": 8, **self.pack.persona.get("nickname", {})}
-        name = bb.get("flag.user_name")
+        name = bb.get("flag.user_name") or st.get("nick")
         if (not name or float(bb.get("self.trust", 0.0)) < cfg["min_trust"] or "@@" in text or name in text
                 or turn - int(st.get("nick_last", -99)) <= cfg["cooldown"] or self.rng.random() >= cfg["chance"]):
             return text
@@ -137,11 +137,34 @@ class ChatEngine:
             s["story_label"] = sn["label"]
             if sn.get("ago"):
                 s["story_ago"] = sn["ago"]
+        # M12: diary ("你昨天干嘛了"), her own storyline, and the nickname she gave you
+        diary, day = st.setdefault("diary", {}), int(bb.get("life.day", 0))
+        if "past_yday" in a.topics or bb.get("mem.yday"):
+            s.update(self.life.past_slots(self.life.past_entry(diary, day, 1), "yday"))
+        if "past_2day" in a.topics:
+            s.update(self.life.past_slots(self.life.past_entry(diary, day, 2), "d2"))
+        if "past_weekend" in a.topics:
+            s.update(self.life.past_slots(self.life.weekend_entry(diary), "wk"))
+        if "nickname_req" in a.topics and not st.get("nick"):
+            st["nick"] = self._make_nick(prof)
+        if st.get("nick"):
+            s["user_nick"] = st["nick"]
         s.update(self.agenda.time_slots(bb))
         s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
         return {k: v for k, v in s.items() if v}
 
+
+    def _make_nick(self, prof: Dict[str, Any]) -> str:
+        """A nickname made from what she knows about the user (pet / job), else from a small pool. Kept for the session."""
+        cfg = self.pack.persona.get("nickname", {})
+        pool = list(cfg.get("pool") or ["搭子", "熬夜选手", "嘴硬选手"])
+        facts = []
+        if prof.get("pet"):
+            facts.append(f"{prof['pet']}家长")
+        if prof.get("job"):
+            facts.append(f"{prof['job']}同学")
+        return self.rng.choice(facts) if facts and self.rng.random() < 0.7 else self.rng.choice(pool)
 
     # ---------------------------------------------------------------- proactive messages
     def nudge(self, sid: str, idle_s: float) -> Optional[Reply]:
@@ -197,7 +220,11 @@ class ChatEngine:
         rows = self.storage.query("SELECT MAX(ts) AS ts FROM turns WHERE session_id=?", (sid,))
         return (time.time() - rows[0]["ts"]) / 3600.0 if rows and rows[0]["ts"] else 0.0
 
-    def _wake(self, bb: Blackboard) -> None:
+    def _wake(self, bb: Blackboard, st: Optional[Dict[str, Any]] = None) -> None:
+        if st is not None:                       # M12: the day that just ended goes into her diary
+            summary = self.life.close_day(bb)
+            if summary:
+                st.setdefault("diary", {})[str(int(bb.get("life.day", 0)))] = summary
         self.life.new_day(bb)
         bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.slept": False,
                    "conv.asleep_pings": 0, "conv.snapped": False, "flag.ate_ans": "none"})
@@ -233,7 +260,8 @@ class ChatEngine:
                 bb.set("mem.returning", True)
                 bb.set("mem.gap_h", round(gap_h, 1))
                 if gap_h >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
-                    self._wake(bb)               # a different day: other gig, fresh phone, nothing earned yet, no longer sleepy
+                    self._wake(bb, st)           # a different day: other gig, fresh phone, nothing earned yet, no longer sleepy
+                    bb.set("mem.yday", True)
                 cb = self.memory.pick_callback(sid, turn + self.memory.min_age, cold=True)
                 bb.set("mem.callback_ready", cb is not None)
                 if cb:
@@ -296,7 +324,8 @@ class ChatEngine:
         bb.set("conv.turn", turn)
         bb.clear_ephemeral()
         if bb.get("conv.asleep") and self._gap_h(sid) >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
-            self._wake(bb)                                   # she slept; it is a new day now
+            self._wake(bb, st)                               # she slept; it is a new day now
+            bb.set("mem.yday", True)
 
         # 1. shallow pragmatic analysis -> blackboard
         a = self.analyzer.analyze(text)
@@ -343,6 +372,8 @@ class ChatEngine:
         bb.set("user.story", story["kind"] if story else "none")
         bb.set("mem.story_due", bool(due))
         bb.set("mem.story_kind", due["kind"] if due else "none")
+        if "arc_q" in a.topics:                 # M12: \"房租后来怎么样了\" -> which of her stories is meant?
+            bb.set("user.arc_status", self.life.arc_status(bb, a.text))
         skill = None if (a.flags.get("reflex") or like) else self.taste.skill(a.text)
         if skill:                       # "你会唱歌吗": consistent per object (taste.py), note carried in like_reason
             bb.update({"user.skill_level": skill["level"], "user.like_obj": skill["obj"], "user.like_reason": skill["note"],
@@ -488,7 +519,8 @@ class ChatEngine:
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
             "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
-            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest)})
+            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest),
+            "weighty": bool(hurting or sad or honest or crush)})        # M11.5: hesitation is likelier when it matters
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
 
         # 5. persist

@@ -176,3 +176,15 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - **接手(本轮)**: 仓库在 `/tmp/nightshift-chatbot`; 令牌只在推送时用 `GH_TOKEN=xxx /tmp/push.sh \"msg\"` 临时传入(脚本不在仓库,内容: `git -c credential.helper= -c http.extraHeader=\"Authorization: Basic base64(x-access-token:$GH_TOKEN)\" push origin HEAD`),
   `.git/config` 里不含令牌。克隆用临时 `GIT_ASKPASS`。`python3 -m pytest -q` 基线 356 项。
 - M12 起点: `review_r14_repair.txt` 探索脚本,问题清单见 TODO.md M12。
+- M12.1/12.2 (`rules/m12.yaml`): 纠正(`user_correct`: 你记错了/我说的不是这个) → 认错但不卑微,带 `expect: restate`(她刚让你重说,所以**不会再追加**无关碎碎念);
+  有 `flag.facts` 时只复述用户真说过的事实。另有 今天干嘛/讲讲你的一天/外号/打赌/猜谜流程(`conv.expect: guess_result`)/会不会消失(`bot_known` 分诚实版)/劝睡(深夜版)/笑死我了/可爱/幸运。
+  **坑**: 新话题正则要想想“被吞”: `叫我什么` 会吞 `你叫我什么都行`(加了 `(?!都|也|随)`); `^你好` 的 greet 正则会吞 `你好可爱`(已加否定先行断言)。
+- M12.3 **生活日记** (`life.py` + `engine._wake/_slots`): `life.day` 是虚拟天计数(`new_day` **不**重置它,`Life._KEEP`),每次新的一天把结束的那天 `{gig, earned}` 记进 `st["diary"][day]`。
+  问“昨天/前天/上周末”时从日记取(`past_entry`);**第一天之前的过去按需编造一次并存进日记**(`_invent_day`),所以问两次一样,隔天后“昨天”变“前天”仍然一致。
+  槽位 `{yday_gig} {yday_earned} {d2_gig} {d2_earned} {wk_gig} {wk_earned}`(缺失则整条备选丢弃,每条规则都留了无槽位兜底)。`mem.yday`=刚过了新的一天,`m12_open_yday` 开场偶尔提昨天。
+  测试注意: 测试里直接调 `engine._slots` 后必须 `storage.save_session`,否则编造的过去不落库、每次重编。
+- M12.4 **连续剧 arcs** (`life.yaml: arcs` + `arc_rates`): 房租缺口/甲方改稿/正式岗面试/手机屏幕/室友噪音/我妈要来,每条 3-4 阶段,每 ≥8 轮 30% 概率推进、隔夜 70% 推进; 演完一条换下一条,**全演完就循环**(生活是重复的),不会没有故事线。
+  `{arc_text}` = 当前阶段(一个**不带“我/对了”开头的子句**,规则负责包装)。新进展置 `life.arc_pending`(持久),append 通道有空就说(`m12_arc_news`),被 expect 挡住不丢。
+  用户问“房租后来怎么样了”→ `Life.arc_status`: generic/hit(讲当前阶段) | done(“早翻篇了”) | none(**“这事我没跟你提过”——诚实,不凭空编**)。arcs 必须写 `keys` 关键词,新增 arc 同时要想想 `arc_q` 词典正则要不要加词。
+- M12.5 **存量 bug**: `weighty` 从 M11.5 起就没传给 planner(统计测试靠运气过); 现在 `engine._respond` 在 `hurting/sad/honest/crush` 时传 True。**凡是“ctx 里的某个键”都要有测试断言它真被传了,不能只测效果。**
+- 当前: **390 项测试**。

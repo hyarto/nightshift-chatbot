@@ -238,6 +238,7 @@ nickname:
   min_trust: 0.45
   chance: 0.15
   cooldown: 8
+  pool: ["搭子", "熬夜选手", "嘴硬选手", "摸鱼大师", "夜猫子", "话痨", "小朋友"]   # M12: used when she is asked to give you a nickname
 
 # M11: asked about the same topic again within `window` turns -> she notices (prefix on the 2nd answer, protest on the 3rd)
 repeat:

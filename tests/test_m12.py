@@ -1,0 +1,243 @@
+"""M12: review round 14 regressions - being corrected, diary (yesterday / day before), arcs, nickname, small games."""
+import pytest
+
+from conftest import force, BANNED
+from nightshift.blackboard import Blackboard
+from nightshift.engine import ChatEngine
+from nightshift.interfaces import Analysis
+
+CALM = {"self.patience": 0.9, "self.mood": 0.0, "self.trust": 0.3}
+
+
+def say(engine, text, sid="s", **state):
+    if state:
+        force(engine, sid, **state)
+    return engine.respond(sid, text)
+
+
+def txt(r):
+    return " ".join(m.text for m in r.messages)
+
+
+def age(e, sid, hours):
+    e.storage.db.execute("UPDATE turns SET ts=ts-? WHERE session_id=?", (hours * 3600, sid))
+    st = e._load(sid)
+    for s in st.get("stories", []):
+        s["ts"] -= hours * 3600
+    e.storage.save_session(sid, st)
+
+
+def slots_for(e, sid, *topics):
+    st = e._load(sid)
+    a = Analysis(text="")
+    a.topics = list(topics)
+    out = e._slots(Blackboard(st["bb"]), a, st, 1)
+    e.storage.save_session(sid, st)                # the engine saves the diary at the end of every turn
+    return out
+
+
+# ---------------------------------------------------------------- rule routing
+@pytest.mark.parametrize("text,rule", [
+    ("不是 我说的是我不是你", "m12_correct_plain"),
+    ("你记错了吧", "m12_correct_plain"),
+    ("我刚才说的不是这个", "m12_correct_plain"),
+    ("你今天干嘛了", "m12_day_today"),
+    ("你给我讲讲你的一天吧", "m12_day_story"),
+    ("你昨天干嘛了", "m12_past_yday"),
+    ("前天呢", "m12_past_2day"),
+    ("你上周末干嘛了", "m12_past_weekend"),
+    ("你昨天是不是也这么说", "m12_said_before"),
+    ("给我起个外号吧", "m12_nickname"),
+    ("我们打个赌吧", "m12_bet"),
+    ("你会不会突然消失", "m12_vanish_unknown"),
+    ("那你早点睡", "m12_care_sleep_day"),
+    ("笑死我了", "m12_lol_big"),
+    ("你好可爱", "m12_cute_low"),
+    ("你有没有觉得自己很幸运", "m12_lucky_q"),
+])
+def test_round14_inputs(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_nickname_request_is_not_stolen_from_call_me_anything(engine):
+    assert say(engine, "你叫我什么都行", **CALM).rule_id == "call_me_say"
+
+
+def test_correction_with_known_facts_quotes_only_what_she_was_told(engine):
+    say(engine, "我养了一只仓鼠", **CALM)
+    r = say(engine, "你记错了吧")
+    assert r.rule_id == "m12_correct_facts" and "仓鼠" in txt(r) and "程序员" not in txt(r)
+
+
+def test_correction_does_not_get_a_random_aside_after_it(engine):
+    for _ in range(5):
+        r = say(engine, "你记错了吧", sid="c%d" % _, **CALM)
+        assert r.append_id is None, txt(r)
+
+
+def test_vanish_is_honest_once_she_admitted_being_a_program(engine):
+    r = say(engine, "你会不会突然消失", **CALM, **{"flag.bot_known": True})
+    assert r.rule_id == "m12_vanish_known" and "程序" in txt(r)
+
+
+def test_guess_game_flow(engine):
+    assert say(engine, "你猜我今天吃了什么", **CALM).rule_id == "m12_guess_me"
+    assert say(engine, "猜错了 哈哈").rule_id == "m12_guess_wrong"
+    say(engine, "你猜我今天吃了什么", sid="g2", **CALM)
+    assert say(engine, "对了 你好准", sid="g2").rule_id == "m12_guess_right"
+
+
+def test_sleep_advice_at_night_is_different(engine):
+    r = say(engine, "那你早点睡", **CALM, **{"time.minutes": 23.5 * 60})
+    assert r.rule_id == "m12_care_sleep_night"
+
+
+# ---------------------------------------------------------------- diary
+def test_yesterday_is_what_today_was(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=11)
+    e.life.events = []
+    say(e, "你好", **CALM)
+    gig_today = e.state("s")["life.gig"]
+    age(e, "s", 30)
+    e.opening("s")                                           # a new day starts (gig re-rolled, diary written)
+    st = e._load("s")
+    assert st["diary"]["0"]["gig"] == gig_today
+    assert e.state("s")["life.day"] == 1
+    label = next(g["label"] for g in e.life.gigs if g["id"] == gig_today)
+    assert slots_for(e, "s", "past_yday")["yday_gig"] == label
+
+
+def test_invented_past_is_kept_and_later_matches(pack):
+    """She makes up 'the day before' once; a day later it is 'the day before yesterday' and must still be the same."""
+    e = ChatEngine(pack, db_path=":memory:", seed=12)
+    e.life.events = []
+    say(e, "你好", **CALM)
+    first = slots_for(e, "s", "past_yday")["yday_gig"]
+    assert slots_for(e, "s", "past_yday")["yday_gig"] == first          # asking again never changes the answer
+    age(e, "s", 30)
+    e.opening("s")
+    assert slots_for(e, "s", "past_2day")["d2_gig"] == first
+
+
+def test_weekend_answer_is_stable(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=13)
+    say(e, "你好", **CALM)
+    a = slots_for(e, "s", "past_weekend")["wk_gig"]
+    assert all(slots_for(e, "s", "past_weekend")["wk_gig"] == a for _ in range(5))
+
+
+def test_opening_after_a_day_may_mention_yesterday(pack):
+    hit = 0
+    for seed in range(40):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        say(e, "你好", **CALM)
+        age(e, "s", 30)
+        r = e.opening("s")
+        hit += r.rule_id == "m12_open_yday"
+    assert hit >= 1
+
+
+# ---------------------------------------------------------------- arcs
+def test_arcs_advance_in_order_and_finish_before_the_next(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=3)
+    e.life.arc_cfg.update(min_gap_turns=1, chance=1.0)
+    bb = Blackboard(e.life.initial_state())
+    seq = []
+    for turn in range(1, 40):
+        bb.clear_ephemeral()
+        e.life.step(bb, turn)
+        rec = (bb.get("life.arc"), bb.get("life.arc_i"))
+        if not seq or seq[-1] != rec:
+            seq.append(rec)
+    arcs = {a["id"]: len(a["stages"]) for a in e.life.arcs}
+    for (a1, i1), (a2, i2) in zip(seq, seq[1:]):
+        if a1 == a2:
+            assert i2 == i1 + 1
+        else:
+            assert i1 == arcs[a1] - 1 and i2 == 0
+    assert len({a for a, _ in seq}) >= 2
+
+
+def test_arc_survives_new_day_and_counts_days(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=4)
+    bb = Blackboard(e.life.initial_state())
+    e.life.step(bb, 1)
+    arc = bb.get("life.arc")
+    assert arc
+    e.life.new_day(bb)
+    assert bb.get("life.day") == 1 and bb.get("life.arc")        # a new gig, the same storyline
+
+
+def test_arc_news_is_announced_when_it_moves(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=5)
+    e.life.events = []
+    e.life.arc_cfg.update(min_gap_turns=1, chance=1.0)
+    seen = []
+    chat = ["今天天气不错", "我刚吃完饭", "晚上打算追个剧", "最近在学做饭", "周末想去爬山", "我买了个新杯子",
+            "楼下新开了家店", "我今天去了趟超市", "昨晚睡得挺好", "我在看一本书"]
+    for i in range(len(chat)):
+        r = e.respond("s", chat[i])
+        if r.append_id == "m12_arc_news":
+            seen.append(txt(r))
+    assert seen, "arc updates should surface as asides"
+    assert not any(b in " ".join(seen) for b in BANNED)
+
+
+def _arc_state(pack, arc_id, i, done=()):
+    e = ChatEngine(pack, db_path=":memory:", seed=6)
+    e.life.events = []
+    force(e, "s", **CALM, **{"life.arc": arc_id, "life.arc_i": i, "life.arc_turn": 99, "life.arc_done": list(done)})
+    return e
+
+
+def test_arc_question_running_story_gets_current_stage(pack):
+    e = _arc_state(pack, "rent_gap", 1)
+    stage = e.life.arcs[0]["stages"][1]
+    outs = {txt(say(e, "你房租后来怎么样了", sid="s")) for _ in range(1)}
+    r = say(e, "你房租后来怎么样了")
+    assert r.rule_id in ("m12_arc_ask",)
+    assert any(stage in o for o in outs) or "凑到一半" in txt(r) or "提醒" in txt(r) or "还记得" in txt(r)
+
+
+def test_arc_question_about_finished_or_never_started_story_is_honest(pack):
+    e = _arc_state(pack, "client_revise", 0, done=["rent_gap"])
+    assert say(e, "你房租后来怎么样了").rule_id == "m12_arc_done"
+    assert say(e, "你室友后来怎么样了", sid="s").rule_id == "m12_arc_none"
+
+
+# ---------------------------------------------------------------- nickname
+def test_nickname_is_stable_and_used_later(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=8)
+    e.life.events = []
+    first = txt(say(e, "给我起个外号吧", **CALM))
+    nick = e._load("s")["nick"]
+    assert nick in first
+    again = txt(say(e, "你叫我什么来着"))
+    assert nick in again
+
+
+def test_nickname_prefers_facts_the_user_really_told(pack):
+    hits = 0
+    for seed in range(30):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        say(e, "我养了一只仓鼠", **CALM)
+        say(e, "给我起个外号吧")
+        hits += e._load("s")["nick"] == "仓鼠家长"
+    assert hits >= 10
+
+
+# ---------------------------------------------------------------- planner context (M11.5 bug found in M12)
+def test_weighty_is_really_passed_to_the_planner(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=9)
+    e.life.events = []
+    seen = []
+    orig = e.planner.plan
+    e.planner.plan = lambda text, ctx: (seen.append(ctx.get("weighty")), orig(text, ctx))[1]
+    say(e, "我分手了", **CALM)
+    say(e, "我真的好难过 感觉撑不住了")
+    assert seen and all(seen[-1:]), seen
+    say(e, "你吃饭了吗", sid="calm", **CALM)
+    assert seen[-1] is False

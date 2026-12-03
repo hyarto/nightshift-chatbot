@@ -114,3 +114,20 @@ GET  /state?session=s1       内部状态(黑板快照)
 
 ## 项目约定
 见 [AGENTS.md](AGENTS.md)(架构约定 / 已知坑 / 决策记录)与 [TODO.md](TODO.md)(进度)。
+
+
+## 拟真机制一览(M8–M10)
+| 机制 | 表现 | 入口 |
+|---|---|---|
+| 生活层 | 今日零工/电量/饥饿/收入,随机事件打断“等我下”再回来 | `life.py` `data/life.yaml` |
+| 撤回 / 表情包 / 口吻 | 偶尔撤回一条、按心情发表情包、累了不打句号 | `timing.py` |
+| 主动搭话 | 用户沉默 → 在吗 → 睡着了吗 → 去忙了;用户说“去洗澡”则不催 | `engine.nudge` |
+| 记得你 | 名字/宠物(含宠物名)/职业/城市/爱好,诚实地说“你没说过” | `profile.py` |
+| 稳定的口味 | 对任意事物的喜好按哈希稳定 | `taste.py` |
+| 情绪陪伴 | 用户倾诉时不起身不插话;难过过一阵后主动问“好点没” | `conv.vent` `conv.care_pending` |
+| 失态与修复 | 饿/没电时语气冲,缓过来补一句“刚才不是冲你” | `conv.snapped` |
+| 作息 | 深夜低电量 → 犯困 → 晚安 → 睡着(已读不回/迷糊回);连发会吵醒 | `rules/human2.yaml` |
+| 连发合并 | `respond_burst` / CLI `/burst a \| b` / HTTP `{texts:[..]}` | `engine.respond_burst` |
+
+质量工具: `python -m nightshift.tools coverage`(死规则) · `python -m nightshift.tools repeats`(口头禅重复) ·
+审阅脚本 `tests/scripts/review_*.txt`(`python -m nightshift --fast --seed N --script f.txt` 回放)。

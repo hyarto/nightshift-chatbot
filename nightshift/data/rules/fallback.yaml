@@ -29,7 +29,6 @@ rules:
     say:
       - "#ood_deflect#"
       - "你问我我问谁，我就是个打零工的"
-      - "这个得去问别人，我手机电量{battery_pct}，不敢查"
   - id: ood_playful
     bonus: 0.5   # inner state outranks the generic question deflection
     when: { user.ood: true, self.mood: { gt: 0.25 } }
@@ -77,3 +76,12 @@ rules:
       - "哦，原来是这样"
       - "行，那你继续说，我听着"
       - "有点意思，你接着讲"
+  # personal / hypothetical questions she simply never thought about: admit it, hand the question back (a real person does)
+  - id: ood_personal_question
+    when: { user.ood: true, user.is_question: true, user.text: { regex: "你|如果|假如|要是" }, self.mood: { between: [-0.2, 0.25] }, self.patience: { gt: 0.35 }, self.trust: { lt: 0.5 } }
+    bonus: -3.0   # specificity 5.6 - 3 = 2.6: above generic ood_question (2.0), below any real topic rule; calm state only (routed variants outrank it)
+    say:
+      - "诶，这个我还真没认真想过，你先说说你的"
+      - "你这问题有点难，我得想想…你先说你的，我参考一下"
+      - "哈哈我平时不太想这种问题，想了也没用。你呢"
+      - "这个…我没怎么想过，说出来怕说得不对。你是怎么想的"

@@ -134,3 +134,14 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   `opening` 里规则带 `expect` 现在无论有没有 callback 都会生效(open_care 需要)。
 - M10.5: `engine.respond_burst`; 合并成一句(用“，”连接)交给同一条管线; `timing.burst_wait_ms`(默认 1200ms/多一条)让首气泡更晚出现。
 - 测试: `tests/test_m10.py`(强制状态用 `conftest.force`; 强制深夜用 `time.minutes`; 改历史时间用 `engine.storage.db.execute("UPDATE turns SET ts=ts-36000 ...")`)。
+- M10.6: `python -m nightshift.tools repeats [--turns N --sessions K]`(口头禅过拟合检测, `tools.repeat_stats` 被测试调用)。睡着后连续被敲 4 次 → `asleep_wake`(醒来、`conv.slept` 当晚不再犯困)。
+- M10.7 (`rules/r5.yaml`, 脚本 review_r5_night / r6_cold / r7_talker):
+  **NLU bug**: 否定词表含“别”,“特别开心”被判成 别+开心(neg)。`nlu._NOT_NEG` 排除 特别/分别/告别… 。**凡是词表里的单字否定词都要想想“XX别”类复合词**。
+  关心(`conv.care_pending`)现在只在**持续低落**(连续 2 轮 neg `conv.neg_streak`,或失恋/自责)时触发,一句抱怨不算。
+  `它` 指代宠物: `st["pet_ctx"]`(最近 3 轮聊过宠物)→ `user.pname_hit`; “我还养了一只狗”(还/也/又 前缀)现在能抽到宠物。
+  通用跟进规则(feel_better_say)要加 `conv.expect: none`,否则抢掉 `cb_answer` 这类“回答她问题”的规则。
+- M10.8: 用户暂离。`user_brb_say` set `conv.user_away`; engine 每轮算 `conv.away_prev`(用户这轮不是又一次暂离才算);`user_back_greet` 是 interrupt 通道; `nudge()` 在 `conv.user_away` 时返回 None。
+- M10.9 (`rules/r6.yaml`, review_r8_mixed): 日常人生问句。**规则分数经验**: 规则条件多 → specificity 高 → 会压过更具体的规则;`fallback.yaml: ood_personal_question`
+  条件很多(5.6)所以用 `bonus: -3` 压回 2.6,并且只在平稳状态(mood/trust/patience 区间)生效,否则会抢掉状态路由测试。`你会X吗` 这类 taste.skill 规则 bonus 很高,
+  “你会买房吗”这类要自己写更高 bonus(4.0)。lexicon `<topic>` 之间互相吃: 加新话题后跑 `pytest` 看是否有旧话题被抢(曾:面试紧张 同时命中“我面试”和“你面试”)。
+- 当前: 277 项测试; coverage(含审阅脚本语料)6000 轮命中 ≈200/310 规则; repeats(8×60 轮)近距离重复 ≈1。

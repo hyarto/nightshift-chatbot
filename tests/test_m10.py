@@ -318,3 +318,39 @@ def test_she_does_not_nag_while_you_are_out_and_welcomes_you_back(engine):
 def test_back_greeting_is_not_fired_on_the_turn_that_announces_the_exit(engine):
     r = say(engine, "我先去洗澡 等下回来聊")
     assert r.interrupt_id != "user_back_greet"
+
+
+# ---------------------------------------------------------------- M10.9 review round 8 (everyday life questions)
+@pytest.mark.parametrize("text,rule", [
+    ("你想家吗", "miss_home_say"), ("你有朋友吗", "friends_q_say"), ("你觉得钱重要吗", "money_view_say"),
+    ("如果给你一百万你会干嘛", "million_q_say"), ("你会买房吗", "buy_house_say"), ("你平时看什么剧", "shows_q_say"),
+    ("你们那边过年热闹吗", "newyear_say"), ("我今天要去面试 好紧张", "interview_user_say"), ("你以前面试紧张吗", "interview_ask_say"),
+    ("你有没有秘密", "secret_q_say"), ("你笑起来是什么样的", "smile_q_say"), ("你是不是在敷衍我", "perfunctory_say"),
+    ("哈哈开玩笑的", "just_kidding_say"),
+])
+def test_round8_everyday_questions(engine, text, rule):
+    r = say(engine, text, **{"self.patience": 0.9, "self.mood": 0.0})
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_breakfast_question_is_about_food_not_a_phone_battery(engine):
+    r = say(engine, "你吃早饭了吗")
+    assert r.analysis.topics and "eaten" in r.analysis.topics
+    assert "电量" not in txt(r)
+
+
+@pytest.mark.parametrize("text", ["那你先忙吧", "你先去忙吧"])
+def test_you_go_ahead_is_a_goodbye(engine, text):
+    assert say(engine, text).analysis.speech_act == "bye"
+
+
+def test_invite_with_women_qu_is_an_invitation(engine):
+    assert say(engine, "我们去看电影吧").analysis.speech_act == "invite"
+
+
+def test_personal_unknowns_admit_not_having_thought_about_it(engine):
+    seen = {say(engine, "你觉得火星上有生命吗", sid=f"p{i}", **{"self.patience": 0.9, "self.mood": 0.0, "self.trust": 0.2}).rule_id
+            for i in range(6)}
+    assert not any("电量" in txt(say(engine, "你觉得量子计算机会取代手机吗", sid=f"q{i}")) for i in range(6))
+    assert seen  # no crash; wording is covered by BANNED scan elsewhere

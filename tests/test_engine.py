@@ -132,7 +132,7 @@ def test_ood_never_says_dont_understand(engine):
     ({"self.trust": 0.8, "self.patience": 0.9}, {"ood_trust_why"}),
     ({"self.mood": -0.5, "self.patience": 0.9}, {"ood_mood_bad"}),
     ({"self.mood": 0.6, "self.patience": 0.9}, {"ood_playful"}),
-    ({"self.patience": 0.9}, {"ood_default", "ood_question"}),
+    ({"self.patience": 0.9}, {"ood_default", "ood_question", "ood_personal_question"}),
 ])
 def test_ood_is_routed_by_character_state(engine, state, expected):
     force(engine, "s", **state)

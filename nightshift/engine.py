@@ -24,6 +24,7 @@ from .life import Life
 from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
+from .stories import StoryBook
 from .profile import Profile
 from .storage import Storage
 from .taste import Taste
@@ -57,6 +58,7 @@ class ChatEngine:
         self.taste = Taste(p.persona.get("taste"))
         self.profile = Profile(p.persona.get("profile"))
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
+        self.stories = StoryBook(p.persona.get("stories"))
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
         self.idle_cfg = {"after_s": [40, 150, 420], "minutes_per_nudge": 1, **p.persona.get("idle", {})}
@@ -130,6 +132,11 @@ class ChatEngine:
             s["like_obj"], s["like_reason"] = bb.get("user.like_obj"), bb.get("user.like_reason")
         if st.get("last_bot"):
             s["last_said"] = st["last_bot"]
+        sn = st.get("story_now")
+        if sn:
+            s["story_label"] = sn["label"]
+            if sn.get("ago"):
+                s["story_ago"] = sn["ago"]
         s.update(self.agenda.time_slots(bb))
         s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
@@ -182,6 +189,10 @@ class ChatEngine:
                                   meta={"nudge": level, "idle_s": int(idle_s)})
             return Reply(msgs, rule_id=m.rule.id, debug={"nudge": level, "idle_s": int(idle_s)})
 
+    def _story_asked(self, st: Dict[str, Any], due: Dict[str, Any]) -> None:
+        self.stories.mark_asked(st, due["kind"])
+        st["story_asked_text"] = due.get("text", "")
+
     def _gap_h(self, sid: str) -> float:
         rows = self.storage.query("SELECT MAX(ts) AS ts FROM turns WHERE session_id=?", (sid,))
         return (time.time() - rows[0]["ts"]) / 3600.0 if rows and rows[0]["ts"] else 0.0
@@ -228,6 +239,10 @@ class ChatEngine:
                 if cb:
                     bb.update({"mem.callback_entity": cb["entity"], "mem.callback_cat": cb["cat"],
                                "mem.callback_sentiment": cb["sentiment"], "mem.callback_age": cb["age"]})
+            due = self.stories.due(st) if (known and turn > 0) else None      # M11.4: "你上次说的面试后来怎么样了"
+            st["story_now"] = due
+            bb.set("mem.story_due", bool(due))
+            bb.set("mem.story_kind", due["kind"] if due else "none")
             self.agenda._advance_clock(bb)
             self.life.step(bb, turn)
             bb.set("life.event", "none")
@@ -241,6 +256,8 @@ class ChatEngine:
                 usage.touch(m.rule, turn)
                 if m.rule.expect:
                     st["expect"] = m.rule.expect
+                if m.rule.group == "story" and due:
+                    self._story_asked(st, due)
                 if m.rule.callback and cb:
                     self.memory.mark_called(sid, cb["id"], turn)
                     st["cb_entity"] = cb["entity"]
@@ -317,6 +334,15 @@ class ChatEngine:
             lst = [x for x in prof.get(key, []) if x != like["obj"]] + [like["obj"]]
             prof[key] = lst[-5:]
         bb.set("flag.facts", bool(self.profile.facts_text(prof, bb.get("flag.user_name"))))
+        # M11.4 topic calendar: something upcoming in the user's life -> noted; if they were away for a while, ask about an old one
+        story = None if a.flags.get("reflex") else self.stories.extract(a.text, a.is_question)
+        if story:
+            self.stories.add(st, story)
+        due = None if story else (self.stories.due(st) if self._gap_h(sid) >= self.stories.min_gap_h else None)
+        st["story_now"] = ({"label": story["label"], "kind": story["kind"]} if story else due)
+        bb.set("user.story", story["kind"] if story else "none")
+        bb.set("mem.story_due", bool(due))
+        bb.set("mem.story_kind", due["kind"] if due else "none")
         skill = None if (a.flags.get("reflex") or like) else self.taste.skill(a.text)
         if skill:                       # "你会唱歌吗": consistent per object (taste.py), note carried in like_reason
             bb.update({"user.skill_level": skill["level"], "user.like_obj": skill["obj"], "user.like_reason": skill["note"],
@@ -357,6 +383,8 @@ class ChatEngine:
 
         # 2. episodic memory: remember first, then see if something is due for a callback
         self.memory.remember(sid, turn, a)
+        if bb.get("conv.expect") == "story_answer":       # the user is answering "后来怎么样了": the calendar owns this topic now
+            self.memory.mark_text_called(sid, a.text + " " + st.get("story_asked_text", ""))
         cb = self.memory.pick_callback(sid, turn, cold=bb.get("conv.cold_streak", 0) >= 1)
         bb.set("mem.callback_ready", cb is not None)
         bb.set("mem.callback_due", bool(cb and cb["due"]))
@@ -411,6 +439,8 @@ class ChatEngine:
             touched += [rule.id] + ([f"g:{rule.group}"] if rule.group else [])
             st["expect"] = rule.expect
             used_cb |= rule.callback
+            if rule.group == "story" and due:
+                self._story_asked(st, due)
             if not rule.silent:
                 parts.append(self.grammar.realize(rule.id, rule.say, slots, turn))
                 if parts[0] and rule.expect is None and not rule.no_append:
@@ -446,6 +476,8 @@ class ChatEngine:
                     touched += [am.rule.id] + ([f"g:{am.rule.group}"] if am.rule.group else [])
                     st["expect"] = am.rule.expect or st["expect"]
                     used_cb |= am.rule.callback
+                    if am.rule.group == "story" and due:
+                        self._story_asked(st, due)
                     parts.append(atext)
                     append_id = am.rule.id
         if used_cb and cb:

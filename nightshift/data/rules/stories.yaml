@@ -1,0 +1,52 @@
+# Topic calendar (M11.4, nightshift/stories.py). Slots: {story_label} {story_ago}.
+# group "story" = delivering the rule marks the due story as asked (engine), so she only asks once.
+rules:
+  # ---- she notices an upcoming event the user mentions (appended after the normal reply)
+  - id: story_noted_append
+    channel: append
+    when: { user.story: { ne: none }, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.85
+    cooldown: 6
+    say:
+      - "那天结束了记得跟我说一声，我想知道{story_label}怎么样了"
+      - "{story_label}，我记下了。有结果告诉我哦"
+      - "诶，{story_label}加油，回头别忘了来汇报"
+  # ---- coming back on another day
+  - id: story_followup_open
+    channel: open
+    when: { mem.story_due: true }
+    bonus: 3.0
+    group: story
+    expect: story_answer
+    say:
+      - "诶你来啦，{story_ago}你说的{story_label}，后来怎么样了？"
+      - "来啦。对了，{story_ago}提到的{story_label}，结果呢"
+      - "嗨，我一直记着{story_label}呢，{story_ago}你说的，怎么样了"
+  - id: story_followup_append
+    channel: append
+    when: { mem.story_due: true, user.act: { nin: [bye, insult, thanks] } }
+    group: story
+    expect: story_answer
+    say:
+      - "对了，{story_ago}你说的{story_label}，后来怎么样了？"
+      - "诶，{story_label}那件事，{story_ago}你提过的，结果如何"
+  # ---- how it went
+  - id: story_answer_pos
+    when: { conv.expect: story_answer, user.sentiment: pos, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: 6.0
+    say:
+      - "太好了！我就说嘛。今天得吃点好的庆祝一下"
+      - "哇，替你高兴。那天是不是紧张死了"
+      - "好耶，那你这几天可以松口气了"
+  - id: story_answer_neg
+    when: { conv.expect: story_answer, user.sentiment: neg, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: 6.0
+    say:
+      - "啊…抱抱。没关系的，这种事一次说明不了什么。想说就说，不想说我陪你坐会儿"
+      - "唉，辛苦了。先别急着复盘，缓两天再想"
+  - id: story_answer_neutral
+    when: { conv.expect: story_answer, user.is_question: false, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: 4.0
+    say:
+      - "这样啊，那至少有个结果了。你自己感觉怎么样"
+      - "嗯嗯，我明白了。反正事情过去了，就往前看"

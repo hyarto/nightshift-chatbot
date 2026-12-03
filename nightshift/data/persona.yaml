@@ -247,3 +247,22 @@ repeat:
 focus:
   crush_turns: 8
   crush_topics: [crush_user, crush_signal, confess_q, reject_fear, date_plan, decide_go]
+
+# M11.4 topic calendar: upcoming things the user mentions; she asks how it went when they come back another day
+stories:
+  min_gap_h: 6
+  max_age_days: 14
+  keep: 5
+  time_pat: "(明天|后天|大后天|今晚|明早|周[一二三四五六日末]|星期[一二三四五六日天]|下周|这周|下个月|过几天|马上|待会|一会儿|下午|晚点)"
+  intent_pat: "(要|得|准备|打算|快要|将要|约了|定了|报名了|排到了|预约了|决定)"
+  past_pat: "(完了|结束了|考完|面完|去过|做完|已经|刚刚|刚才|被拒|没过|没成|泡汤|取消了|昨天|上周|前天)"
+  kinds:
+    - { id: interview, label: 面试, pat: "面试" }
+    - { id: exam, label: 考试, pat: "(考试|考研|期末|答辩|考证|驾照|科目[一二三四]|笔试)" }
+    - { id: confess, label: 表白的事, pat: "(表白|告白|约(他|她)|约会|相亲)" }
+    - { id: move, label: 搬家, pat: "(搬家|搬走|换房子|看房)" }
+    - { id: doctor, label: 看医生那事, pat: "(看医生|去医院|体检|手术|复查|拔牙|挂号)" }
+    - { id: trip, label: 出行, pat: "(出差|旅游|旅行|回老家|回家|飞去|高铁|订了票)" }
+    - { id: deadline, label: 工作上那件事, pat: "(汇报|提案|交稿|项目上线|交付|述职|评审)" }
+    - { id: family, label: 家里的事, pat: "(我(妈|爸|奶奶|爷爷|姐|哥|弟|妹)).{0,6}(生病|住院|手术|要来|来看我)" }
+

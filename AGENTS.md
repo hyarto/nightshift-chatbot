@@ -145,3 +145,20 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   条件很多(5.6)所以用 `bonus: -3` 压回 2.6,并且只在平稳状态(mood/trust/patience 区间)生效,否则会抢掉状态路由测试。`你会X吗` 这类 taste.skill 规则 bonus 很高,
   “你会买房吗”这类要自己写更高 bonus(4.0)。lexicon `<topic>` 之间互相吃: 加新话题后跑 `pytest` 看是否有旧话题被抢(曾:面试紧张 同时命中“我面试”和“你面试”)。
 - 当前: 277 项测试; coverage(含审阅脚本语料)6000 轮命中 ≈200/310 规则; repeats(8×60 轮)近距离重复 ≈1。
+
+## M11 (第四轮拟真) 进度与约定
+- **接手**: 仓库 clone 到 `/tmp/nightshift-chatbot`(沙箱工程根 `/app` 只是无关的 Next.js 模板); 令牌只在推送时临时传入,脚本 `/tmp/push.sh`(不在仓库里:
+  `git -c credential.helper= -c http.extraHeader="Authorization: Basic base64(x-access-token:$GH_TOKEN)" push origin HEAD`; clone 后立刻 `git remote set-url` 去掉令牌,保证 `.git/config` 里没有令牌)。
+- **ADR(重要): 机器人试探 = 诚实升级,不再硬否认**。第一次随口问 → 打趣但**不声称自己是真人**(`probe_bot_first`); 第二次追问,或带“说实话/认真/别装/老实说”(topic `bot_sincere`) → 如实说是程序在扮演 hyato(`probe_bot_sincere` / `probe_bot_repeat`, 置 `flag.bot_known`);
+  之后任何证明/追问都保持一致(`probe_bot_known`),用户说“无所谓”就翻篇(`bot_dismiss_say`)。`cfg.disclose: true` 则第一次就直说。`conv.honest`(4 轮倒计时)期间不插“我妈来电话了”之类生活打断/追加,语气放软。
+  人设里的零工/房租是“设定”,不是对用户撒谎的素材。以后改这块**不要**加回“我是真人/不信发语音”这类句子(测试 `DENIALS` 会拦)。
+- M11.1 `rules/r7.yaml`: 恋爱倾诉(crush_user / crush_signal / confess_q / reject_fear / date_plan / decide_go / nervous_user / ideal_type)。`conv.crush`(persona.yaml `focus`)倒计时 8 轮: 期间 “他今天给我带了奶茶”
+  走 `crush_share_say`、不追加旧回溯(避免“你之前说同事时不开心”这种误报)。**坑**: `我(决定|要)…约` 的正则会把 “我要不要表白” 当成决定 → 用 `要(?!不要)`; `要不要约` 同时是 lexicon 里 tease 的触发词,所以 date_plan 规则 bonus 要 ≥5。
+- M11.2 **同话题追问**: `engine` 在 `st["topic_hist"]` 里记 (turn, 主话题), `user.topic_repeat` = 近 `repeat.window`(8) 轮内同一话题被问了几次(“你喜欢X吗”没有 topic 时用 `like:X` 当话题; `你在干嘛` 不带问号,靠 `repeat.always_topics`)。
+  第 2 次且换了说法 → 答案前加随机前缀“刚说过啦，”(`repeat.prefixes`, 规则 id 含 `again` 的不加); 第 3 次 → `topic_repeat_protest`(bonus 6)。`question_markers` 补了 `喜不喜欢|要不要|想不想…` 这类正反问。
+  **事实一致性**: 吃饭 `flag.ate_ans`(“yes”/“no” 必须**加引号**,YAML 1.1 会把裸 yes/no 变布尔)→ 第二次问口径一致(`ask_eaten_again_*`),`_wake` 新的一天重置。
+- M11.4 **话题日历** `stories.py` + `persona.yaml: stories` + `rules/stories.yaml`: 用户说“我明天要去面试/周末就约他/下周看房/我妈要来”(种类词 + 时间词或意图词,排除“已经/被拒/昨天”等过去式,排除“你面试过吗”)→ 存 `st["stories"]`;
+  用户隔 ≥`min_gap_h`(6h)再来: `opening()` 里 `mem.story_due` → `story_followup_open`; 没走 opening 直接发消息 → `story_followup_append`(追加在第一句回复后)。规则 `group: story` 被发出就算问过(`engine._story_asked`),只问一次;
+  用户回答时 `conv.expect: story_answer` → `story_answer_pos/neg/neutral`(bonus 6/6/4,要压过 `good_news_work` 这类泛规则),并 `memory.mark_text_called` 让同实体的泛回溯不再重复问。新槽位 `{story_label} {story_ago}`。
+  新增“故事种类”只改 `persona.yaml: stories.kinds`; 不能把模块命名成 `calendar`(与标准库重名)。测试时用 `age()`(见 tests/test_stories.py)把 `turns.ts` 和故事 `ts` 同时拨回去。
+

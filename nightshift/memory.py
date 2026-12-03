@@ -69,6 +69,15 @@ class EpisodicMemory:
         self.storage.execute("UPDATE episodes SET called_back=1 WHERE id=? AND session_id=?",
                              (episode_id, session_id))
 
+    def mark_text_called(self, session_id: str, text: str) -> int:
+        """The topic calendar already dealt with these things: stop the generic callback from asking again."""
+        n = 0
+        for r in self.storage.query("SELECT id, entity FROM episodes WHERE session_id=? AND called_back=0", (session_id,)):
+            if r["entity"] and r["entity"] in text:
+                self.storage.execute("UPDATE episodes SET called_back=1 WHERE id=?", (r["id"],))
+                n += 1
+        return n
+
     def all(self, session_id: str):
         return [dict(r) for r in self.storage.query(
             "SELECT entity,cat,sentiment,first_turn,last_turn,mentions,called_back FROM episodes WHERE session_id=?",

@@ -201,3 +201,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   (4) 规则只有带槽位的备选时,槽位缺失会让 `realize` 空 → 落到 `_safety`; 依赖 arc 的规则必须加条件 `life.arc: {ne: ""}`(`m12_news_arc` / `m12_vent_arc`)。
   `share_neg_trust` 里有一句“我连你叫什么都不敢记”会和已知名字矛盾,已删——**台词不要假设“用户没说过什么”**。
 - 当前: **407 项测试**。
+
+## M13 (第六轮拟真) 进度与约定
+- **接手(本轮)**: 仓库在 `/app/nightshift-chatbot`(沙箱工程根 `/app` 是无关的 Next.js 模板); 令牌只在推送时临时传入:
+  `GH_TOKEN=xxx /tmp/push.sh`(脚本在 /tmp,不在仓库: `git -c credential.helper= -c http.extraHeader=\"Authorization: Basic base64(x-access-token:TOKEN)\" push origin HEAD`);
+  克隆同理用 extraHeader,`.git/config` 不含令牌。依赖: `pip install --user --break-system-packages pyyaml pytest`。基线 `python3 -m pytest -q` = 407 项。
+- 计划见 TODO.md M13。

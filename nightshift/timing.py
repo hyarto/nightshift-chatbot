@@ -37,6 +37,7 @@ class HumanPlanner:
                       "emoji_pos": [], "emoji_neg": [], "emoji_tired": [], **c.get("style", {})}
         self.sticker = {"chance": 0.0, "neutral_factor": 0.35, "pos": [], "neg": [], "tired": [], "neutral": [], **c.get("sticker", {})}
         self.away_ms = c.get("away_ms", [20000, 90000])        # how long she is gone ("@@")
+        self.burst_wait_ms = float(c.get("burst_wait_ms", 1200))   # per extra message in a burst: she waits for the user to finish
         self.busy_factor = float(c.get("busy_factor", 1.6))    # slower replies while on a gig
 
     # -- text shaping

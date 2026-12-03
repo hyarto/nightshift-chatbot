@@ -180,6 +180,14 @@ class ChatEngine:
                                   meta={"nudge": level, "idle_s": int(idle_s)})
             return Reply(msgs, rule_id=m.rule.id, debug={"nudge": level, "idle_s": int(idle_s)})
 
+    def _gap_h(self, sid: str) -> float:
+        rows = self.storage.query("SELECT MAX(ts) AS ts FROM turns WHERE session_id=?", (sid,))
+        return (time.time() - rows[0]["ts"]) / 3600.0 if rows and rows[0]["ts"] else 0.0
+
+    def _wake(self, bb: Blackboard) -> None:
+        self.life.new_day(bb)
+        bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.snapped": False})
+
     def _said(self, msgs) -> list:
         """What she really said, with typos she corrected right away already fixed (for \"你刚才说啥\" quotes)."""
         out = []
@@ -211,7 +219,7 @@ class ChatEngine:
                 bb.set("mem.returning", True)
                 bb.set("mem.gap_h", round(gap_h, 1))
                 if gap_h >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
-                    self.life.new_day(bb)        # a different day: other gig, fresh phone, nothing earned yet
+                    self._wake(bb)               # a different day: other gig, fresh phone, nothing earned yet, no longer sleepy
                 cb = self.memory.pick_callback(sid, turn + self.memory.min_age, cold=True)
                 bb.set("mem.callback_ready", cb is not None)
                 if cb:
@@ -228,10 +236,11 @@ class ChatEngine:
             if m:
                 apply_effects(bb, m.rule.set, m.rule.add)
                 usage.touch(m.rule, turn)
+                if m.rule.expect:
+                    st["expect"] = m.rule.expect
                 if m.rule.callback and cb:
                     self.memory.mark_called(sid, cb["id"], turn)
                     st["cb_entity"] = cb["entity"]
-                    st["expect"] = m.rule.expect
             msgs = self.planner.plan(text, {"energy": bb.get("self.energy", 0.7), "user_len": 0,
                                             "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0)})
             st["bb"], st["grammar"], st["opened"] = bb.snapshot(), self.grammar.export_state(), True
@@ -244,6 +253,19 @@ class ChatEngine:
         with self._lock:
             return self._respond(sid, text)
 
+    def respond_burst(self, sid: str, texts: "list[str]") -> Reply:
+        """The user sent several short messages in a row: she waits until they are done, reads them as one thought
+        and answers once (the first bubble comes a little later, like someone watching the typing indicator)."""
+        parts = [t.strip() for t in texts if t and t.strip()]
+        if len(parts) <= 1:
+            return self.respond(sid, parts[0] if parts else "")
+        merged = "，".join(p.rstrip("。，,.；;") for p in parts[:-1]) + "，" + parts[-1]
+        r = self.respond(sid, merged)
+        if r.messages:
+            r.messages[0].delay_ms += int(self.planner.burst_wait_ms * (len(parts) - 1))
+        r.debug["burst"] = len(parts)
+        return r
+
     def _respond(self, sid: str, text: str) -> Reply:
         st = self._load(sid)
         self.grammar.load_state(st.get("grammar"))
@@ -253,6 +275,8 @@ class ChatEngine:
         turn = int(bb.get("conv.turn", 0)) + 1
         bb.set("conv.turn", turn)
         bb.clear_ephemeral()
+        if bb.get("conv.asleep") and self._gap_h(sid) >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
+            self._wake(bb)                                   # she slept; it is a new day now
 
         # 1. shallow pragmatic analysis -> blackboard
         a = self.analyzer.analyze(text)
@@ -332,6 +356,14 @@ class ChatEngine:
         sad = int(bb.get("conv.sad_turns", 0))
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)
+        # delayed care: remember that the user was hurting; a few turns later (or next visit) she asks if it got better
+        if hurting:
+            bb.update({"conv.care_pending": True, "conv.hurt_turn": turn})
+        bb.set("conv.care_age", turn - int(bb.get("conv.hurt_turn", turn)) if bb.get("conv.care_pending") else 0)
+        # repair: her own bad state (hungry / dead phone / money worries) made her curt -> apologise once it passes
+        own_cause = float(bb.get("life.hunger", 0)) > 0.7 or float(bb.get("life.battery", 100)) < 15 or float(bb.get("self.money_stress", 0)) > 0.75
+        if float(bb.get("self.mood", 0)) < -0.3 and own_cause and a.speech_act not in ("insult",) and a.sentiment != "neg":
+            bb.set("conv.snapped", True)
         # venting: for a few turns after the user complains she neither walks off nor adds her own asides
         vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
         bb.set("conv.vent", vent)

@@ -122,3 +122,15 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   `listen_sad` 倾听式回复)、反问允许前缀(“是啊 你那边呢”)且把上一句原文放回 `user.text`(让 weather_hot 之类 regex 规则看得到)。
   **踩坑**: 在 persona.yaml 末尾“追加”块时,缩进会静默挂到上一个顶层键下(skills 曾挂在 nickname 下,YAML 不报错、功能静默失效)→ 追加后必须 `yaml.safe_load` 检查键归属;
   `吉他` 含代词“他”,代词黑名单要先剔除这类词;引用原话 `{last_said}` 要去掉逗号,否则 planner 会把引用拆成两条气泡。
+
+## M10 (第三轮拟真) 进度与约定
+- **接手第一步**: 读本文件+TODO.md; 沙箱里仓库在 `/app/nightshift-chatbot`(没有就 clone); 令牌**只在推送时**用 `GH_TOKEN=xxx /tmp/push.sh "msg"`(脚本不在仓库里,内容见上文: `git -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push origin HEAD`)。
+- M10.1: 长对话审阅 r4。新增 `rules/r4.yaml`; lexicon 新话题 live_alone/rent_amount/past_job/childhood/fear_q/anger_q/annoy_q/judge_me/drop_topic/recall_pet_name/recall_job/already_told/lonely;
+  `profile.py` 新增 `pname`(宠物名;键名故意不叫 pet_name,因为 `user.learned: contains pet` 是子串匹配会误命中)+ `user.pname_hit` + slot `{user_pname}`。
+  **吐槽安静模式** `conv.vent`: gentle(neg 的 complain/share/chitchat/ack)后 3 轮,不接生活打断、不追加 append。
+  **坑**: lexicon 里 `<sentiment>` 词表是**纯子串**(按 `|` 切),不能写正则(`被.{0,3}骂` 无效);`<act>/<topic>` 才是正则。
+- M10.2-10.4 在 `rules/human2.yaml`,状态键由 engine 维护: `conv.care_pending/care_age`(hurting 时置位,`hurt_turn` 刷新)、`conv.snapped`(mood<-0.3 且原因在她自己: 饿/没电/钱压力)、
+  `conv.sleepy/sleepy_n/asleep`(规则里 set/add)。`asleep_silent` 用 `silent: true` 已读不回; `engine._wake()` = 新的一天(换零工+清睡意),开场(opening)隔 ≥6h 或会话内隔 ≥6h 都会触发。
+  `opening` 里规则带 `expect` 现在无论有没有 callback 都会生效(open_care 需要)。
+- M10.5: `engine.respond_burst`; 合并成一句(用“，”连接)交给同一条管线; `timing.burst_wait_ms`(默认 1200ms/多一条)让首气泡更晚出现。
+- 测试: `tests/test_m10.py`(强制状态用 `conftest.force`; 强制深夜用 `time.minutes`; 改历史时间用 `engine.storage.db.execute("UPDATE turns SET ts=ts-36000 ...")`)。

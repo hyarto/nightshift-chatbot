@@ -68,10 +68,12 @@ def make_handler(engine: ChatEngine):
             try:
                 n = int(self.headers.get("Content-Length", "0"))
                 body = json.loads(self.rfile.read(n) or b"{}")
-                text = str(body["text"])
+                texts = [str(x) for x in body["texts"]] if isinstance(body.get("texts"), list) else None
+                text = "" if texts is not None else str(body["text"])
             except (ValueError, KeyError, TypeError):
-                return self._send(400, {"error": "expected JSON body {session?, text}"})
-            r = engine.respond(str(body.get("session", "default")), text)
+                return self._send(400, {"error": "expected JSON body {session?, text} or {session?, texts: [...]}"})
+            sid = str(body.get("session", "default"))
+            r = engine.respond_burst(sid, texts) if texts is not None else engine.respond(sid, text)
             self._send(200, r.to_dict(debug=bool(body.get("debug"))))
 
         def log_message(self, *a: Any) -> None:  # quiet

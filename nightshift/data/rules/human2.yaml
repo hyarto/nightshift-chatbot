@@ -1,0 +1,110 @@
+# M10.2-10.4 human traits that need *time*: she remembers you were hurting and checks in later (delayed care),
+# apologises for snapping once her own bad state passes (repair), and gets sleepy late at night (energy runs out,
+# replies shrink, she says goodnight and falls asleep: later messages are read-but-unanswered or groggy).
+# State keys (engine.py): conv.care_pending / conv.care_age, conv.snapped, conv.sleepy / conv.sleepy_n / conv.asleep.
+rules:
+  # ---------------- delayed care
+  - id: care_checkin
+    channel: append
+    when:
+      conv.care_pending: true
+      conv.care_age: { gte: 5 }
+      user.sentiment: { ne: neg }
+      user.act: { nin: [bye, greet, insult, thanks, complain, probe_bot, invite, tease] }
+    chance: 0.85
+    group: care
+    set: { conv.care_pending: false }
+    expect: care_answer
+    say:
+      - "对了，你前面不是不太开心嘛，现在好点没"
+      - "刚才聊着聊着忘了问，你那会儿说的事，现在还堵着吗"
+      - "诶，你现在心情好点没？我刚才一直惦记着"
+  - id: open_care
+    channel: open
+    when: { mem.returning: true, conv.care_pending: true }
+    bonus: 3.0
+    set: { conv.care_pending: false }
+    expect: care_answer
+    say:
+      - "你来啦。上次你不太开心，我一直想问，后来好点了吗"
+      - "诶，你上次说的那事，后来怎么样了？我有点惦记"
+  - id: care_answer_good
+    when: { conv.expect: care_answer, user.text: { regex: "好多了|还行|没事了?|好点|好了|不碍事|过去了|想开了|缓过来" } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "那就好，我还挺担心的。心情这东西，缓过来就是赚到"
+      - "好点就行。真的，别硬扛，难受了就来说"
+      - "嗯，那我放心了，我还怕提这个你又不舒服"
+  - id: care_answer_bad
+    when: { conv.expect: care_answer, user.sentiment: neg }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "还没好啊…没事，不用急着好，想说就说，我在听"
+      - "嗯，这种事哪那么快过去。你今天有好好吃饭吗"
+      - "那就先别逼自己，今天什么都不想也行"
+
+  # ---------------- repair after snapping (her own hunger / dead phone / money stress made her curt)
+  - id: snap_apology
+    channel: append
+    when:
+      conv.snapped: true
+      self.mood: { gt: -0.1 }
+      user.act: { nin: [bye, insult, greet] }
+    chance: 0.9
+    group: repair
+    set: { conv.snapped: false }
+    say:
+      - "对了，刚才我语气有点冲，不是冲你，今天有点烦"
+      - "刚才说话太冲了，抱歉啊，饿过头脾气就差"
+      - "诶，刚才我有点凶，你别往心里去"
+
+  # ---------------- sleepy late at night: tired -> short replies -> goodnight -> asleep
+  - id: sleepy_signoff
+    channel: append
+    when:
+      time.is_night: true
+      self.energy: { lt: 0.3 }
+      conv.turn: { gt: 8 }
+      conv.sleepy: { ne: true }
+      user.act: { nin: [bye, insult] }
+    chance: 0.6
+    group: body
+    set: { conv.sleepy: true, conv.sleepy_n: 0 }
+    say:
+      - "我有点困了，眼睛快睁不开了"
+      - "不行，我开始犯困了，再聊下去要说胡话了"
+  - id: sleepy_reply
+    when: { conv.sleepy: true, conv.asleep: { ne: true }, user.act: { nin: [bye, insult] } }
+    bonus: 3.5
+    chance: 0.6
+    no_append: true
+    add: { conv.sleepy_n: 1 }
+    say:
+      - "嗯…你说，我听着"
+      - "唔，是吗…困"
+      - "嗯嗯，我在，就是反应有点慢"
+      - "哈…抱歉，打了个哈欠。你继续"
+  - id: sleepy_goodnight
+    when: { conv.sleepy: true, conv.sleepy_n: { gte: 3 }, conv.asleep: { ne: true }, user.act: { nin: [bye, insult] } }
+    bonus: 4.5
+    no_append: true
+    set: { conv.asleep: true }
+    say:
+      - "不行了，我真的睁不开眼了，先睡了||晚安，明天再聊"
+      - "我撑不住了，先去睡，明天还有早单。晚安"
+  - id: asleep_groggy
+    when: { conv.asleep: true }
+    bonus: 6.0
+    chance: 0.3
+    cooldown: 3
+    no_append: true
+    say:
+      - "唔…怎么了…"
+      - "…嗯？我睡着了…"
+      - "明天…明天再说…"
+  - id: asleep_silent
+    when: { conv.asleep: true }
+    bonus: 5.5
+    silent: true

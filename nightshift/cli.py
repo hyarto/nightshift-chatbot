@@ -97,6 +97,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     else:
                         print("  （没动静）")
                     continue
+                if text.startswith("/burst"):      # "/burst 在吗 | 我跟你说 | 我被骂了": three messages in a row
+                    burst = [x.strip() for x in text[len("/burst"):].split("|") if x.strip()]
+                    r = engine.respond_burst(sid, burst)
+                    render(r, args.fast)
+                    continue
             else:
                 text = _read_line(engine, sid, args, idle_clock)
                 if text is None:

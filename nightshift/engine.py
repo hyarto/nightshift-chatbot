@@ -24,6 +24,7 @@ from .life import Life
 from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
+from .profile import Profile
 from .storage import Storage
 from .taste import Taste
 from .timing import HumanPlanner
@@ -54,6 +55,7 @@ class ChatEngine:
         self.agenda = Agenda(p.persona, self.rng, realtime=realtime)
         self.life = Life(p.life, self.rng)
         self.taste = Taste(p.persona.get("taste"))
+        self.profile = Profile(p.persona.get("profile"))
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
@@ -89,6 +91,21 @@ class ChatEngine:
             s["callback_cat"] = bb.get("mem.callback_cat")
         if bb.get("flag.user_name"):
             s["user_name"] = bb.get("flag.user_name")
+        prof = st.get("profile") or {}
+        if prof:
+            facts = self.profile.facts_text(prof, bb.get("flag.user_name"))
+            if facts:
+                s["user_facts"] = facts
+            if prof.get("pet"):
+                s["user_pet"] = prof["pet"]
+                s["user_pet_full"] = self.profile.measure(prof["pet"])
+                wrong = [x for x in self.profile.pets if x != prof["pet"] and x in ("猫", "狗", "仓鼠", "兔子", "鸟", "鱼")]
+                if wrong:
+                    s["user_pet_wrong"] = self.rng.choice(wrong)
+            if prof.get("job"):
+                s["user_job"] = prof["job"]
+            if prof.get("city"):
+                s["user_city"] = prof["city"]
         if bb.get("user.like_obj"):
             s["like_obj"], s["like_reason"] = bb.get("user.like_obj"), bb.get("user.like_reason")
         if st.get("last_bot"):
@@ -219,6 +236,19 @@ class ChatEngine:
         if like:
             bb.update({"user.like_kind": like["kind"], "user.like_verb": like["verb"], "user.like_stance": like["stance"],
                        "user.like_obj": like["obj"], "user.like_reason": like["reason"], "user.ood": False})
+        prof = st.setdefault("profile", {})
+        learned = self.profile.extract(a.text)
+        for k, v in learned.items():
+            prof[k] = v
+            bb.set(f"flag.{k}", v)
+        if a.name:
+            learned["name"] = a.name
+        bb.set("user.learned", ",".join(sorted(learned)))      # job,city,... that this very turn revealed
+        if like and like["kind"] == "share" and like["level"] != "meh":
+            key = "likes" if like["verb"] == "pos" else "dislikes"
+            lst = [x for x in prof.get(key, []) if x != like["obj"]] + [like["obj"]]
+            prof[key] = lst[-5:]
+        bb.set("flag.facts", bool(self.profile.facts_text(prof, bb.get("flag.user_name"))))
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))

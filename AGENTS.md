@@ -101,3 +101,7 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   用户说“我喜欢 X”时她会同意/不同意/无感(不是应声虫)。键: `user.like_kind/verb/stance/obj`; slot `{like_obj} {like_reason}`。
   坑: 惰性正则会把“什么”切成“什”,所以 `_BAD_OBJ` 要对 **整个尾部** 判断; 抽到的宾语要去掉前导动词(吃/喝/看…)。
   想改她的口味: 只改 `persona.yaml: taste.fixed`,别改 Python。
+- M9.4 完成: **用户画像** `profile.py` + `persona.yaml: profile`(宠物/职业/城市词表) + `rules/profile.yaml`。存在 `st["profile"]`,并镜像成 `flag.pet/job/city`;
+  `flag.facts`(有无任何事实)、`user.learned`(这一轮刚透露了啥,如 "city,job")供规则用。slot: `{user_facts} {user_pet} {user_pet_full} {user_pet_wrong} {user_job} {user_city}`。
+  她只复述**用户真说过的**(测试断言“只说了仓鼠就不能出现程序员”);`recall_pet_slip` 40% 概率先说错宠物再自己更正(bonus 必须高于 recall_me_known,靠 `chance` 控频)。
+  坑: `我叫什么` 曾被抽成名字“什么”→ nlu 名字黑名单(什么/啥/谁)。“我叫什么吗”这种尾巴也要过滤(用 `in` 不要用 `==`)。

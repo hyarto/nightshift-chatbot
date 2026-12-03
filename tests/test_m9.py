@@ -141,3 +141,56 @@ def test_shared_like_gets_agreement_or_pushback_never_blank(engine):
     assert r.rule_id == "like_share_agree"
     r2 = engine.respond("s2", "我最讨厌加班")
     assert r2.rule_id == "like_share_agree"       # she hates it too (fixed)
+
+
+# ---------------------------------------------------------------- M9.4 user profile memory
+def test_profile_extraction(pack):
+    from nightshift.profile import Profile
+    p = Profile(pack.persona["profile"])
+    assert p.extract("我养了一只仓鼠") == {"pet": "仓鼠"}
+    assert p.extract("我家猫又打翻水杯了") == {"pet": "猫"}
+    assert p.extract("我在成都做程序员") == {"job": "程序员", "city": "成都"}
+    assert p.extract("我是学生") == {"job": "学生"}
+    assert p.extract("我想养猫") == {} and p.extract("我养不起狗") == {} and p.extract("我喜欢猫") == {}
+    assert p.facts_text({"city": "成都", "job": "程序员", "pet": "猫"}, "小林") == "你叫小林，在成都做程序员，养了只猫"
+    assert p.facts_text({}, None) == ""
+
+
+def test_recall_is_honest_when_nothing_is_known(engine):
+    r = say(engine, "你还记得我吗", **{"self.patience": 0.9})
+    assert r.rule_id == "recall_me_none"
+
+
+def test_recall_lists_only_what_was_said(engine):
+    force(engine, "s", **{"self.patience": 0.9})
+    engine.respond("s", "我养了一只仓鼠")
+    r = engine.respond("s", "你还记得我吗")
+    assert r.rule_id in ("recall_me_known", "recall_pet_slip")
+    assert "仓鼠" in r.text and "程序员" not in r.text and "成都" not in r.text
+
+
+def test_slip_corrects_itself_and_never_loses_the_truth(pack):
+    hits = 0
+    for seed in range(40):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **{"self.patience": 0.9})
+        e.respond("s", "我养了一只仓鼠")
+        r = e.respond("s", "你还记得我吗")
+        if r.rule_id == "recall_pet_slip":
+            hits += 1
+            assert "仓鼠" in r.text and ("不对" in r.text)
+    assert hits >= 3
+
+
+def test_job_and_city_get_a_reaction_not_a_shrug(engine):
+    r = say(engine, "我在成都做程序员", **{"self.patience": 0.9})
+    assert r.rule_id == "learned_job_city" and "成都" in r.text and "程序员" in r.text
+
+
+def test_name_question_never_returns_the_word_shenme(engine):
+    r = say(engine, "我叫什么", **{"self.patience": 0.9})
+    assert r.rule_id == "recall_name_none" and r.analysis.name is None
+    engine.respond("s2", "我叫小林")
+    r2 = engine.respond("s2", "你还记得我叫什么吗")
+    assert r2.rule_id == "recall_name_known" and "小林" in r2.text

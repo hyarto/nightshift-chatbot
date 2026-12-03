@@ -182,7 +182,7 @@ class LexiconAnalyzer:
                 a.echo_adj = core
                 break
         m = lex.name_pat.search(text)
-        a.name = m.group(1) if m else None
+        a.name = m.group(1) if m and not any(j in m.group(1) for j in ("什么", "啥", "谁", "甚么")) else None
         a.flags = {
             "laugh": bool(lex.laugh.search(norm)),
             "latin": bool(lex.latin.match(norm)),

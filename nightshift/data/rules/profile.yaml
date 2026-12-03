@@ -1,0 +1,85 @@
+# Knowing the user: "你还记得我吗" is answered from what the user *actually said* (profile.py); no facts -> honest "说得太少".
+# {user_facts} needs at least one real fact; slip rules mis-remember on purpose, then correct themselves (a very human thing).
+rules:
+  - id: recall_me_known
+    when: { user.topics: { contains: recall_me }, flag.facts: true }
+    bonus: 1.8
+    no_append: true
+    say:
+      - "记得啊，{user_facts}。我记性还行吧"
+      - "{user_facts}嘛，我可没忘"
+      - "我就记得这些：{user_facts}。别的你再讲讲"
+  - id: recall_pet_slip
+    when: { user.topics: { contains: recall_me }, flag.pet: { exists: true } }
+    bonus: 2.8     # must beat recall_me_known (3.8 total); `chance` makes it an occasional slip
+    no_append: true
+    chance: 0.4
+    cooldown: 20
+    say:
+      - "记得啊，你养了只{user_pet_wrong}吧…啊不对，是{user_pet}，我记混了"
+      - "你不是养{user_pet_wrong}的嘛，哦不对不对，是{user_pet}，别生气"
+  - id: recall_me_none
+    when: { user.topics: { contains: recall_me }, flag.facts: false }
+    bonus: 1.0
+    say:
+      - "你才跟我说了几句话呀，我还没来得及记住什么。你多讲讲"
+      - "目前只知道你是个会跟我聊天的人，别的还不知道，你说呀"
+      - "哈哈，我记性是不太行，而且你说得不多嘛"
+
+  - id: recall_name_known
+    when: { user.topics: { contains: recall_name }, flag.user_name: { exists: true } }
+    bonus: 2.2
+    no_append: true
+    say:
+      - "你叫{user_name}啊，我记得，别以为我忘了"
+      - "{user_name}。怎么，考我记性？"
+  - id: recall_name_none
+    when: { user.topics: { contains: recall_name }, flag.user_name: { exists: false } }
+    bonus: 2.2
+    no_append: true
+    say:
+      - "你还没告诉我你叫什么呢，我又不会读心"
+      - "你没说过呀。叫什么，说来听听"
+
+  # she reacts to a fact the moment it is revealed
+  - id: learned_job_city
+    when: { user.learned: { contains: job }, flag.city: { exists: true }, flag.job: { exists: true }, user.is_question: false }
+    bonus: 2.4
+    say:
+      - "{user_city}的{user_job}啊，那加班应该不少吧"
+      - "在{user_city}做{user_job}，听着就很拼。累不累"
+  - id: learned_job
+    when: { user.learned: { contains: job }, user.is_question: false }
+    bonus: 2.2
+    say:
+      - "做{user_job}的啊，听着比我这零工体面。忙吗"
+      - "{user_job}啊，那你应该比我忙得有规律，我是想忙都不一定有活"
+      - "原来你是{user_job}，难怪说话这么有条理"
+  - id: learned_city
+    when: { user.learned: { contains: city }, user.is_question: false }
+    bonus: 2.2
+    say:
+      - "{user_city}啊，大城市吧，房租肯定也贵"
+      - "在{user_city}呀，哪里好吃你给我推荐点，我云逛街"
+
+  # natural mentions of what she knows (append channel, rare)
+  - id: profile_job_aside
+    channel: append
+    when: { flag.job: { exists: true }, user.act: { in: [complain, share] }, user.sentiment: neg }
+    group: aside
+    group_cooldown: 12
+    cooldown: 25
+    chance: 0.4
+    say:
+      - "你们做{user_job}的，是不是这种事特别多"
+      - "说起来，{user_job}应该比我这打零工的稳定吧…虽然也不一定"
+  - id: profile_pet_aside
+    channel: append
+    when: { flag.pet: { exists: true }, user.act: { in: [complain, share] }, user.sentiment: neg }
+    group: aside
+    group_cooldown: 12
+    cooldown: 25
+    chance: 0.35
+    say:
+      - "回去抱抱你的{user_pet}吧，这种时候最管用"
+      - "你家{user_pet}应该知道你今天不容易"

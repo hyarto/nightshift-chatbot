@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import random
 import re
+import zlib
 import threading
 import time
 from typing import Any, Dict, Optional, Union
@@ -251,6 +252,25 @@ class ChatEngine:
         bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.slept": False,
                    "conv.asleep_pings": 0, "conv.snapped": False, "flag.ate_ans": "none"})
 
+    @staticmethod
+    def _quote_text(text: str) -> str:
+        t = re.sub(r"\s+", " ", text).strip()
+        return t if len(t) <= 22 else t[:22] + "…"
+
+    def _attach_quote(self, msgs, quoted: str, pct: int = 75) -> None:
+        """M13.1 reply-to. A person who walked off mid-chat (phone ping, mum calling) and comes back answers with a
+        quote of the question she is answering; so does someone replying to one line out of a burst of messages.
+        Only the first real answer bubble gets it; the decision is a hash of the text (no extra rng draws, so
+        seeded transcripts stay the same) and trivial one/two-character lines are never quoted."""
+        q = self._quote_text(quoted)
+        if len(q) < 3 or zlib.crc32(q.encode("utf-8")) % 100 >= pct:
+            return
+        back = max((i for i, m in enumerate(msgs) if m.kind == "away_return"), default=-1)
+        for m in msgs[back + 1:]:
+            if m.kind == "normal" and m.text:
+                m.quote = q
+                return
+
     def _said(self, msgs) -> list:
         """What she really said, with typos she corrected right away already fixed (for \"你刚才说啥\" quotes)."""
         out = []
@@ -333,6 +353,11 @@ class ChatEngine:
         r = self.respond(sid, merged)
         if r.messages:
             r.messages[0].delay_ms += int(self.planner.burst_wait_ms * (len(parts) - 1))
+            qs = [p for p in parts if self.analyzer.analyze(p).is_question and len(p) >= 4]
+            if qs and not r.silent:                      # M13.1: she answers *that* one of the several lines: reply-to
+                for m in r.messages:
+                    m.quote = ""
+                self._attach_quote(r.messages, qs[-1], pct=90)
         r.debug["burst"] = len(parts)
         return r
 
@@ -567,6 +592,8 @@ class ChatEngine:
             "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest),
             "weighty": bool(hurting or sad or honest or crush)})        # M11.5: hesitation is likelier when it matters
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
+        if interrupt_id and msgs and not silent and a.text and (a.is_question or a.length >= 6):
+            self._attach_quote(msgs, a.text)             # she left for a moment: the answer quotes what she was asked
 
         # 5. persist
         bb.set("conv.last_act", a.speech_act)

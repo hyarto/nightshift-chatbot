@@ -41,6 +41,8 @@ def render(reply: Reply, fast: bool = False, out=sys.stdout, name: str = "hyato"
             out.write(f"  （{name} 撤回了一条消息）\n")
             out.flush()
             continue
+        if m.quote:
+            out.write(f"  ┌ 回复你：「{m.quote}」\n")
         out.write(f"{name}: {m.text}\n")
         out.flush()
 

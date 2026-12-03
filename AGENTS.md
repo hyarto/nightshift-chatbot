@@ -218,3 +218,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - 猜谜: `m12_guess_wrong` 现在 `expect: guess_reveal`,用户报答案走 `m13_guess_reveal`(以前答案被泛规则接走并追加无关连续剧)。
 - **坑(这轮踩的)**: 词典 `<topic name>` 重名会**静默覆盖**(我新加的 `want_pet` 覆盖了 M11 的同名话题)→ 新增 topic 前 `grep -c 'topic name="xxx"'`,测试 `test_topic_names_are_unique` 现在会拦。
 - 当前: **446 项测试**。
+- M13.1 **引用回复** `Message.quote`(`engine._attach_quote`): ①`interrupt` 打断后(away_return 之后的第一条正常气泡)引用用户原话; ②`respond_burst` 连发里有问句时,引用最后一个问句(90%)。
+  是否引用由文本哈希(crc32)决定,**不额外消耗 rng**(种子对话不会因此漂移); <3 字不引用; 只有一个气泡带 quote。CLI 渲染 `┌ 回复你：「…」`; HTTP 自动在 `messages[].quote`。**客户端要渲染它**。
+  实测(真 socket): `python3 -m nightshift.server --port 8799 --db :memory:` + curl `/chat`(**别用 `pkill -f nightshift.server`**: 会匹配到自己的 shell,用 `kill $!`)。测试 451 项。

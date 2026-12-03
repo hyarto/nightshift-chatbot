@@ -77,6 +77,7 @@ class Message:
     kind: str = "normal"  # normal | repair | correction | away_return | recall | sticker
     hesitate_ms: int = 0  # M11.5: >0 = "正在输入" shows for this long, stops (she changes her mind), then ...
     hesitate_gap_ms: int = 0  # ... this long later she really starts typing (typing_ms)
+    quote: str = ""  # M13.1: reply-to: the user's message this bubble answers (shown as a quote above it)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

@@ -6,6 +6,7 @@ import pytest
 
 from conftest import force, BANNED
 from nightshift.agenda import WEEKDAYS, weekday_claim
+from nightshift.engine import ChatEngine
 
 CALM = {"self.patience": 0.9, "self.mood": 0.0, "self.trust": 0.3}
 
@@ -262,3 +263,49 @@ def test_new_rules_have_no_ai_voice(pack):
             continue
         for line in r.say:
             assert not any(b in line for b in BANNED), (r.id, line)
+
+
+# ---------------------------------------------------------------- M13.1 reply-to quotes
+def test_burst_answer_quotes_the_question_line(engine):
+    say(engine, "你好", "b", **CALM)
+    r = engine.respond_burst("b", ["在吗", "我跟你说个事", "你今天赚了多少钱呀"])
+    assert r.messages[0].quote == "你今天赚了多少钱呀", [m.to_dict() for m in r.messages]
+    assert all(not m.quote for m in r.messages[1:])           # only the first answer bubble carries it
+
+
+def test_burst_without_question_has_no_quote(engine):
+    say(engine, "你好", "b", **CALM)
+    r = engine.respond_burst("b", ["在吗", "我今天好累", "真的不想干活"])
+    assert all(not m.quote for m in r.messages)
+
+
+def test_plain_reply_has_no_quote(engine):
+    r = say(engine, "你今天赚了多少钱呀", **CALM)
+    assert all(not m.quote for m in r.messages)
+
+
+def test_quote_after_she_stepped_away_and_is_in_to_dict(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=3)
+    e.respond("i", "你好")
+    q = "你今天一共赚了多少钱呀你说说看"
+    for _ in range(60):
+        force(e, "i", **{"life.ev_any": -99, "life.ev_last": {}, "self.patience": 0.9})
+        r = e.respond("i", q)
+        if r.interrupt_id and any(m.kind == "away_return" for m in r.messages):
+            quoted = [m for m in r.messages if m.quote]
+            assert len(quoted) == 1
+            i_back = max(i for i, m in enumerate(r.messages) if m.kind == "away_return")
+            assert r.messages.index(quoted[0]) > i_back         # the quote sits on the answer, not on the "等下"
+            assert quoted[0].quote.startswith("你今天一共赚了多少钱")
+            assert r.to_dict()["messages"][r.messages.index(quoted[0])]["quote"] == quoted[0].quote
+            return
+    pytest.fail("no interruption in 60 tries")
+
+
+def test_cli_renders_quote(pack):
+    import io
+    from nightshift.cli import render
+    from nightshift.interfaces import Message, Reply
+    out = io.StringIO()
+    render(Reply([Message("还行吧", quote="你今天赚了多少")]), fast=True, out=out)
+    assert "回复你：「你今天赚了多少」" in out.getvalue() and "hyato: 还行吧" in out.getvalue()

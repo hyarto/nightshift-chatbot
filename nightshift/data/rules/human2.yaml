@@ -68,6 +68,7 @@ rules:
       self.energy: { lt: 0.3 }
       conv.turn: { gt: 8 }
       conv.sleepy: { ne: true }
+      conv.slept: { ne: true }
       user.act: { nin: [bye, insult] }
     chance: 0.6
     group: body
@@ -100,6 +101,7 @@ rules:
     chance: 0.3
     cooldown: 3
     no_append: true
+    add: { conv.asleep_pings: 1 }
     say:
       - "唔…怎么了…"
       - "…嗯？我睡着了…"
@@ -108,3 +110,13 @@ rules:
     when: { conv.asleep: true }
     bonus: 5.5
     silent: true
+    add: { conv.asleep_pings: 1 }
+  # keep pinging a sleeping person and they do wake up (grumpy, brief), and are not sleepy again tonight
+  - id: asleep_wake
+    when: { conv.asleep: true, conv.asleep_pings: { gte: 4 } }
+    bonus: 8.0
+    no_append: true
+    set: { conv.asleep: false, conv.sleepy: false, conv.slept: true, conv.asleep_pings: 0, self.energy: 0.4 }
+    say:
+      - "唔…你一直发我就醒了…怎么了，有急事吗"
+      - "啊…被你吵醒了。算了醒都醒了，你说吧"

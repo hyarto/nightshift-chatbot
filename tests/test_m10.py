@@ -173,9 +173,16 @@ def test_sleepy_arc_ends_with_her_asleep(engine):
             asleep_at = i
     assert "sleepy_signoff" in ids and asleep_at is not None, ids
     # once asleep she is mostly silent (read, no reply) and never answers like an awake person
-    tail = [engine.respond("n", "在吗在吗") for _ in range(8)]
-    assert all(t.silent or t.rule_id in ("asleep_groggy", "asleep_silent") for t in tail)
+    tail = []
+    for _ in range(12):
+        tail.append(engine.respond("n", "在吗在吗"))
+        if tail[-1].rule_id == "asleep_wake":
+            break
+    assert all(t.silent or t.rule_id in ("asleep_groggy", "asleep_silent", "asleep_wake") for t in tail)
     assert any(t.silent for t in tail)
+    assert tail[-1].rule_id == "asleep_wake", "keep pinging and she wakes up"
+    st = engine.state("n")
+    assert not st.get("conv.asleep") and st.get("conv.slept")
 
 
 def test_not_sleepy_in_daytime(engine):
@@ -222,3 +229,12 @@ def test_http_chat_accepts_a_burst(engine):
         assert out["messages"] and out["debug"]["burst"] == 2
     finally:
         srv.shutdown()
+
+
+# ---------------------------------------------------------------- M10.6 repetition guard (tools.repeat_stats)
+def test_long_chats_do_not_repeat_the_same_bubble_soon(pack):
+    from nightshift.tools import repeat_stats
+    st = repeat_stats(pack, turns=50, sessions=4)
+    assert st["bubbles"] > 100
+    assert st["near_repeats"] <= 0.03 * st["bubbles"], st["near"].most_common(5)
+    assert max(st["rules"].values()) < 0.3 * st["turns"], st["rules"].most_common(3)

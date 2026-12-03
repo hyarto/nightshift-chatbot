@@ -3,6 +3,10 @@
     python -m nightshift.tools coverage [--pack DIR] [--turns N]
         Replays a mixed corpus through the engine and lists rules that never fired,
         so dead / shadowed rules in the YAML are easy to spot.
+
+    python -m nightshift.tools repeats [--pack DIR] [--turns N] [--sessions K]
+        Long conversations (N turns each, K seeds): which exact bubbles / rules come back too often?
+        (the \"口头禅过拟合\" detector; nightshift/tests use repeat_stats() with thresholds)
 """
 from __future__ import annotations
 
@@ -45,12 +49,58 @@ def coverage(pack=None, turns: int = 4000, seed: int = 0) -> int:
     return 0
 
 
+def repeat_stats(pack=None, turns: int = 60, sessions: int = 6, window: int = 12, seed: int = 0) -> dict:
+    """Run ``sessions`` long chats of ``turns`` turns; count how often she says the same thing again."""
+    rng = random.Random(seed)
+    per_text: Counter = Counter()      # bubble text -> times said across all sessions
+    near: Counter = Counter()          # bubble text -> times repeated within `window` turns of itself (same session)
+    rules: Counter = Counter()
+    total = 0
+    for k in range(sessions):
+        eng = ChatEngine(pack, seed=seed * 100 + k)
+        sid = f"rep{k}"
+        eng.opening(sid)
+        last: dict = {}
+        order = [c for c in CORPUS if c and len(c) < 40]
+        rng.shuffle(order)
+        for i in range(turns):
+            line = order[i % len(order)]
+            r = eng.respond(sid, line)
+            rules[r.rule_id] += 1
+            for m in r.messages:
+                if m.kind != "normal" or len(m.text) < 6:
+                    continue
+                total += 1
+                per_text[m.text] += 1
+                if m.text in last and i - last[m.text] <= window:
+                    near[m.text] += 1
+                last[m.text] = i
+    return {"bubbles": total, "near_repeats": sum(near.values()), "near": near, "per_text": per_text, "rules": rules,
+            "turns": turns * sessions}
+
+
+def repeats(pack=None, turns: int = 60, sessions: int = 6) -> int:
+    st = repeat_stats(pack, turns, sessions)
+    print(f"{st['turns']} turns, {st['bubbles']} bubbles, near-repeats (same bubble within 12 turns): {st['near_repeats']}")
+    print("most repeated bubbles:")
+    for t, n in st["per_text"].most_common(8):
+        print(f"  x{n:<3d} {t}")
+    print("busiest rules:")
+    for rid, n in st["rules"].most_common(8):
+        print(f"  {n:4d} {rid}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="nightshift.tools")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("coverage")
     c.add_argument("--pack"); c.add_argument("--turns", type=int, default=4000)
+    r = sub.add_parser("repeats")
+    r.add_argument("--pack"); r.add_argument("--turns", type=int, default=60); r.add_argument("--sessions", type=int, default=6)
     a = ap.parse_args(argv)
+    if a.cmd == "repeats":
+        return repeats(a.pack, a.turns, a.sessions)
     return coverage(a.pack, a.turns)
 
 

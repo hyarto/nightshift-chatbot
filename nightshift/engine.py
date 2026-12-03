@@ -186,7 +186,8 @@ class ChatEngine:
 
     def _wake(self, bb: Blackboard) -> None:
         self.life.new_day(bb)
-        bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.snapped": False})
+        bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.slept": False,
+                   "conv.asleep_pings": 0, "conv.snapped": False})
 
     def _said(self, msgs) -> list:
         """What she really said, with typos she corrected right away already fixed (for \"你刚才说啥\" quotes)."""

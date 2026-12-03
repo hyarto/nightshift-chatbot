@@ -542,6 +542,20 @@ class ChatEngine:
         own_cause = float(bb.get("life.hunger", 0)) > 0.7 or float(bb.get("life.battery", 100)) < 15 or float(bb.get("self.money_stress", 0)) > 0.75
         if float(bb.get("self.mood", 0)) < -0.3 and own_cause and a.speech_act not in ("insult",) and a.sentiment != "neg":
             bb.set("conv.snapped", True)
+        # M14 narrative listening: the user is telling something that happened to them (statements, first person,
+        # several turns in a row). From the 2nd turn on she only listens - no phone pings, no asides about her own
+        # storyline, no unrelated callbacks - and rules/m14.yaml answers the *content* instead of "然后呢".
+        telling = (not a.is_question and a.length >= 6 and "我" in a.text and not a.flags.get("reflex")
+                   and a.speech_act in ("ood", "chitchat", "share", "complain")
+                   and not bb.get("conv.away_prev") and not bb.get("conv.user_away") and "user_brb" not in a.topics)
+        tn = int(bb.get("conv.telling_n", 0)) + 1 if telling else 0
+        bb.update({"conv.telling_n": tn, "user.telling": telling})
+        listening = tn >= int(self.pack.persona.get("listen", {}).get("quiet_after", 2))
+        # M14.3 the user comforted / cheered her: remember when, she reports back later (m14_comfort_report)
+        if "comfort_her" in a.topics or "cheer_her" in a.topics:
+            bb.set("conv.comfort_turn", turn)
+        ct = bb.get("conv.comfort_turn")
+        bb.set("conv.comfort_age", turn - int(ct) if ct is not None else -1)
         # venting: for a few turns after the user complains she neither walks off nor adds her own asides
         vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
         bb.set("conv.vent", vent)
@@ -581,7 +595,7 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest) else None   # no "来单了" in the middle of heartbreak
+            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest or listening) else None   # no "来单了" in the middle of heartbreak
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -591,7 +605,7 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest:
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest and not listening:
             ex = [rule.group] if rule.group else []
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
             if am:

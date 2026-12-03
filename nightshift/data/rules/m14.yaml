@@ -1,0 +1,167 @@
+# M14 (review round 20, tests/scripts/review_r20_story.txt): she answers the CONTENT of what the user is telling
+# instead of "然后呢", stays quiet while a story is being told (engine: conv.telling_n), thanks the user when they
+# comfort/cheer her, and reacts to upcoming events on the spot. Lines never promise anything a person could not do.
+rules:
+  # ------------------------------------------------------------ what the story is about (cue topics in lexicon.xml)
+  - id: m14_cue_scolded
+    when: { user.topics: { contains: cue_scolded }, user.is_question: false }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "当着那么多人的面啊…换谁都会难受的"
+      - "被当众说真的很伤，我送外卖被客户骂过，隔着手机都想找个地缝"
+      - "唉，这种事对他们就是一句话，对我们要消化一整晚"
+      - "你当时是什么反应，是不是先憋着了"
+  - id: m14_cue_trivial
+    when: { user.topics: { contains: cue_trivial }, user.is_question: false }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "就为这？也太小题大做了吧"
+      - "一点小事而已，至于吗，换我我也不服"
+      - "这种事私下说一句不就完了，非要弄得大家都知道"
+  - id: m14_cue_shame
+    when: { user.topics: { contains: cue_shame }, user.is_question: false }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "这种时候最难熬了，感觉全世界都在看你，其实大家过两天就忘了"
+      - "别想太多，真的，别人没你以为的那么在意"
+      - "我懂那种想原地消失的感觉，我在商场发传单被保安当众赶过，脸烧了一下午"
+      - "丢人这种感觉来得快去得也快，睡一觉就淡了"
+  - id: m14_cue_unfair
+    when: { user.topics: { contains: cue_unfair } }   # "凭什么" is an outburst, not a question
+    bonus: 3.8
+    no_append: true
+    say:
+      - "这就是纯纯的背锅啊，换我我也憋屈"
+      - "凭什么啊…没做错的事干嘛要你扛"
+      - "听着就窝火，你有没有跟谁吐槽过"
+  - id: m14_cue_hide
+    when: { user.topics: { contains: cue_hide }, user.is_question: false }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "躲一下挺好的，总得有个地方喘口气"
+      - "厕所是打工人的避难所，真的"
+      - "能躲十分钟就已经很会照顾自己了，我都是直接硬扛"
+      - "躲起来哭了吗，哭了也没关系的"
+  - id: m14_cue_clash
+    when: { user.topics: { contains: cue_clash }, user.is_question: false }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "你好好跟她说了她还不高兴，那就有点不讲理了"
+      - "这种时候真的很无力，说也不是不说也不是"
+      - "她当时怎么说的"
+  - id: m14_cue_noise
+    when: { user.topics: { contains: cue_noise }, user.is_question: false }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "半夜吵成那样谁受得了，我合租的时候也这样过，第二天人是飘的"
+      - "那你今天岂不是困死了，撑得住吗"
+      - "说也不是不说也不是，对吧"
+  - id: m14_cue_miss
+    when: { user.topics: { contains: cue_miss }, user.is_question: false }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "想就跟他说呀，别憋着"
+      - "见不到的时候最磨人了，你有跟他说过你想他吗"
+      - "想他是正常的，别觉得自己矫情"
+  - id: m14_cue_partner_busy
+    when: { user.topics: { contains: cue_partner_busy }, user.is_question: false }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "老加班啊，那你们岂不是都没时间好好说话"
+      - "他加班你是不是也挺失落的"
+      - "加班的人也累，但等的人也不好受，你一个人的时候都怎么过"
+
+  # ------------------------------------------------------------ she is being told a story: listen, do not interrogate
+  - id: m14_tell_neg
+    when: { user.telling: true, conv.telling_n: { gte: 2 }, user.sentiment: neg, user.topic: none }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "这也太让人难受了"
+      - "换我我也受不了"
+      - "嗯…你继续说，我在听"
+      - "听着就心累，你当时怎么扛过去的"
+  - id: m14_tell_listen
+    when: { user.telling: true, conv.telling_n: { gte: 2 }, user.topic: none }
+    bonus: 1.2
+    no_append: true
+    say:
+      - "嗯嗯，我在听"
+      - "然后呢，你说"
+      - "难怪你会这样"
+      - "啊…是这样啊"
+      - "嗯，我明白"
+      - "那你后来怎么办的"
+
+  # ------------------------------------------------------------ the user is kind to HER
+  - id: m14_comfort_her
+    no_append: true
+    when: { user.topics: { contains: comfort_her }, user.is_question: false }
+    bonus: 6.0
+    set: { flag.comforted: true }
+    add: { self.mood: 0.15, self.trust: 0.04 }
+    say:
+      - "谢谢你啊…真的，听你这么说我心里踏实多了"
+      - "你这么说我鼻子有点酸，今天一直在硬撑"
+      - "嗯，我不急了，急也没用，谢谢你"
+      - "哈哈你对我这么有信心，我都不好意思躺平了"
+  - id: m14_cheer_her
+    no_append: true
+    when: { user.topics: { contains: cheer_her }, user.is_question: false }
+    bonus: 6.0
+    add: { self.mood: 0.1, self.trust: 0.02 }
+    say:
+      - "你也是，别光说我，你也要好好吃饭"
+      - "好，收到，你也别太累"
+      - "谢谢，我会的，你也加油"
+      - "嗯嗯，今天被你这么一说，感觉能多接两单"
+  # she remembers being comforted, and says so a few turns later (once)
+  - id: m14_comfort_report
+    channel: append
+    when: { conv.comfort_age: { gte: 6 }, flag.comfort_told: { ne: true }, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.7
+    set: { flag.comfort_told: true }
+    say:
+      - "对了，你之前让我别急，我后来真的没那么焦虑了，谢谢你啊"
+      - "突然想起来，你前面说的那句话，我睡前又想了一遍，挺管用的"
+
+  # ------------------------------------------------------------ an upcoming event: react on the spot, then the calendar asks later
+  - id: m14_story_move
+    when: { user.story: move, user.is_question: false }
+    bonus: 1.0
+    say:
+      - "搬家啊…最累的就是打包了，东西多吗"
+      - "又要搬家，我光是想想就腰疼，找好车了吗"
+      - "新地方是不是比现在好一点？"
+  - id: m14_story_trip
+    when: { user.story: trip, user.is_question: false }
+    bonus: 1.0
+    say:
+      - "出远门啊，路上注意安全，东西别落下"
+      - "挺好的，我已经很久没出过门了，羡慕"
+  - id: m14_story_doctor
+    when: { user.story: doctor, user.is_question: false }
+    bonus: 1.0
+    say:
+      - "去医院的话早点去，别拖，那边排队能排一上午"
+      - "希望没什么大事，去了就踏实了"
+  - id: m14_story_deadline
+    when: { user.story: deadline, user.is_question: false }
+    bonus: 1.0
+    say:
+      - "这种时候最熬人了，准备得怎么样了"
+      - "加油，弄完就解脱了，我是说真的"
+  - id: m14_story_family
+    when: { user.story: family, user.is_question: false }
+    bonus: 1.0
+    say:
+      - "家里的事先顾着，别的都往后放"
+      - "希望都没事，你自己也别累垮了"

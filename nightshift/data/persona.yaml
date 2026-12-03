@@ -81,6 +81,13 @@ dynamics:
   - id: wall_of_text
     when: { user.len: { gt: 60 } }
     add: { self.patience: -0.05 }
+  # M14.4 calendar rhythm: the last days before the 1st (rent day) she is tighter on money, Sunday night is mildly blue
+  - id: rent_week_stress
+    when: { time.rent_in: { between: [1, 5] } }
+    add: { self.money_stress: 0.02 }
+  - id: sunday_night_blues
+    when: { time.sunday_night: true }
+    add: { self.mood: -0.03 }
   - id: opening_up
     when: { user.len: { gt: 18 }, user.sentiment: neg }
     add: { self.trust: 0.04 }
@@ -355,3 +362,23 @@ anecdotes:
 # M14: narrative listening. After this many consecutive "user tells something" turns she only listens (no pings/asides)
 listen:
   quiet_after: 2
+
+# M14.4: her calendar. Fixed-date holidays by month-day; lunar ones need an exact date (extend when 2029+ matters).
+calendar:
+  holidays:
+    - { md: "01-01", name: 元旦 }
+    - { md: "02-14", name: 情人节 }
+    - { md: "05-01", name: 劳动节 }
+    - { md: "06-01", name: 儿童节 }
+    - { md: "10-01", name: 国庆节 }
+    - { md: "12-24", name: 平安夜 }
+    - { md: "12-25", name: 圣诞节 }
+    - { date: "2026-02-17", name: 春节 }
+    - { date: "2026-06-19", name: 端午节 }
+    - { date: "2026-09-25", name: 中秋节 }
+    - { date: "2027-02-06", name: 春节 }
+    - { date: "2027-06-09", name: 端午节 }
+    - { date: "2027-09-15", name: 中秋节 }
+    - { date: "2028-01-26", name: 春节 }
+    - { date: "2028-05-28", name: 端午节 }
+    - { date: "2028-10-03", name: 中秋节 }

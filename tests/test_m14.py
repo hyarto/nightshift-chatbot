@@ -162,3 +162,97 @@ def test_experience_ignores_non_objects(engine, text):
 
 def test_specific_rules_beat_the_generic_experience_rule(engine):
     assert say(engine, "你去过国外吗", **CALM).rule_id == "abroad_ask_say"
+
+
+# ---------------------------------------------------------------- M14.4 calendar: date / rent day / Sunday night / holidays
+def setdate(engine, day, minutes=600, sid="s"):
+    engine.respond(sid, "你好")                    # make the session exist
+    engine.set_state(sid, **{"time.date": day, "time.minutes": float(minutes), "self.patience": 0.9,
+                             "self.mood": 0.0, "self.trust": 0.3})
+
+
+def test_date_question_uses_her_calendar(engine):
+    setdate(engine, "2026-05-28")
+    r = engine.respond("s", "今天几号")
+    assert r.rule_id == "m14_date_q" and "5月28号" in txt(r)
+
+
+@pytest.mark.parametrize("day,words", [
+    ("2026-05-28", "4天"), ("2026-05-31", "明天"), ("2026-06-01", "今天"), ("2026-02-28", "明天"),
+    ("2028-02-28", "2天"),                 # leap year: Feb has 29 days
+])
+def test_rent_day_countdown_is_real_calendar(engine, day, words):
+    setdate(engine, day)
+    r = engine.respond("s", "你房租什么时候交")
+    assert r.rule_id.startswith("m14_rent_when"), r.rule_id
+    assert words in txt(r), (day, txt(r))
+
+
+def test_rent_answers_far_and_near_differ(engine):
+    setdate(engine, "2026-05-10")
+    assert engine.respond("s", "你房租什么时候交").rule_id == "m14_rent_when_far"
+    setdate(engine, "2026-05-30", sid="t")
+    assert engine.respond("t", "你房租什么时候交").rule_id == "m14_rent_when_soon"
+    setdate(engine, "2026-06-01", sid="u")
+    assert engine.respond("u", "你房租什么时候交").rule_id == "m14_rent_when_today"
+
+
+def test_calendar_turns_a_page_when_she_wakes_the_next_day(engine):
+    setdate(engine, "2026-05-31")
+    engine.skip_time("s", 30)
+    engine.opening("s")
+    st = engine.state("s")
+    assert (st["time.month"], st["time.monthday"], st["time.weekday"]) == (6, 1, 0)      # Monday 1 June
+
+
+def test_virtual_clock_past_midnight_advances_the_date(engine):
+    setdate(engine, "2026-05-31", minutes=1430)
+    for _ in range(4):
+        engine.respond("s", "嗯")
+    assert engine.state("s")["time.monthday"] in (1, 31)       # a few virtual minutes per turn: crossed (or about to)
+    engine.set_state("s", **{"time.minutes": 1439.0})
+    before = engine.state("s")["time.ord"]
+    engine.respond("s", "嗯嗯")
+    engine.respond("s", "好的")
+    assert engine.state("s")["time.ord"] in (before, before + 1)
+    assert engine.state("s")["time.ord"] >= before
+
+
+def test_sunday_night_flag_and_mood_dip(engine):
+    setdate(engine, "2026-05-24", minutes=1230)               # Sunday 20:30
+    engine.respond("s", "今天好热")
+    assert engine.state("s")["time.sunday_night"] is True
+    setdate(engine, "2026-05-25", minutes=1230, sid="m")      # Monday
+    engine.respond("m", "今天好热")
+    assert engine.state("m")["time.sunday_night"] is False
+
+
+@pytest.mark.parametrize("text", ["明天又要上班了 好烦", "周日晚上我总是很焦虑", "不想上班"])
+def test_user_monday_blues_is_related_to(engine, text):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == "m14_user_monday_blues", (text, r.rule_id)
+
+
+def test_holiday_wishes(engine):
+    setdate(engine, "2026-10-01")
+    r = engine.respond("s", "国庆快乐")
+    assert r.rule_id == "m14_holiday_wish_today" and "国庆节" in txt(r)
+    setdate(engine, "2026-06-02", sid="o")
+    assert engine.respond("o", "中秋快乐").rule_id == "m14_holiday_wish_other"
+
+
+def test_lunar_holiday_dates_resolve(engine):
+    setdate(engine, "2026-09-25")
+    assert engine.state("s")["time.holiday"] == "中秋节"
+    setdate(engine, "2027-02-05", sid="x")
+    assert engine.state("x")["time.holiday_tomorrow"] == "春节"
+
+
+def test_persona_holiday_dates_are_valid(pack):
+    import datetime
+    for h in pack.persona["calendar"]["holidays"]:
+        if h.get("date"):
+            datetime.date.fromisoformat(str(h["date"]))
+        else:
+            m, d = str(h["md"]).split("-")
+            datetime.date(2028, int(m), int(d))

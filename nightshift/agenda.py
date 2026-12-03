@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as _dt
 import re
 import random
-from typing import Any, Dict, List, Optional
+from typing import Tuple, Any, Dict, List, Optional
 
 from .blackboard import Blackboard
 from .rules import apply_effects, matches, parse_criteria
@@ -116,6 +116,15 @@ class Agenda:
         self.dyn = [(d.get("id", "?"), parse_criteria(d.get("when"), f"dynamics:{d.get('id')}"),
                      d.get("add", {}), d.get("set", {})) for d in persona.get("dynamics", [])]
         self.clock = persona.get("clock", {})
+        cal = persona.get("calendar", {})                      # M14.4: holidays (fixed month-day, or an exact date for lunar ones)
+        self.hol_md: Dict[Tuple[int, int], str] = {}
+        self.hol_date: Dict[_dt.date, str] = {}
+        for h in cal.get("holidays", []):
+            if h.get("date"):
+                self.hol_date[_dt.date.fromisoformat(str(h["date"]))] = h["name"]
+            elif h.get("md"):
+                m, d = str(h["md"]).split("-")
+                self.hol_md[(int(m), int(d))] = h["name"]
 
     @property
     def bounds(self) -> Dict[str, Any]:
@@ -134,6 +143,7 @@ class Agenda:
         st["time.weekday"] = _dt.datetime.now().weekday()      # M13: her "today" is the user's real weekday
         st["time.weekend"] = st["time.weekday"] >= 5
         st["time.tomorrow_weekend"] = (st["time.weekday"] + 1) % 7 >= 5
+        st["time.ord"] = _dt.date.today().toordinal()            # M14.4: her calendar date (month/day/holidays/rent day)
         return st
 
     # -- per-turn update
@@ -160,7 +170,32 @@ class Agenda:
         total = bb.get("time.minutes", 0.0) + minutes
         if total >= 1440:
             self.set_weekday(bb, (self.weekday(bb) + int(total // 1440)) % 7)
+            self.advance_days(bb, int(total // 1440))
         bb.set("time.minutes", total % 1440)
+
+    # -- M14.4 calendar date: month / day of month / days to rent day / holidays / Sunday night
+    def _ord(self, bb: Blackboard) -> int:
+        o = bb.get("time.ord")
+        return int(o) if o is not None else _dt.date.today().toordinal()
+
+    def advance_days(self, bb: Blackboard, n: int = 1) -> None:
+        bb.set("time.ord", self._ord(bb) + n)
+
+    def set_date(self, bb: Blackboard, day: _dt.date) -> None:
+        """Force her calendar (review helper ``/set time.date 2026-05-01``): date and weekday move together."""
+        bb.set("time.ord", day.toordinal())
+        self.set_weekday(bb, day.weekday())
+        self.date_keys(bb)
+
+    def date_keys(self, bb: Blackboard) -> None:
+        d = _dt.date.fromordinal(self._ord(bb))
+        nxt = _dt.date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+        tmr = _dt.date.fromordinal(d.toordinal() + 1)
+        hol = lambda x: self.hol_date.get(x) or self.hol_md.get((x.month, x.day)) or ""
+        bb.update({"time.month": d.month, "time.monthday": d.day,
+                   "time.rent_in": 0 if d.day == 1 else (nxt - d).days,      # rent is due on the 1st
+                   "time.holiday": hol(d) or "none", "time.holiday_tomorrow": hol(tmr) or "none",
+                   "time.sunday_night": self.weekday(bb) == 6 and int(bb.get("time.hour", 0) or 0) >= 18})
 
     def weekday(self, bb: Blackboard) -> int:
         wd = bb.get("time.weekday")
@@ -174,6 +209,7 @@ class Agenda:
         if self.realtime:
             bb.set("time.minutes", self._wall_minutes())
             self.set_weekday(bb, _dt.datetime.now().weekday())
+            bb.set("time.ord", _dt.date.today().toordinal())
         else:
             lo, hi = self.clock.get("minutes_per_turn", [2, 6])
             self._tick(bb, self.rng.randint(lo, hi))
@@ -183,6 +219,7 @@ class Agenda:
         bb.set("time.period", period_of(hour, self.clock.get("periods")))
         bb.set("time.is_night", hour >= 23 or hour < 5)
         self.set_weekday(bb, self.weekday(bb))
+        self.date_keys(bb)
 
     def skip(self, bb: Blackboard, minutes: float) -> None:
         """Let time pass while nobody talks (virtual clock only; the wall clock needs no help)."""
@@ -208,8 +245,13 @@ class Agenda:
     def time_slots(self, bb: Blackboard) -> Dict[str, str]:
         m = bb.get("time.minutes", 0.0)
         wd = self.weekday(bb)
+        d = _dt.date.fromordinal(self._ord(bb))
+        rent_in = 0 if d.day == 1 else int((_dt.date(d.year + (d.month == 12), d.month % 12 + 1, 1) - d).days)
+        hol = self.hol_date.get(d) or self.hol_md.get((d.month, d.day)) or ""
         return {"time_text": clock_text(m), "time_vague": clock_vague(m),
-                "weekday_text": WEEKDAYS[wd], "tomorrow_text": WEEKDAYS[(wd + 1) % 7]}
+                "weekday_text": WEEKDAYS[wd], "tomorrow_text": WEEKDAYS[(wd + 1) % 7],
+                "date_text": f"{d.month}月{d.day}号", "holiday_text": hol,
+                "rent_days_text": "就是今天" if rent_in == 0 else ("明天" if rent_in == 1 else f"还有{rent_in}天")}
 
     def obsession_slots(self, bb: Blackboard) -> Dict[str, str]:
         o = bb.get("self.obsession")

@@ -230,6 +230,8 @@ class Life:
             day = int(bb.get("life.day", 0)) + 1
             wd = (int(bb.get("time.weekday", 0) if bb.get("time.weekday") is not None else 0) + 1) % 7
             bb.update({"time.weekday": wd, "time.weekend": wd >= 5, "time.tomorrow_weekend": (wd + 1) % 7 >= 5})
+            if bb.get("time.ord") is not None:                  # M14.4 the calendar date moves with the weekday
+                bb.set("time.ord", int(bb.get("time.ord")) + 1)
             bb.update({k: v for k, v in self.initial_state(wd).items() if k not in self._KEEP})
             bb.set("life.day", day)
             if self.arcs and self.rng.random() < float(self.arc_cfg["day_chance"]):   # a night went by: her story moved on

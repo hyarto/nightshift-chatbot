@@ -8,6 +8,8 @@ decides whether to honour the delays.
 """
 from __future__ import annotations
 
+import datetime as _datetime
+
 import random
 import re
 import zlib
@@ -180,7 +182,12 @@ class ChatEngine:
         """Dev / review helper: force blackboard keys of a session (``/set time.minutes 1400``)."""
         with self._lock:
             st = self._load(sid)
+            day = kv.pop("time.date", None)
             st["bb"].update(kv)
+            if day:                                               # M14.4: "2026-05-01" moves her calendar (date + weekday)
+                bb = Blackboard(st["bb"], self.agenda.bounds)
+                self.agenda.set_date(bb, _datetime.date.fromisoformat(str(day)))
+                st["bb"].update(bb._d)                            # Blackboard works on a copy
             self.storage.save_session(sid, st)
 
     def _make_nick(self, prof: Dict[str, Any]) -> str:

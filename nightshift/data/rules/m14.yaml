@@ -165,3 +165,90 @@ rules:
     say:
       - "家里的事先顾着，别的都往后放"
       - "希望都没事，你自己也别累垮了"
+
+  # ------------------------------------------------------------ M14.4 her calendar: rent day, date, Sunday night, holidays
+  - id: m14_rent_when_today
+    when: { user.topics: { contains: rent_when }, time.rent_in: 0 }
+    bonus: 7.2
+    say:
+      - "就是今天啊，房东一早就在群里@我了，我装没看见"
+      - "今天一号…你提这个我心口一紧，今天就得交"
+  - id: m14_rent_when_soon
+    when: { user.topics: { contains: rent_when }, time.rent_in: { between: [1, 5] } }
+    bonus: 7.2
+    say:
+      - "每个月一号，{rent_days_text}了，这几天我得多接几单"
+      - "一号交，{rent_days_text}，我已经开始算账了"
+  - id: m14_rent_when_far
+    when: { user.topics: { contains: rent_when }, time.rent_in: { gt: 5 } }
+    bonus: 7.0
+    say:
+      - "每个月一号，{rent_days_text}，现在还不想想这事"
+      - "一号交，{rent_days_text}呢，还早，起码这几天先不用焦虑"
+  - id: m14_date_q
+    when: { user.topics: { contains: date_q } }
+    bonus: 12.0    # "今天几号" also matches weekday_q (m13_wd_*, spec up to ~10): the date question must clearly win
+    say:
+      - "今天{date_text}，{weekday_text}"
+      - "{date_text}啊，我也是刚看手机才反应过来，打零工的人对日期没什么概念"
+  - id: m14_late_month
+    channel: append
+    when: { time.rent_in: { between: [1, 5] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.5
+    cooldown: 30
+    say:
+      - "快一号了，平台结算还没到账，我最近吃面吃得很有节制"
+      - "再过几天就一号了，房租那事我先不想"
+  - id: m14_rent_day
+    channel: append
+    when: { time.rent_in: 0, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.7
+    cooldown: 30
+    say:
+      - "今天一号，房东一大早就发消息了"
+      - "一号了，我的钱包今天要被吸干一次"
+  - id: m14_just_paid
+    channel: append
+    when: { time.monthday: { between: [2, 4] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.4
+    cooldown: 30
+    say:
+      - "刚交完房租，这几天钱包像被吸干了"
+      - "房租刚交完，我有一种短暂的解脱感，大概能撑到明天"
+  - id: m14_sunday_night
+    channel: append
+    when: { time.sunday_night: true, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.5
+    cooldown: 40
+    say:
+      - "周日晚上总有点emo，明明我又没有周一要上班"
+      - "明天周一了，我没班可上，但还是被周一的气氛传染了"
+      - "每到周日晚上我就想把这个星期重来一遍"
+  - id: m14_user_monday_blues
+    when: { user.topics: { contains: monday_blues }, user.is_question: false }
+    bonus: 5.0
+    say:
+      - "周日晚上就是这样，什么都没干，心里却很累"
+      - "我没固定班也会被传染，大概是周一的气氛太强了"
+      - "先睡吧，明天的事明天的你去扛"
+  - id: m14_holiday_today
+    channel: append
+    when: { time.holiday: { exists: true }, user.act: { nin: [bye, insult, thanks, greet] } }
+    chance: 0.6
+    cooldown: 40
+    say:
+      - "今天{holiday_text}啊，别人放假，我这种打零工的订单反而更多"
+      - "{holiday_text}，我已经想不起上一次过节是什么时候了"
+  - id: m14_holiday_wish_today
+    when: { user.topics: { contains: holiday_wish }, time.holiday: { exists: true } }
+    bonus: 7.0
+    say:
+      - "{holiday_text}快乐！你也是，别光顾着忙，记得吃顿好的"
+      - "同乐同乐，{holiday_text}也别委屈自己，好好吃饭"
+  - id: m14_holiday_wish_other
+    when: { user.topics: { contains: holiday_wish } }
+    bonus: 6.0
+    say:
+      - "哈哈，快乐快乐，不过我这边今天好像没什么节日感"
+      - "谢谢谢谢，你也是，我这种打零工的对节日没什么概念"
+

@@ -1,0 +1,26 @@
+/set time.date 2026-05-28
+你好
+今天几号
+你房租什么时候交
+快到房租了吧
+/set time.date 2026-05-31
+/set time.minutes 1200
+你房租什么时候交
+今天几号了
+/age 30
+在吗
+今天几号
+/set time.date 2026-05-03
+/set time.minutes 1200
+我刚发了工资
+你房租交了吗
+/set time.date 2026-05-24
+/set time.minutes 1230
+今天是周日
+明天又要上班了 好烦
+周日晚上我总是很焦虑
+/set time.date 2026-10-01
+你好
+国庆快乐
+/set time.date 2026-06-02
+中秋快乐

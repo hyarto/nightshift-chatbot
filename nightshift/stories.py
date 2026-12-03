@@ -21,10 +21,17 @@ class StoryBook:
         self.min_gap_h = float(cfg.get("min_gap_h", 6))
         self.max_age_d = float(cfg.get("max_age_days", 14))
         self.keep = int(cfg.get("keep", 5))
+        # M16 "ongoing" situations (a fight with a friend, a job hunt): no future time word needed, closed by a resolution word
+        self.ongoing = [(k["id"], k["label"], re.compile(k["pat"])) for k in cfg.get("ongoing", [])]
+        self.resolved_re = re.compile(cfg.get("resolved_pat", "(?!)"))
 
     # ------------------------------------------------------------ extraction
     def extract(self, text: str, is_question: bool = False) -> Optional[Dict[str, Any]]:
         """A story needs: a known kind + (a time word or an intent word) + no 'already happened' marker."""
+        if text and not is_question and not self.resolved_re.search(text) and not re.search(r"[他她它]们?[在正]", text):
+            for kid, label, pat in self.ongoing:
+                if pat.search(text):
+                    return {"kind": kid, "label": label, "text": text[:30]}
         if not text or "我" not in text and not self.time_re.search(text):
             return None
         if self.past_re.search(text):
@@ -51,6 +58,11 @@ class StoryBook:
 
     def close_if_reported(self, st: Dict[str, Any], text: str) -> Optional[Dict[str, Any]]:
         """The user volunteers how it went (\"我昨天面试 还行\") without being asked: close that story so she does not ask later."""
+        if text and self.resolved_re.search(text):               # M16: "我们和好了 / 已经没事了" closes an ongoing situation
+            for s in st.get("stories", []):
+                if not s.get("closed") and any(kid == s["kind"] for kid, _l, _p in self.ongoing):
+                    s["closed"] = s["asked"] = True
+                    return {"kind": s["kind"], "label": s["label"]}
         if not text or not self.past_re.search(text):
             return None
         for s in st.get("stories", []):

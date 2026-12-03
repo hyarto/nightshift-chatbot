@@ -255,3 +255,14 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   依赖 `pip install --user --break-system-packages pyyaml pytest`; 基线 601 项测试。
 - **审阅方法**: `python3 -m nightshift --fast --debug --seed 5 --script tests/scripts/review_r26_coherence_a.txt` (`--debug` 显示每轮命中的主规则/追加规则/打断规则)。
 - r26 问题清单见 TODO.md M16。关键教训: 不是缺单条规则, 而是 **“用户在倾诉”** 这种状态没有被建模(M14 telling 只在 ≥2 轮后生效, 且只看“我”字陈述句)。
+- **M16 新机制(都在 YAML/XML 里为主,Python 只有几处)**:
+  - **trouble 模式** `conv.trouble`(engine `# M16 trouble mode`): 用户话题命中 `trouble/doubt_me/fight_ev/reconcile_q/blame_other`(lexicon)→ 5 轮内 `vent=max(vent,trouble)` = 不打断、不追加;只要用户继续讲述(`telling`)且距触发 ≤7 轮就续期(下限 2),**必须有上限**,否则 `test_callback_arrives_late_not_immediately` 会挂(回溯永远出不来)。曾尝试“任何负面陈述都触发”: 太宽,已删,负面陈述仍走原有 `vent`(3 轮)。
+  - **用户陈述时不插自说自话**: engine 追加通道里 `no_cb`(用户在讲内容)时 `exclude_groups += aside/agenda/progress/body/dawn`。**所以所有“关于她自己一天”的追加规则必须设 `group: aside`**(m14 的 rent_day/just_paid/sunday_night/late_month/holiday_today 已补)。无 group 的规则在 `only_groups` 路径下**会被整体排除**(story_noted_append 就是无 group)——只想排除某几类时用 `exclude_groups`,别用 `only_groups`。
+  - **规则得分 = specificity(条件权重和) + bonus**: 只靠 `user.text: regex`(权重 1)的规则,即使 bonus 5 也打不过 `th_ood_clarify`(ood+question+focus ≈ 3+4)。**想压住“你是问哪个”,要给问句配词典 topic(topic 命中会令 `user.ood=false`)**,m16 的 fav_type/name_opinion/music_q/sing_q/alone_fear 等都这么做。
+  - `taste.habit` / `taste.have`(taste.py + persona.yaml `taste.habit_*/have_*`): `你平时看电影吗/你有存款吗/你做饭吗` 等,固定表优先,否则 `sha1(seed|obj)` 决定档位 → 同一对象永远同一答案;结果复用 `user.exp_level / like_obj / like_reason`(即 `rules/taste.yaml` 的 exp_* 规则)。只在 `topics ⊆ {money,hobby}` 时启用(避免抢话题规则)。评价类(`好听吗/怎么样`)不是习惯问句(`_HABIT_BAD`)。
+  - **追问扩展**: `fu_how`(你后来/当时怎么办的)、`fu_feel`(那你难过吗)进 `_FU_KIND` 与 `FOLLOW_KINDS`;fu 循环里 `anec_more` 视同 `me_too` 跳过(否则 `anec_more` 排在 `fu_how` 前面时 fu 永远识别不出)。`th_how_generic / th_feel_generic / th_more_generic` 是线程里的通用承接。
+  - **轶事**: 新增 `weird`(最奇葩的事)/`fight`(吵过架)两类;`真的假的` 在 `anec_follow` 里只是反应(`m16_anec_real`),**不消耗第二拍**(`后来呢` 才给 `then`)。
+  - **“还没解决的事”跨天追问**: `persona.yaml: stories.ongoing`(吵架/找工作,不需要时间词,`resolved_pat` 结案);`stories.StoryBook.ongoing/resolved_re`。
+  - 其它: `conv.pet_focus`(用户的宠物话题 ≤2 轮,陈述句续期 `pet_ctx`)、slot `{prev_topic_text}`(“刚才说到哪了”)、`guess_right` 不再被“对了你叫什么”的“对了”触发、`taste.skill` 排除 `你会想…`、`你怕不怕鬼` 取宾语“鬼”、`fu_feel` 不算用户在受伤(`hurting/gentle` 排除)。
+  - **审阅脚本**: r26(a/b/c)/r27/r28 在 `tests/scripts/`; 用 `--debug` 看命中规则; 回归测试 `tests/test_m16.py`(36 项)。总计 637 项测试。
+  - **踩坑**: 词典新 topic 名要先 `grep 'topic name="xxx"'` 看有没有重名(`self_doubt` 已被 M14 占用,`test_topic_names_are_unique` 会报);给 `neg` 情绪词表加词会改变 valence,可能让她“阈值以下”的吐槽规则(`m12_relate_vent` 要求 valence>-2)失效——加词后跑全量测试。

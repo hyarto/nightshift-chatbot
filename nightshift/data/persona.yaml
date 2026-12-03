@@ -356,6 +356,11 @@ stories:
     - { id: trip, label: 出行, pat: "(出差|旅游|旅行|回老家|回家|飞去|高铁|订了票)" }
     - { id: deadline, label: 工作上那件事, pat: "(汇报|提案|交稿|项目上线|交付|述职|评审)" }
     - { id: family, label: 家里的事, pat: "(我(妈|爸|奶奶|爷爷|姐|哥|弟|妹)).{0,6}(生病|住院|手术|要来|来看我)" }
+  # M16: unresolved situations she should still remember tomorrow
+  resolved_pat: "(和好了|已经和好|没事了|已经没事|解决了|已经解决|想通了|翻篇了|道歉了|原谅我了)"
+  ongoing:
+    - { id: fight, label: 跟朋友吵架那事, pat: "(吵架|吵了一架|吵起来|冷战|闹翻|闹矛盾|翻脸)" }
+    - { id: jobhunt, label: 找工作那事, pat: "(找工作|投了.{0,4}简历|简历.{0,8}(没回|没消息|石沉)|求职|没回音)" }
 
 
 # M12: bounce-back "你呢": the user's topic (user's own situation) becomes the matching question about HER

@@ -193,3 +193,25 @@ def test_no_banned_ai_talk_in_m16_replies(engine, line):
     r = engine.respond("s", line)
     for b in BANNED:
         assert b not in txt(r)
+
+
+# ------------------------------------------------------------------ ongoing situations come back the next day
+def test_unresolved_fight_is_asked_about_the_next_day_and_closed_when_resolved(engine):
+    chat(engine, ["对了我昨天跟朋友吵架了", "她说我太敏感了"], **CALM)
+    engine.skip_time("s", 30)
+    op = engine.opening("s")
+    assert "跟朋友吵架那事" in txt(op), txt(op)
+    r = engine.respond("s", "还没呢")
+    assert r.rule_id == "m16_story_not_yet", r.rule_id
+    engine.skip_time("s", 30)
+    engine.opening("s")
+    r = engine.respond("s", "我们和好了")
+    assert r.rule_id.startswith("story_answer"), r.rule_id
+    engine.skip_time("s", 30)
+    assert "吵架" not in txt(engine.opening("s"))              # closed: she never asks again
+
+
+def test_job_hunt_is_remembered_too(engine):
+    chat(engine, ["投了好多简历都没回音"], **CALM)
+    engine.skip_time("s", 30)
+    assert "找工作那事" in txt(engine.opening("s"))

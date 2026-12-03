@@ -66,7 +66,7 @@ rules:
   - id: profile_job_aside
     channel: append
     when: { flag.job: { exists: true }, user.act: { in: [complain, share] }, user.sentiment: neg }
-    group: aside
+    group: relate
     group_cooldown: 12
     cooldown: 25
     chance: 0.4
@@ -76,7 +76,7 @@ rules:
   - id: profile_pet_aside
     channel: append
     when: { flag.pet: { exists: true }, user.act: { in: [complain, share] }, user.sentiment: neg }
-    group: aside
+    group: relate
     group_cooldown: 12
     cooldown: 25
     chance: 0.35

@@ -40,6 +40,14 @@ from .timing import HumanPlanner
 _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我也一样)?[ ,，]*(那|所以|诶|哎|欸)?你(自己)?(那边|这边)?(呢|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
 
 
+# M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
+_FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
+            "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try"}
+_NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
+_ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
+_ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "callback", "relate", "body", "dawn")   # user brought content / asked: only things about the *user*
+
+
 def _flip(text: str) -> str:
     """Her reply is about the *user's* things: 我妈 -> 你妈, 我的猫 -> 你的猫."""
     return "你" + text[1:] if text and text[0] == "我" and len(text) > 1 else text
@@ -428,6 +436,7 @@ class ChatEngine:
         pet_warm = turn - int(st.get("pet_ctx", -99)) <= 3          # pets were the subject within the last few turns: "它" = the pet
         hit = bool(pn and (pn in a.text or ("它" in a.text and pet_warm)) and "pname" not in learned)
         bb.set("user.pname_hit", hit)
+        bb.set("user.pet_talk", bool(hit or (pet_warm and "它" in a.text and not a.is_question)))   # M15: "它很调皮" = about THEIR pet
         if hit or "pet" in a.topics or "cat" in a.topics or any(e.cat == "animal" for e in a.entities) or "pet" in learned:
             st["pet_ctx"] = turn   # she knows the pet's name now
         bb.set("user.learned", ",".join(sorted(learned)))      # job,city,... that this very turn revealed
@@ -582,12 +591,40 @@ class ChatEngine:
         crush = int(fc.get("crush_turns", 8)) if set(a.topics) & set(fc.get("crush_topics", [])) else max(0, int(bb.get("conv.crush", 0)) - 1)
         bb.set("conv.crush", crush)
 
+        # M15 conversation thread. If the user is still on the topic she just answered (short follow-ups like
+        # \"为什么 / 然后呢 / 好看吗\", or the same topic again), she stays on it: no unrelated asides, pulls, phone pings
+        # or callbacks, and a follow-up about her last answer is answered from that rule's ``follow`` lines.
+        th = st.get("thread") or {}
+        t_age = turn - int(th.get("turn", -99))
+        fu_kind = None
+        for t in a.topics:                  # the first real topic decides ("你为什么不回我" is you_silent, not a follow-up)
+            if t in _FU_KIND:
+                fu_kind = _FU_KIND[t]
+                break
+            if t != "me_too":
+                break
+        prev_ok = bool(prev) and int(bb.get("conv.prev_age", 99)) <= 3
+        same_topic = bool(prev_ok and set(a.topics) & set(prev["topics"]) - {"how_are_you"})
+        fragment = not a.topics and not a.entities and a.length <= 10 and a.speech_act not in ("bye", "greet", "insult", "probe_bot", "thanks")
+        focus = bool((prev_ok or t_age <= 3) and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
+                     and (fu_kind or same_topic or fragment or a.flags.get("reflex")))
+        follow_line = None
+        hit = False
+        if fu_kind and t_age <= 3 and bb.get("conv.expect") not in _NO_FOLLOW_EXPECT:
+            lines = [x for x in (th.get("follow") or {}).get(fu_kind, [])]
+            if lines:
+                follow_line, hit = self.rng.choice(lines), True
+        bb.update({"conv.focus": focus, "thread.age": t_age, "thread.rule": th.get("rule", ""), "thread.hit": hit,
+                   "user.fu": fu_kind or "none"})
+
         # 4. rule selection (main channel, then optional append channel)
         touched = []
         match = self.rules.select(bb, "main", usage, turn)
         rule = match.rule if match else None
         rule_id = rule.id if rule else "_safety"
         slots = self._slots(bb, a, st, turn)
+        if follow_line:
+            slots["follow_line"] = re.sub(r"\{(\w+)\}", lambda m: slots.get(m.group(1), ""), follow_line)
         used_cb = False
         parts = []
         if rule:
@@ -612,7 +649,7 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest or listening) else None   # no "来单了" in the middle of heartbreak
+            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest or listening or focus) else None   # no "来单了" in the middle of heartbreak
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -622,10 +659,11 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest:
+        if (rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest
+                and not (rule.id.startswith("ood_") and focus)):
             ex = [rule.group] if rule.group else []
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex,
-                                  only_groups=("milestone",) if listening else None)   # M14: she only listens, but a warm milestone is fine
+                                  only_groups=_ASIDE_OK_GROUPS if focus else (_ASIDE_OK_ENGAGED if (a.is_question or a.topics or a.entities) else (("milestone",) if listening else None)))   # M14: she only listens, but a warm milestone is fine
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
                 if atext:
@@ -662,6 +700,13 @@ class ChatEngine:
         elif (not a.flags.get("reflex") and a.sentiment == "neg" and a.speech_act in ("complain", "share")
               and not a.is_question):         # M14: "今天好累啊" -> "你呢" means "are you tired too", not an older topic
             st["prev"] = {"topics": ["feel_neg"], "entities": [], "valence": a.valence, "text": a.text[:40], "turn": turn}
+        if (rule and not rule.silent and not rule.id.startswith(("ood_", "th_")) and rule.id != "catchall"
+                and (a.topics or a.entities or rule.follow)):
+            st["thread"] = {"rule": rule.id, "turn": turn, "follow": rule.follow}      # a new topical answer = a new thread
+        elif rule and rule.id.startswith("th_") and st.get("thread"):
+            st["thread"]["turn"] = turn                                                  # answering a follow-up keeps it alive
+            if hit and fu_kind:
+                st["thread"]["follow"] = {k: v for k, v in st["thread"]["follow"].items() if k != fu_kind}   # said once, not again
         said = self._said(msgs)
         if said:
             st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote

@@ -32,7 +32,7 @@ KNOWN_SLOTS = {
     # M12: arcs / diary / nickname
     "arc_text", "yday_gig", "yday_earned", "d2_gig", "d2_earned", "wk_gig", "wk_earned", "user_nick",
     # M13: weekday
-    "weekday_text", "tomorrow_text", "game_q", "game_mine", "game_why", "anec_tell", "anec_then", "advice_text",
+    "weekday_text", "tomorrow_text", "follow_line", "game_q", "game_mine", "game_why", "anec_tell", "anec_then", "advice_text",
 }
 
 
@@ -116,6 +116,9 @@ def validate_pack(pack: DataPack) -> List[str]:
     for r in pack.rules:
         for t, _, _ in normalize_alts(r.say):
             check(t, f"{r.source}:{r.id}")
+        for lines in r.follow.values():              # M15 follow-up lines are plain text (+ known slots)
+            for t in lines:
+                check(t, f"{r.source}:{r.id}:follow")
     for o in obs_ids:
         if f"obs_{o}" not in symbols:
             errs.append(f"persona: obsession '{o}' has no grammar symbol 'obs_{o}'")

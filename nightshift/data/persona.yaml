@@ -185,6 +185,7 @@ taste:
     蟑螂: { level: hate, reason: "合租房的噩梦，一只都不行" }
     咖啡: { level: like, reason: "速溶那种，续命用的，谈不上品味" }
     游戏: { level: like, reason: "手机上随便玩玩，等单的时候打发时间" }
+    电影: { level: like, reason: "不去电影院，嫌贵，都在手机上看，睡前刷一部" }
     音乐: { level: love, reason: "跑单的时候全靠耳机里的歌撑着" }
     下班: { level: love, reason: "这还用问吗，是一天里最美好的词" }
   reasons:
@@ -286,7 +287,7 @@ repeat:
   window: 8
   prefix_chance: 0.7
   always_topics: [doing_now, eaten, earn_today, weather, name, age, location, job, home, ate_what, eat, hobby]
-  ignore_topics: [zaima, time, how_are_you, followup_q, really_q, bored, chat_request, feel_for_me, feelings_q, confess_to_her, vent_ask, friend_q, glad_for_me, praised_user, me_too, think_over]
+  ignore_topics: [fu_why, fu_eval, fu_what, fu_end, fu_howmuch, fu_react, fu_try, busy_today, pet_trait, pet_mess, user_angry, zaima, time, how_are_you, followup_q, really_q, bored, chat_request, feel_for_me, feelings_q, confess_to_her, vent_ask, friend_q, glad_for_me, praised_user, me_too, think_over]
   prefixes: ["刚说过啦，", "诶这个我刚答过吧，", "怎么又问，", "你刚问过哦，", "不是说了嘛，"]
 
 # M11: how long (turns) a crush conversation keeps the follow-ups in context

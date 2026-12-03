@@ -22,7 +22,7 @@ class Profile:
         self.cities: List[str] = c.get("cities", [])
         self.fish_like = set(c.get("measure_tiao", ["鱼"]))
         alt = lambda xs: "|".join(sorted(map(re.escape, xs), key=len, reverse=True))
-        self.pet_rx = re.compile(r"我(?:们)?(?:还|也|又|现在|最近|早就)?(?:家(?:里)?(?:的)?|的|养了?(?:一?[只条个]|两只|三只)?|有(?:一?[只条个])?|养着|养的是)(" + alt(self.pets) + ")") if self.pets else None
+        self.pet_rx = re.compile(r"我(?:们)?(?:还|也|又|现在|最近|早就)?(?:家(?:里)?(?:的|有(?:一?[只条个])?)?|的|养了?(?:一?[只条个]|两只|三只)?|有(?:一?[只条个])?|养着|养的是)(" + alt(self.pets) + ")") if self.pets else None
         self.job_rx = re.compile(r"我(?:是|做|当|在.{1,8}?做|干)(?:个|一名|一个|名)?(" + alt(self.jobs) + ")") if self.jobs else None
         self.city_rx = re.compile(r"我(?:在|住在|住|来自|老家|是)(" + alt(self.cities) + ")") if self.cities else None
         self.student_rx = re.compile(r"我(?:还)?(?:是|在)(?:个)?(?:大学生|研究生|学生|读(?:研|博|大学|高中|大[一二三四]))")

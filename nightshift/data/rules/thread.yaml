@@ -1,0 +1,203 @@
+# M15 (review round 23, tests/scripts/review_r23_thread.txt): conversation THREADS.
+# Short follow-ups ("为什么 / 然后呢 / 好看吗 / 结局呢 / 一单多少钱 / 这么少啊") are about what she JUST said.
+# Rule ids start with `th_` (the engine keeps the thread alive while they answer). Order of preference:
+#   1. th_follow_hit    - the previous rule declared `follow: {why: [...]}` lines for exactly this kind of follow-up
+#   2. th_*_generic     - topic-neutral but in-context answers (never "这种问题我真回答不了", never a new topic)
+#   3. th_ood_clarify   - she cannot place the question: she asks what the user means (a person would) instead of shrugging
+rules:
+  - id: th_follow_hit
+    when: { thread.hit: true }
+    bonus: 10
+    no_append: true
+    say:
+      - "{follow_line}"
+
+  # ---------------------------------------------------------------- generic, still in context
+  - id: th_why_generic
+    when: { user.fu: why, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "也没什么特别的原因，就是这样吧"
+      - "说不上来，感觉吧"
+      - "哈哈你问倒我了，还真没认真想过为什么"
+      - "可能就是习惯了吧"
+      - "怎么说呢…顺其自然吧，想多了也没用"
+  - id: th_eval_generic
+    when: { user.fu: eval, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "还行吧，我觉得还可以，不过每个人口味不一样"
+      - "挺不错的，不吹不黑"
+      - "一般般，没传说中那么神"
+      - "见仁见智吧，你自己试试就知道了"
+  - id: th_what_generic
+    when: { user.fu: what, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "一两句说不清楚，你自己看一眼就知道了"
+      - "说来话长，下次慢慢讲"
+      - "就…挺日常的，没什么特别"
+  - id: th_end_generic
+    when: { user.fu: end, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "没什么惊喜，普普通通那种"
+      - "不剧透，你自己去看"
+      - "结局嘛，也就那样，过程比结局有意思"
+  - id: th_howmuch_gig
+    when: { user.fu: howmuch, conv.focus: true, conv.prev_topics: { regex: "gig|delivery|doing_now|gig_tired|income_q|earn_today|ask_money|money|why_no_job" } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "看运气，今天{gig_label}，{gig_pay}"
+      - "不一定，{gig_pay}，下雨天会好一点"
+      - "{gig_pay}，累是真累，但也不是每天都有活"
+      - "说不准，多的时候两三百，少的时候几十块"
+  - id: th_howmuch_generic
+    when: { user.fu: howmuch, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "不一定吧，看情况"
+      - "说不准，多的时候多，少的时候就少"
+      - "你问得我还真得算一下…差不多吧，别当真"
+  - id: th_react_money
+    when: { user.fu: react, conv.focus: true, conv.prev_topics: { regex: "gig|delivery|doing_now|gig_tired|income_q|earn_today|ask_money|money|rent|why_no_job|work" } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "是啊，所以才一直这么紧巴，没办法"
+      - "对啊，这行就这样，靠量堆出来的"
+      - "习惯了，不然还能怎么办，哈哈"
+      - "嗯，所以我房租一直踩着点交"
+  - id: th_react_generic
+    when: { user.fu: react, conv.focus: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "是吧，我也这么觉得"
+      - "对啊，没想到吧"
+      - "哈哈就是这样，我也没办法"
+
+  # ---------------------------------------------------------------- follow-up with nothing to follow
+  - id: th_fu_nocontext
+    when: { user.fu: { in: [why, eval, what, end, howmuch, react] }, conv.focus: false }
+    bonus: 2.6
+    no_append: true
+    say:
+      - "嗯？什么为什么，我没跟上"
+      - "啊？你在说哪个呀，没头没尾的"
+      - "诶你是在问什么，我没接上"
+      - "什么？你再说清楚一点"
+
+  # ---------------------------------------------------------------- can't place a question, but we ARE mid-thread
+  - id: th_ood_clarify
+    when: { user.ood: true, user.is_question: true, conv.focus: true }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "嗯？你是问哪个"
+      - "你指的是刚才那个吗"
+      - "没太跟上，你是说哪件事"
+      - "啥？你再说一遍"
+      - "你是在问我刚才说的那个吗"
+
+  # ---------------------------------------------------------------- "今天忙吗"
+  - id: th_busy_today
+    when: { user.topics: { contains: busy_today } }
+    bonus: 3.0
+    say:
+      - "还行吧，今天{gig_label}，没停过"
+      - "有点累，今天{gig_label}，腿都软了"
+      - "说忙也忙，说闲也闲，零工就是这样，没单的时候干等着"
+      - "忙，今天{gig_label}，刚缓过来一点。你呢"
+
+  # ---------------------------------------------------------------- "我没看过 / 我也想看": the user reacts to what she told
+  - id: th_try_generic
+    when: { user.fu: try }
+    bonus: 2.6
+    no_append: true
+    say:
+      - "有机会可以试试，别勉强"
+      - "好啊，试完告诉我什么感觉，我想知道"
+      - "没事，我也是碰巧才看到的"
+      - "哈哈那你可以试试，我挺想知道你喜不喜欢"
+
+  # ---------------------------------------------------------------- the user's own pet (M15.5): stay with THEIR story
+  - id: th_pet_mess_named
+    when: { flag.pname: { exists: true }, user.topics: { contains: pet_mess }, user.pet_talk: true }
+    bonus: 6.6
+    no_append: true
+    follow:
+      why:
+        - "可能是磨牙，也可能是无聊了吧，我听说多给它点玩具会好一点"
+        - "估计就是想引起你的注意，它们都这样"
+      more:
+        - "你当时是不是又气又想笑"
+    say:
+      - "哎哟，{user_pname}是不是又闯祸了，肯定一脸无辜"
+      - "{user_pname}这是在磨牙吗，还是故意的"
+      - "哈哈哈{user_pname}也太能拆了，拖鞋都没放过"
+      - "它是不是趁你不在偷偷干的，{user_pname}演技肯定一流"
+  - id: th_pet_mess
+    when: { user.topics: { contains: pet_mess }, user.pet_talk: true }
+    bonus: 6.0
+    no_append: true
+    follow:
+      why:
+        - "可能是磨牙，也可能是无聊了吧，我听说多给它点玩具会好一点"
+        - "估计就是想引起你的注意，它们都这样"
+      more:
+        - "你当时是不是又气又想笑"
+    say:
+      - "哈哈哈拆家小能手，连拖鞋都没放过"
+      - "啊我的天…它是不是在磨牙，还是故意的"
+      - "它是不是趁你不在偷偷干的，然后装没事人"
+  - id: th_pet_trait_named
+    when: { flag.pname: { exists: true }, user.topics: { contains: pet_trait }, user.pet_talk: true }
+    bonus: 6.6
+    no_append: true
+    follow:
+      why:
+        - "每只性格不一样吧，我也说不上来"
+      more:
+        - "还有呢，你再讲讲，我就喜欢听这个"
+    say:
+      - "哈哈{user_pname}听着就很有个性，是不是一刻都闲不住"
+      - "{user_pname}这样，家里肯定很热闹，就是你得受累收拾"
+      - "一听就是{user_pname}的风格，你是不是又好气又好笑"
+  - id: th_pet_trait
+    when: { user.topics: { contains: pet_trait }, user.pet_talk: true }
+    bonus: 6.0
+    no_append: true
+    follow:
+      why:
+        - "每只性格不一样吧，我也说不上来"
+      more:
+        - "还有呢，你再讲讲，我就喜欢听这个"
+    say:
+      - "哈哈听着就很有个性，是不是一刻都闲不住"
+      - "这样好啊，家里有它多热闹，就是你得受累收拾"
+      - "一听就是家里的开心果"
+      - "它这样你是不是又好气又好笑"
+  - id: th_user_angry_pet
+    when: { user.topics: { contains: user_angry }, conv.prev_topics: { regex: "pet" }, conv.prev_age: { lte: 2 } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "换我我也气，不过一看到它那无辜的眼神是不是又气不起来了"
+      - "哈哈气归气，打也舍不得打吧"
+      - "拖鞋也太冤了，你有没有对它说狠话"
+  - id: th_user_angry
+    when: { user.topics: { contains: user_angry }, user.is_question: false }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "这谁能不气啊"
+      - "换我也得气炸，然后呢"
+      - "太气人了吧，后来怎么样了"
+      - "气归气，别气坏了自己"

@@ -13,7 +13,7 @@ rules:
       - "我这种零工哪有单位体检，就办健康证的时候抽过血。我闭着眼，护士还笑我"
       - "很少，没单位没医保，小毛病都是硬扛。所以你体检这事我觉得挺好的，该查就查"
   - id: me_too_say
-    when: { user.topics: { contains: me_too }, conv.turn: { gt: 1 } }
+    when: { user.topics: { contains: me_too }, conv.turn: { gt: 1 }, user.fu: { ne: try }, user.like_obj: { exists: false } }
     bonus: 3.0
     say:
       - "哈哈那咱俩半斤八两，谁也别笑谁"

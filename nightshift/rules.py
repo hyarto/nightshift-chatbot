@@ -21,6 +21,9 @@ OP_WEIGHTS: Dict[str, float] = {
 }
 
 
+FOLLOW_KINDS = {"why", "more", "eval", "what", "end", "howmuch", "real", "react", "try"}
+
+
 class RuleError(ValueError):
     pass
 
@@ -110,6 +113,9 @@ class Rule:
     silent: bool = False
     no_append: bool = False
     callback: bool = False  # delivering this rule consumes the pending callback
+    # M15: what she says if the user's very next message is a short follow-up about *this* answer:
+    # {why|more|eval|what|end|howmuch|real|react: [lines]} (see engine._FU_KIND). Plain text, optional {slots}.
+    follow: Dict[str, List[str]] = field(default_factory=dict)
     source: str = ""
 
     @property
@@ -135,6 +141,9 @@ def rule_from_dict(d: Dict[str, Any], source: str = "") -> Rule:
         say = [say]
     if not say and not d.get("silent"):
         raise RuleError(f"{where}: rule has neither 'say' nor 'silent'")
+    bad = set(d.get("follow") or {}) - FOLLOW_KINDS
+    if bad:
+        raise RuleError(f"{where}: unknown follow kinds {sorted(bad)}")
     kw = {k: v for k, v in d.items() if k not in ("when", "say")}
     return Rule(when=parse_criteria(d.get("when"), where), say=list(say), source=source, **kw)
 

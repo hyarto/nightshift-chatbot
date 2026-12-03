@@ -62,6 +62,7 @@ rules:
     when: { user.topics: { contains: user_brb } }
     bonus: 3.2
     no_append: true
+    set: { conv.user_away: true }
     say:
       - "好，去吧，路上看着点。回来接着聊"
       - "行，你去忙，我这边也不急。等你回来"
@@ -127,3 +128,12 @@ rules:
     say:
       - "{user_pname}肯定想啊，它们憋久了都这样，带它下楼跑两圈就老实了"
       - "我猜是，{user_pname}每次叫都有它的道理。你带它出去透透气吧"
+  # the user said they were stepping out: when they are back she notices, and while they are away she never nags
+  - id: user_back_greet
+    channel: interrupt
+    when: { conv.away_prev: true }
+    set: { conv.user_away: false }
+    say:
+      - "回来啦，弄完了？"
+      - "哟，回来了"
+      - "你回来啦，我刚好也在等你"

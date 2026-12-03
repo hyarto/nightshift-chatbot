@@ -150,6 +150,8 @@ class ChatEngine:
             bb = Blackboard(st["bb"], self.agenda.bounds)
             level = int(bb.get("conv.nudges", 0)) + 1
             thresholds = self.idle_cfg["after_s"]
+            if bb.get("conv.user_away"):          # they told her they were stepping out: no "在吗" nagging
+                return None
             if bb.get("conv.gone") or level > len(thresholds) or idle_s < thresholds[level - 1]:
                 return None
             self.grammar.load_state(st.get("grammar"))
@@ -325,6 +327,7 @@ class ChatEngine:
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
         bb.set("conv.gone_prev", bool(bb.get("conv.gone", False)))   # she walked off because the user was silent
         bb.set("conv.gone", False)
+        bb.set("conv.away_prev", bool(bb.get("conv.user_away")) and "user_brb" not in a.topics)   # the user is back from "去洗个澡"
         bb.set("conv.nudges", 0)
         bb.set("conv.recalled_prev", bool(bb.get("conv.recalled", False)))   # did she delete a message last turn?
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))

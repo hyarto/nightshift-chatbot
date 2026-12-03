@@ -302,3 +302,19 @@ def test_review_scripts_run_clean_and_without_banned_phrases(pack):
                 continue
             r = e.respond("x", line)
             assert not any(b in txt(r) for b in BANNED), (f.name, line, txt(r))
+
+
+# ---------------------------------------------------------------- M10.8 the user stepped out
+def test_she_does_not_nag_while_you_are_out_and_welcomes_you_back(engine):
+    say(engine, "你好呀 今天好热", **{"self.patience": 0.9})
+    r = say(engine, "我去洗个澡 一会儿回来跟你说")
+    assert r.rule_id == "user_brb_say" and engine.state("s")["conv.user_away"] is True
+    assert engine.nudge("s", 200) is None and engine.nudge("s", 900) is None
+    r = engine.respond("s", "我回来了 好舒服")
+    assert r.interrupt_id == "user_back_greet" and engine.state("s")["conv.user_away"] is False
+    assert engine.respond("s", "你在干嘛").interrupt_id != "user_back_greet"
+
+
+def test_back_greeting_is_not_fired_on_the_turn_that_announces_the_exit(engine):
+    r = say(engine, "我先去洗澡 等下回来聊")
+    assert r.interrupt_id != "user_back_greet"

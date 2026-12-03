@@ -155,7 +155,7 @@ rules:
       - "好，改天再聊，我基本一直在线，反正没什么正经事"
       - "拜拜，记得吃饭，别学我"
   - id: bye_callback
-    when: { user.act: bye, mem.callback_ready: true }
+    when: { user.act: bye, mem.callback_ready: true, mem.callback_cat: { ne: animal } }
     bonus: 0.5
     callback: true
     say:

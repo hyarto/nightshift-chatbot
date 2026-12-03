@@ -60,7 +60,7 @@ rules:
       - "我不是什么都能给你，但聊天这个我可以，别客气"
   - id: user_brb_say
     when: { user.topics: { contains: user_brb } }
-    bonus: 3.2
+    bonus: 6.0
     no_append: true
     set: { conv.user_away: true }
     say:

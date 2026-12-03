@@ -155,3 +155,61 @@ def test_eaten_answer_stays_consistent(engine):
 def test_ate_what_has_an_answer(engine):
     r = say(engine, "你今天吃了什么", **CALM)
     assert r.rule_id in ("ask_ate_what", "ask_ate_what_hungry"), r.rule_id
+
+
+# ---------------------------------------------------------------- review round 12 (daily chat) regressions
+@pytest.mark.parametrize("text,rule", [
+    ("我明天要去体检 有点怕", "checkup_user_say"), ("你体检过吗", "checkup_ask_say"),
+    ("你就不能给点实质建议吗", "advice_push_say"), ("好吧 那我再想想", "think_over_say"),
+    ("你想不想养一只", "want_pet_say"), ("你最近有什么开心的事吗", "happy_q_say"),
+    ("我有点困了", "user_sleepy_say"), ("我想去爬山 你去吗", "join_q_say"),
+])
+def test_round12_everyday_rules(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_fear_of_needles_has_a_fitting_answer(engine):
+    t = txt(say(engine, "你怕打针吗", **CALM))
+    assert "针" in t and "不挑" not in t
+
+
+def test_me_too_is_not_read_as_laughing_at_her(engine):
+    say(engine, "你怕打针吗", **CALM)
+    r = say(engine, "哈哈 我也怕")
+    assert r.rule_id == "me_too_say" and "你笑啥" not in txt(r)
+
+
+def test_callback_expectation_does_not_swallow_new_questions(pack):
+    """A pending 'how did X go?' must not be answered by 'ok, whatever' when the user asks something else."""
+    for q, bad in [("你周末干嘛", "接着讲"), ("说个笑话吧", "你自己有数")]:
+        e = ChatEngine(pack, db_path=":memory:", seed=1)
+        e.life.events = []
+        force(e, "s", **CALM)
+        force(e, "s", **{"conv.expect": "callback_answer"})
+        e._load("s")
+        st = e._load("s")
+        st["expect"] = "callback_answer"
+        e.storage.save_session("s", st)
+        r = e.respond("s", q)
+        assert not r.rule_id.startswith("cb_answer"), (q, r.rule_id)
+        assert bad not in txt(r)
+
+
+def test_going_to_shower_is_a_brb_not_a_goodbye_and_she_welcomes_the_user_back(engine):
+    r = say(engine, "我要去洗澡了", **CALM)
+    assert r.rule_id == "user_brb_say"
+    assert engine.state("s")["conv.user_away"]
+    assert engine.nudge("s", 400) is None                         # she does not nag while the user is away
+    r = say(engine, "回来了")
+    assert r.interrupt_id == "user_back_greet" or "回来" in txt(r)
+
+
+def test_goodbye_callback_never_says_cat_over_there(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=2)
+    e.life.events = []
+    for t in ["我养了只猫 叫团子", "它今天把杯子打翻了", "它还偷吃", "今天天气不错", "嗯", "嗯", "好的", "嗯嗯"]:
+        e.respond("s", t)
+    r = e.respond("s", "我先走了")
+    assert "猫那边" not in txt(r) and "团子那边" not in txt(r)

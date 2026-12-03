@@ -159,6 +159,10 @@ taste:
   seed: hyato-26
   weights: { love: 14, like: 30, meh: 30, dislike: 18, hate: 8 }
   fixed:
+    打针: { level: dislike, reason: "其实是怕，一看到针头就想别过脸，抽血都要深呼吸" }
+    蟑螂: { level: hate, reason: "合租屋夏天会出现，我能尖叫着跑出三条街" }
+    鬼: { level: dislike, reason: "一个人住夜里听见动静会装没听见" }
+    恐怖片: { level: dislike, reason: "看完一个人不敢关灯，下次绝对不看" }
     香菜: { level: hate, reason: "吃一口像在嚼肥皂，别问，生理性的" }
     猫: { level: love, reason: "毛茸茸的会让我一整天心情变好，就是养不起" }
     火锅: { level: love, reason: "但是太贵了，一个月只敢吃一次" }

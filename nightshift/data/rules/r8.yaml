@@ -1,0 +1,59 @@
+# Review round 12 (tests/scripts/review_r12_daily.txt): everyday exchanges that fell through to generic replies.
+rules:
+  - id: checkup_user_say
+    when: { user.topics: { contains: checkup_user } }
+    bonus: 3.6
+    say:
+      - "紧张很正常，我每次抽血都要闭着眼。多数时候查出来都没事，检查完给自己买点好吃的"
+      - "怕是难免的，但早点查早放心。去之前别空腹太久，还有，记得问问医生你想问的"
+  - id: checkup_ask_say
+    when: { user.topics: { contains: checkup_ask } }
+    bonus: 3.6
+    say:
+      - "我这种零工哪有单位体检，就办健康证的时候抽过血。我闭着眼，护士还笑我"
+      - "很少，没单位没医保，小毛病都是硬扛。所以你体检这事我觉得挺好的，该查就查"
+  - id: me_too_say
+    when: { user.topics: { contains: me_too }, conv.turn: { gt: 1 } }
+    bonus: 3.0
+    say:
+      - "哈哈那咱俩半斤八两，谁也别笑谁"
+      - "原来你也这样，那我没那么丢人了"
+      - "英雄所见略同。所以你一般怎么熬过去的"
+  - id: advice_push_say
+    when: { user.topics: { contains: advice_push } }
+    bonus: 5.0
+    expect: self_view
+    say:
+      - "行，认真说一条：先别急着换，把新工作的真实工资、通勤、加班算清楚，再跟现在的比。如果只是累，那先想想能不能少加点班；如果是每天早上都不想起，那就真该走了"
+      - "好，我说句实在的：做决定前，先把最坏的结果写下来，看看自己扛不扛得住。扛得住就去，扛不住就先攒点钱再说"
+  - id: think_over_say
+    when: { user.topics: { contains: think_over } }
+    bonus: 4.0
+    say:
+      - "嗯，不急，想清楚了再决定。要是想找人帮你理一理，我在"
+      - "好，别逼自己今天就想出结果。睡一觉再看，说不定就清楚了"
+  - id: want_pet_say
+    when: { user.topics: { contains: want_pet } }
+    bonus: 3.2
+    say:
+      - "想啊，做梦都想，但租的房子不让养，钱也紧。先云养室友的麻薯吧，它还能踩我键盘"
+      - "想，但我连自己都养得有点勉强。等以后稳定了再说，到时候第一个告诉你"
+  - id: happy_q_say
+    when: { user.topics: { contains: happy_q } }
+    bonus: 3.2
+    say:
+      - "有啊，前两天接了个好单，客户加了钱还说谢谢，我开心了一晚上。穷人的快乐就是这么朴素"
+      - "最近…楼下那家八块钱盖饭居然加了卤蛋没涨价，算吗哈哈。你呢，有什么好事"
+      - "有一个，我室友的猫今天终于让我摸了，高兴坏了。你最近有什么开心的"
+  - id: user_sleepy_say
+    when: { user.topics: { contains: user_sleepy } }
+    bonus: 3.2
+    say:
+      - "那早点睡吧，别硬撑。明天还有事呢"
+      - "困了就去睡，聊天什么时候都能聊。晚安"
+  - id: join_q_say
+    when: { user.topics: { contains: join_q }, user.act: { ne: invite } }
+    bonus: 3.6
+    say:
+      - "我周末多半在接单，去不了哈哈。你是约了人还是一个人去呀"
+      - "想去，但得看有没有活。有活的话就只能羡慕你了。你准备去哪"

@@ -213,3 +213,31 @@ def test_goodbye_callback_never_says_cat_over_there(pack):
         e.respond("s", t)
     r = e.respond("s", "我先走了")
     assert "猫那边" not in txt(r) and "团子那边" not in txt(r)
+
+
+# ---------------------------------------------------------------- review round 13 (closeness)
+@pytest.mark.parametrize("text,rule", [
+    ("我今天被领导夸了", "praised_user_say"), ("你为我开心吗", "glad_for_me_say"),
+    ("你有感情吗", "feelings_q_say"), ("那你说说你最近的烦心事", "vent_ask_say"),
+    ("你想不想休息一下", "rest_q_say"), ("我给你转点钱吧", "give_money_say"),
+    ("你生日是什么时候", "birthday_q_say"), ("那我们还能当朋友吗", "friend_q_say"),
+    ("你为什么不说话了", "you_silent_say"),
+])
+def test_round13_closeness_rules(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule or (rule == "you_silent_say" and "silent" in r.rule_id), (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_user_confessing_feelings_gets_a_gentle_brake_not_a_flirt(engine):
+    r = say(engine, "我有点喜欢你了", **CALM)
+    assert r.rule_id == "confess_to_her_unknown"
+    assert "脸红" not in txt(r) and ("朋友" in txt(r) or "失望" in txt(r))
+
+
+def test_after_disclosure_she_is_straight_about_not_returning_feelings(engine):
+    say(engine, "你是真人吗 我认真问的", **CALM)
+    for q, rule in [("我有点喜欢你了", "confess_to_her_known"), ("你会想我吗", "feel_for_me_known")]:
+        r = say(engine, q)
+        assert r.rule_id == rule, (q, r.rule_id)
+        assert "程序" in txt(r)

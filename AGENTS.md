@@ -161,4 +161,13 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   用户隔 ≥`min_gap_h`(6h)再来: `opening()` 里 `mem.story_due` → `story_followup_open`; 没走 opening 直接发消息 → `story_followup_append`(追加在第一句回复后)。规则 `group: story` 被发出就算问过(`engine._story_asked`),只问一次;
   用户回答时 `conv.expect: story_answer` → `story_answer_pos/neg/neutral`(bonus 6/6/4,要压过 `good_news_work` 这类泛规则),并 `memory.mark_text_called` 让同实体的泛回溯不再重复问。新槽位 `{story_label} {story_ago}`。
   新增“故事种类”只改 `persona.yaml: stories.kinds`; 不能把模块命名成 `calendar`(与标准库重名)。测试时用 `age()`(见 tests/test_stories.py)把 `turns.ts` 和故事 `ts` 同时拨回去。
+- M11.5 **犹豫** `Message.hesitate_ms / hesitate_gap_ms`(`timing.yaml: hesitate`): 不新增空文本气泡(会破坏所有客户端和断言),而是给某条真实气泡加字段 → 客户端先显示“正在输入”,停掉,隔 gap 再真正输入。
+  不和撤回(recall)同时出现; `ctx["weighty"]`(用户 gentle/难过/倾诉、她在诚实回答)概率 ×3。CLI 已渲染,HTTP 靠 `to_dict` 带出。
+- M11.7 (`rules/r8.yaml`, review_r12_daily): **回溯期待劫持**是这轮最大的坑 —— 她追加“现在好点了吗”后设了 `expect: callback_answer`,下一句“你周末干嘛/说个笑话”被 `cb_answer_any` 当成回答吞掉。
+  现在 cb_answer_* 排除 advice/invite/tease/help/probe_bot,`cb_answer_any` 要求 `user.topic: none`。**凡是设 expect 的追加规则,都要检查对应跟进规则会不会吞别的问题。**
+  “我要去洗澡了” 词典里既是 bye 又是 user_brb: `user_brb_say` bonus 6 才压得过 bye_default。回溯文案别用“气消了没”(恐惧/紧张也会被记成 neg),`bye_callback` 不对动物实体说“那边加油”。
+- M11.8 (`rules/r9.yaml`, review_r13_close): 亲近关系类问题。**情感安全约定**: 用户说“我喜欢你”时 — 没说明身份: 温和刹车(先当朋友、别放太多心思在我身上); 已说明是程序(`flag.bot_known`): 如实说回应不了这份喜欢,建议找真正能回应的人。
+  `你会想我吗/你对我什么感觉` 同理分 known / unknown 两套。不要写成撩人或暧昧话术。情感类话题已加进 `repeat.ignore_topics`(不套“刚说过啦”前缀)。
+- 当前: **356 项测试**; repeats(8×60 轮)近距离重复 ≈3; 审阅脚本 r1–r13 在 `tests/scripts/`; 规则约 470 条。
+- 沙箱注意: `read_file/create_file` 工具只认工程根(`/app`)内的相对路径,操作 `/tmp/nightshift-chatbot` 要用 bash(heredoc/python)。
 

@@ -83,7 +83,7 @@ python -m nightshift                  # 终端聊天(真实打字延迟、犹豫
 python -m nightshift --fast --debug   # 无延迟,显示命中的规则和内部状态
 python -m nightshift --fast --seed 7 --db :memory: --script tests/scripts/review_r9_romance.txt   # 回放脚本
 python -m nightshift.server           # HTTP API, 默认 127.0.0.1:8765
-python -m pytest -q                   # 345 项测试
+python -m pytest -q                   # 356 项测试
 ```
 
 终端里的特殊输入(脚本里同样可用):`/idle 60` = 你沉默了 60 秒,看她会不会主动开口;`/burst 在吗 | 我跟你说 | 我被骂了` = 连发三条。

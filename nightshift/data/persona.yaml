@@ -244,7 +244,7 @@ repeat:
   window: 8
   prefix_chance: 0.7
   always_topics: [doing_now, eaten, earn_today, weather, name, age, location, job, home, ate_what, eat, hobby]
-  ignore_topics: [zaima, time, how_are_you, followup_q, really_q, bored, chat_request]
+  ignore_topics: [zaima, time, how_are_you, followup_q, really_q, bored, chat_request, feel_for_me, feelings_q, confess_to_her, vent_ask, friend_q, glad_for_me, praised_user, me_too, think_over]
   prefixes: ["刚说过啦，", "诶这个我刚答过吧，", "怎么又问，", "你刚问过哦，", "不是说了嘛，"]
 
 # M11: how long (turns) a crush conversation keeps the follow-ups in context

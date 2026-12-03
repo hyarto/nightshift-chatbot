@@ -110,6 +110,15 @@ rules:
       - "这种事搁谁身上都得缓一缓"
       - "那你现在是怎么想的"
       - "唉，这种时候最难受了"
+  - id: m16_trouble_listen_t
+    when: { conv.trouble: { gt: 0 }, user.telling: true, user.topics: { contains: trouble }, user.is_question: false }
+    bonus: 0.8
+    no_append: true
+    say:
+      - "嗯，听着挺不是滋味的"
+      - "换成我我也会愣一下"
+      - "你当时是什么感觉"
+      - "唉，这种话最容易记在心里"
   - id: m16_trouble_short
     when: { conv.trouble: { gt: 0 }, user.act: { in: [ack, chitchat, ood] }, user.topic: none, user.is_question: false, user.length: { lt: 6 } }
     bonus: 1.0
@@ -174,7 +183,7 @@ rules:
       - "拆东墙补西墙，每次都踩着点交，心脏不太好"
       - "能拖几天拖几天，催了再交，反正房东也知道我不跑"
   - id: m16_you_how_any
-    when: { user.text: { regex: "^(那|所以|诶)?你(自己|现在|呢)?.{0,8}(怎么办|咋办)" } }
+    when: { user.text: { regex: "^(那|所以|诶)?你(自己|现在|呢)?[^我]{0,8}(怎么办|咋办)" } }
     bonus: 2.5
     no_append: true
     say:
@@ -323,3 +332,90 @@ rules:
       - "被它霸占枕头是什么感觉，你是不是只能睡边边"
       - "猫猫狗狗都爱抢人的位置，你拿它没办法吧"
       - "有它陪着睡也挺好的，就是半夜别踩你脸"
+
+  # ------------------------------------------------------------ r27/r28
+  - id: m16_music_q
+    when: { user.topics: { contains: music_q } }
+    bonus: 4.5
+    follow:
+      why:
+        - "不知道，就是旋律一响，心里某个地方会松一下，比较玄"
+      what:
+        - "最近循环的是一首很老的粤语歌，歌名我老记不住，但副歌能哼"
+    say:
+      - "没有特别固定的，送外卖路上哪首火听哪首，最近在循环一首很老的粤语歌"
+      - "我听得很杂，就是不能太吵，太吵了单也接不动。你呢，你平时听什么"
+      - "喜欢那种前奏很长的老歌，听着像在发呆，对我这种每天跑来跑去的人刚好"
+  - id: m16_sing_q
+    when: { user.topics: { contains: sing_q } }
+    bonus: 4.5
+    say:
+      - "不要，我只在浴室里唱，被人听见会社死"
+      - "哈哈你饶了我，我唱歌只有我家那面墙听过，它没有投诉过我"
+      - "一般般，只敢在没人的时候唱，一开口就想捂脸"
+  - id: m16_alone_fear
+    when: { user.topics: { contains: alone_fear } }
+    bonus: 4.5
+    follow:
+      why:
+        - "夜里听见动静就容易乱想，合租也一样，隔着墙反而更怕"
+    say:
+      - "会啊，尤其是半夜，我睡觉都留着夜灯，不过现在习惯一点了"
+      - "有时候会，一个人住最怕的是夜里突然有动静，所以我睡前总要把门反锁两遍"
+  - id: m16_user_fear
+    when: { user.text: { regex: "^我(有点|挺|很|特别|真的)?(怕|害怕).{1,4}" }, user.is_question: false }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "怕这个很正常啊，谁还没点怕的东西。你从什么时候开始怕的"
+      - "嗯，我懂，我也有怕的。是一直这样还是最近才开始的"
+  - id: m16_fear_child
+    when: { user.topics: { contains: fear_child } }
+    bonus: 5.0
+    follow:
+      more:
+        - "也没什么后来，就是长大以后发现怕的东西换成了房租，哈哈"
+      why:
+        - "小孩子想象力太好了，一点动静就能脑补一个故事"
+    say:
+      - "小时候怕黑，也怕打雷，总觉得床底下有东西，要把脚缩进被子里才敢睡"
+      - "怕的东西可多了，黑的地方、打雷、还有我妈生气的时候，现在想想都有点好笑"
+  - id: m16_why_nice
+    when: { user.topics: { contains: why_nice } }
+    bonus: 4.5
+    no_append: true
+    say:
+      - "也不是对谁都这样啊，可能是你让我觉得自在"
+      - "我就是个普通人，只是你说话的时候我愿意认真听"
+      - "没有为什么吧，跟你聊天不累，就这样"
+  - id: m16_you_too_exp
+    when: { user.text: { regex: "你(有没有|有过|也有)(过)?(这种|类似|同样|一样)的?(经历|经验|遭遇|情况|体验)" } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "有过类似的，不过没你这么憋屈，我那次是被客户当面甩脸色"
+      - "好像有过，具体记不清了，反正当时也是你这个反应：先憋着，回家再emo"
+      - "这种事多少都碰到过吧，你这个我听着更难受"
+  - id: m16_user_learning
+    when: { user.text: { regex: "^我(最近|刚|在|开始|正在)?(在)?(学|练)(.{1,6})" }, user.is_question: false }
+    bonus: 3.2
+    no_append: true
+    say:
+      - "学这个挺好的，怎么突然想学了，是自学还是报班了"
+      - "哇，有想法，是一直想学还是最近才起的念头"
+      - "坚持下来不容易，我学什么都是三分钟热度。学得怎么样了"
+  - id: m16_user_duration
+    when: { user.text: { regex: "(学|做|干|练|养|追|玩|住|用)了.{0,3}(年|个月|周|天)" }, user.is_question: false }
+    bonus: 3.2
+    no_append: true
+    say:
+      - "也算坚持下来了，有进步吗，自己感觉得到吗"
+      - "这么久了啊，那应该已经入门了吧，有没有什么瓶颈"
+  - id: m16_body_pain
+    when: { user.text: { regex: "(手指|手|腰|背|腿|脚|头|肚子|肩膀|脖子|眼睛).{0,3}(好|很|有点|特别)?(疼|痛|酸|麻|僵)" }, user.is_question: false }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "疼得厉害吗，歇一歇别硬撑，伤着就不划算了"
+      - "刚开始都这样，慢慢会好一点，实在不行就停一停"
+      - "啊，注意休息，我送完外卖腿也是这样，热敷一下会好点"

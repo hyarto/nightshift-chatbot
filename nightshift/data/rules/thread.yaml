@@ -267,3 +267,13 @@ rules:
       - "你这样我会很好奇的诶"
       - "行，我猜猜…算了猜不到，你赢了"
       - "那我先记着，你早晚得告诉我"
+
+  # M16: "然后呢" on something she has nothing more to say about (instead of a random 随口一说)
+  - id: th_more_generic
+    when: { user.fu: more, conv.focus: true }
+    bonus: 2.2
+    no_append: true
+    say:
+      - "没了没了，就这些，真没后续"
+      - "就这样啦，没什么后续，我这人的故事都比较短"
+      - "后来就那样，没什么特别的，你呢"

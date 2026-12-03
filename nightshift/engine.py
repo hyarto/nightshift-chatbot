@@ -602,11 +602,13 @@ class ChatEngine:
         vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
         # M16 trouble mode: the user is bringing up THEIR OWN problem (job hunt, fight with a friend, \"我是不是不行\"):
         # she stays on it for several turns - no phone pings, no asides about her rent / client, no unrelated callbacks.
-        trig = bool({"trouble", "doubt_me", "fight_ev", "reconcile_q", "blame_other"} & set(a.topics)) or (
-            a.sentiment == "neg" and not a.is_question and a.length >= 6 and a.speech_act in ("share", "chitchat", "complain", "ood"))
+        trig = bool({"trouble", "doubt_me", "fight_ev", "reconcile_q", "blame_other"} & set(a.topics))
         tr_prev = int(bb.get("conv.trouble", 0))
+        if trig:
+            bb.set("conv.trouble_t0", turn)
+        alive = turn - int(bb.get("conv.trouble_t0", -99)) <= 7          # a story is kept alive while they keep telling it, but not forever
         trouble = int(self.pack.persona.get("listen", {}).get("trouble_turns", 5)) if trig else (
-            max(tr_prev - 1, 3) if (tr_prev > 0 and telling) else max(0, tr_prev - 1))
+            max(tr_prev - 1, 2) if (tr_prev > 0 and telling and alive) else max(0, tr_prev - 1))
         bb.set("conv.trouble", trouble)
         vent = max(vent, trouble)
         bb.set("conv.vent", vent)
@@ -704,13 +706,14 @@ class ChatEngine:
             if focus:
                 only = _ASIDE_OK_GROUPS
             elif a.is_question or substantive:
-                only = _ASIDE_OK_ENGAGED + (() if no_cb else ("callback",))
+                only = (_ASIDE_OK_ENGAGED if not substantive else _ASIDE_OK_ENGAGED[:5]) + (() if no_cb else ("callback",))
             elif listening:
                 only = ("milestone",)
             else:
                 only = None
                 if no_cb:
                     ex.append("callback")            # never \"对了你之前说的…\" while they are telling you about something new
+                    ex += ["aside", "agenda", "progress"] + (["body", "dawn"] if content else [])     # M16: and no aside about her own day while they tell something
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex, only_groups=only)   # M14/M15: quiet while they talk
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)

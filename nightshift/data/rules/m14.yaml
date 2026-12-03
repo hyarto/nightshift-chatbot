@@ -200,6 +200,7 @@ rules:
       - "今天{date_text}，{weekday_text}"
       - "{date_text}啊，我也是刚看手机才反应过来，打零工的人对日期没什么概念"
   - id: m14_late_month
+    group: aside
     channel: append
     when: { conv.turn: { gte: 3 }, time.rent_in: { between: [1, 5] }, user.act: { nin: [bye, insult, thanks, greet] } }
     bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
@@ -209,6 +210,7 @@ rules:
       - "快一号了，平台结算还没到账，我最近吃面吃得很有节制"
       - "再过几天就一号了，房租那事我先不想"
   - id: m14_rent_day
+    group: aside
     channel: append
     when: { conv.turn: { gte: 3 }, time.rent_in: 0, user.act: { nin: [bye, insult, thanks, greet] } }
     bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
@@ -218,6 +220,7 @@ rules:
       - "今天一号，房东一大早就发消息了"
       - "一号了，我的钱包今天要被吸干一次"
   - id: m14_just_paid
+    group: aside
     channel: append
     when: { conv.turn: { gte: 3 }, time.monthday: { between: [2, 4] }, user.act: { nin: [bye, insult, thanks, greet] } }
     bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
@@ -227,6 +230,7 @@ rules:
       - "刚交完房租，这几天钱包像被吸干了"
       - "房租刚交完，我有一种短暂的解脱感，大概能撑到明天"
   - id: m14_sunday_night
+    group: aside
     channel: append
     when: { conv.turn: { gte: 3 }, time.sunday_night: true, user.act: { nin: [bye, insult, thanks, greet] } }
     bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
@@ -244,6 +248,7 @@ rules:
       - "我没固定班也会被传染，大概是周一的气氛太强了"
       - "先睡吧，明天的事明天的你去扛"
   - id: m14_holiday_today
+    group: aside
     channel: append
     when: { conv.turn: { gte: 3 }, time.holiday: { exists: true }, user.act: { nin: [bye, insult, thanks, greet] } }
     bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)

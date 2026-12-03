@@ -22,9 +22,8 @@ rules:
   - id: like_ask_pos_mid
     follow:
       why:
-        - "也说不上具体为什么，就是觉得对味，有点像直觉"
-        - "没什么大道理，看到就觉得喜欢，可能跟小时候有关吧"
-        - "硬要说的话，{like_reason}"
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"
@@ -38,9 +37,8 @@ rules:
   - id: like_ask_pos_no
     follow:
       why:
-        - "也说不上具体为什么，就是觉得对味，有点像直觉"
-        - "没什么大道理，看到就觉得喜欢，可能跟小时候有关吧"
-        - "硬要说的话，{like_reason}"
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"
@@ -55,9 +53,8 @@ rules:
   - id: like_ask_neg_yes
     follow:
       why:
-        - "也说不上具体为什么，就是觉得对味，有点像直觉"
-        - "没什么大道理，看到就觉得喜欢，可能跟小时候有关吧"
-        - "硬要说的话，{like_reason}"
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"
@@ -72,9 +69,8 @@ rules:
   - id: like_ask_neg_mid
     follow:
       why:
-        - "也说不上具体为什么，就是觉得对味，有点像直觉"
-        - "没什么大道理，看到就觉得喜欢，可能跟小时候有关吧"
-        - "硬要说的话，{like_reason}"
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"
@@ -88,9 +84,8 @@ rules:
   - id: like_ask_neg_no
     follow:
       why:
-        - "也说不上具体为什么，就是觉得对味，有点像直觉"
-        - "没什么大道理，看到就觉得喜欢，可能跟小时候有关吧"
-        - "硬要说的话，{like_reason}"
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"

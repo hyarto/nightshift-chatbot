@@ -171,3 +171,8 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - 当前: **356 项测试**; repeats(8×60 轮)近距离重复 ≈3; 审阅脚本 r1–r13 在 `tests/scripts/`; 规则约 470 条。
 - 沙箱注意: `read_file/create_file` 工具只认工程根(`/app`)内的相对路径,操作 `/tmp/nightshift-chatbot` 要用 bash(heredoc/python)。
 
+
+## M12 (第五轮拟真) 进度与约定
+- **接手(本轮)**: 仓库在 `/tmp/nightshift-chatbot`; 令牌只在推送时用 `GH_TOKEN=xxx /tmp/push.sh \"msg\"` 临时传入(脚本不在仓库,内容: `git -c credential.helper= -c http.extraHeader=\"Authorization: Basic base64(x-access-token:$GH_TOKEN)\" push origin HEAD`),
+  `.git/config` 里不含令牌。克隆用临时 `GIT_ASKPASS`。`python3 -m pytest -q` 基线 356 项。
+- M12 起点: `review_r14_repair.txt` 探索脚本,问题清单见 TODO.md M12。

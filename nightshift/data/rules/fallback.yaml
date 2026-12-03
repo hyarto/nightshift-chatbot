@@ -19,10 +19,10 @@ rules:
   - id: ood_statement
     when: { user.ood: true, user.is_question: false }
     say:
-      - "然后呢？"
       - "嗯，你接着说"
-      - "哈哈真的假的"
-      - "这样啊，那后来呢"
+      - "哈哈是吗"
+      - "有意思，说说看"
+      - "这样啊，你自己怎么看"
       - "诶，具体怎么回事"
   - id: ood_question
     when: { user.ood: true, user.is_question: true }

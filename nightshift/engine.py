@@ -149,6 +149,8 @@ class ChatEngine:
             s["like_obj"], s["like_reason"] = bb.get("user.like_obj"), bb.get("user.like_reason")
         if st.get("last_bot"):
             s["last_said"] = st["last_bot"]
+        if (st.get("prev") or {}).get("text"):
+            s["prev_topic_text"] = re.sub(r"[，。！？,.!?]+", " ", st["prev"]["text"]).strip()            # M16: "刚才说到哪了"
         sn = st.get("story_now")
         if sn:
             s["story_label"] = sn["label"]
@@ -408,7 +410,8 @@ class ChatEngine:
         a = self.analyzer.analyze(text)
         prev = st.get("prev")
         # M14: what the previous (topical) turn was about, and how long ago - rules like "你推荐一个" need that context
-        bb.update({"conv.prev_topics": ",".join(prev["topics"]) if prev else "",
+        bb.update({"conv.has_prev": bool(prev and prev.get("text")),
+                   "conv.prev_topics": ",".join(prev["topics"]) if prev else "",
                    "conv.prev_age": turn - int(prev.get("turn", turn - 99)) if prev else 99,
                    "conv.prev_val": float(prev.get("valence", 0.0)) if prev else 0.0})
         if prev and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
@@ -437,9 +440,12 @@ class ChatEngine:
         pet_warm = turn - int(st.get("pet_ctx", -99)) <= 3          # pets were the subject within the last few turns: "它" = the pet
         hit = bool(pn and (pn in a.text or ("它" in a.text and pet_warm)) and "pname" not in learned)
         bb.set("user.pname_hit", hit)
+        bb.set("conv.pet_focus", turn - int(st.get("pet_ctx", -99)) <= 2)
         bb.set("user.pet_talk", bool(hit or (pet_warm and "它" in a.text and not a.is_question)))   # M15: "它很调皮" = about THEIR pet
         if hit or "pet" in a.topics or "cat" in a.topics or any(e.cat == "animal" for e in a.entities) or "pet" in learned:
             st["pet_ctx"] = turn   # she knows the pet's name now
+        if bb.get("conv.pet_focus") and not a.is_question and a.length >= 4:
+            st["pet_ctx"] = turn          # M16: still telling about their pet - the pet thread stays alive
         bb.set("user.learned", ",".join(sorted(learned)))      # job,city,... that this very turn revealed
         if like and like["kind"] == "share" and like["level"] != "meh":
             key = "likes" if like["verb"] == "pos" else "dislikes"
@@ -559,10 +565,10 @@ class ChatEngine:
         bb.set("conv.stage_up", bool(bb.get("conv.stage") and stage != bb.get("conv.stage") and
                                      self.stages.index(stage) > self.stages.index(bb.get("conv.stage"))))
         bb.set("conv.stage", stage)
-        gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack")
+        gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack") and "fu_feel" not in a.topics
         # emotional focus: when the user is hurting she stays with them for a few turns (no jokes about her own
         # day, no phone pings, no agenda asides): conv.sad_turns counts down, rules/rev2.yaml listens.
-        hurting = (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics or "fired_user" in a.topics
+        hurting = "fu_feel" not in a.topics and (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics or "fired_user" in a.topics
         sad = int(bb.get("conv.sad_turns", 0))
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)
@@ -626,6 +632,8 @@ class ChatEngine:
         same_topic = bool(prev_ok and set(a.topics) & set(prev["topics"]) - {"how_are_you"})
         fragment = not a.topics and not a.entities and a.length <= 8 and "我" not in a.text and a.speech_act not in ("bye", "greet", "insult", "probe_bot", "thanks")
         deictic = not a.topics and bool(re.search(r"^(那|这|它|他|她)|那个|这个|刚才|你说的|你刚说", a.text))   # "那个导演是谁" refers back
+        if not deictic and pet_warm and not a.is_question and not a.topics and a.speech_act not in ("bye", "greet", "insult", "probe_bot"):
+            deictic = True                                   # M16: they are still telling about THEIR pet ("我养了三年了")
         focus = bool((prev_ok or t_age <= 3) and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
                      and (fu_kind or same_topic or fragment or deictic or a.flags.get("reflex")))
         follow_line = follow_raw = None

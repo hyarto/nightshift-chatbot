@@ -117,7 +117,7 @@ class Taste:
         if not m or _BAD_OBJ.search(m.group(1).replace("吉他", "")):   # 吉他 contains the pronoun 他
             return None
         obj = m.group(1).strip()
-        if not obj:
+        if not obj or obj.startswith(("想", "要", "去", "愿意", "不", "能", "有", "是", "一起")):   # 你会想养一只吗 is not a skill question
             return None
         for key, v in self.skills.items():
             if key in obj or obj in key:

@@ -248,6 +248,9 @@ taste:
     火星: { level: never, note: "你是认真的吗，我连省会都只去过一次" }
     太空: { level: never, note: "你是认真的吗，我连省会都只去过一次" }
     飞机: { level: never, note: "没坐过，没出过远门，最远就是坐大巴回老家" }
+    上映: { level: never, note: "没有，电影院太贵了，一般等上线了在家看" }
+    新片: { level: never, note: "没有，电影院太贵了，一般等上线了在家看" }
+    院线: { level: never, note: "没有，电影院太贵了，一般等上线了在家看" }
   experience_notes:
     eat:
       often: ["吃过好多次了，算是熟客了", "常吃，吃到有点腻了", "吃过很多次"]

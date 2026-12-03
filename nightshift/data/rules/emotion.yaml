@@ -86,8 +86,11 @@ rules:
   - id: share_neutral
     when: { user.act: share }
     say:
-      - "嗯，然后呢？"
-      - "这样啊，后来呢"
+      - "嗯，具体是怎么回事？"
+      - "这样啊，你接着说"
+      - "嗯嗯，我在听"
+      - "是吗，你当时怎么想的"
+      - "哦？说说看"
   - id: share_neg_entity
     when: { user.act: share, user.sentiment: neg, user.has_entity: true }
     say:

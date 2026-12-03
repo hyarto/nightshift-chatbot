@@ -188,3 +188,138 @@ rules:
       - "差不多就是早上看有没有单，白天跑外卖或者接点零工，晚上回来改点稿子，刷会儿手机就睡了"
       - "没什么规律，有活就出门，没活就在家躺着等单。今天{gig_label}"
       - "说出来有点惨，就是在接单、等单、吃饭、睡觉里循环，偶尔追个剧"
+
+  # ------------------------------------------------------------ r26-b: movies / opinions / guessing games
+  - id: m16_user_movie
+    when: { user.text: { regex: "(看了|看完|刚看|去看).{0,4}(电影|电视剧|剧|综艺|动漫|纪录片|演唱会|展)" }, user.is_question: false }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "看的什么呀，好看吗"
+      - "哇，电影院现在票价都不便宜，看的哪部"
+      - "一个人去的还是和朋友，看的什么"
+  - id: m16_user_genre
+    when: { user.text: { regex: "(一部|一个|那部|看的是).{0,6}(科幻|爱情|喜剧|悬疑|动作|恐怖|动画|纪录|战争|犯罪|剧情|文艺)(片|剧)?" }, user.is_question: false }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "科幻片我也爱看，不过我基本都在家等上线了，好看吗，特效怎么样"
+      - "哦，这类的啊，口碑怎么样，值不值得看"
+      - "诶，我最近也在找片子，有没有推荐的，别剧透"
+  - id: m16_user_review
+    when: { user.text: { regex: "(特效|剧情|演技|节奏|画面|配乐|结局|导演|故事).{0,6}(好|不错|一般|拖|烂|差|精彩|尴尬|无聊|绝|强|弱)|(挺|还|比较|有点).{0,2}(好看|拖|精彩)" }, user.is_question: false }
+    bonus: 2.8
+    no_append: true
+    say:
+      - "有点拖的话确实容易走神，我看剧也这样，一拖就开始刷手机"
+      - "特效好的片子值得去电影院，我这种只能在家等上线，哈哈"
+      - "嗯，你这么说我有点想看了，等上线我看看"
+      - "剧情拖是通病了，现在好多片子都是前半小时铺垫，后半小时赶工"
+  - id: m16_guess_what
+    when: { user.text: { regex: "^(那)?你猜(是|的)?(哪|什么|谁|哪个|哪部|啥)" } }
+    bonus: 4.5
+    no_append: true
+    say:
+      - "我哪猜得到，给点提示呗"
+      - "是不是最近很火的那部，我猜不中的，你直接说吧"
+      - "让我想想…算了猜不出来，你给我点线索"
+  - id: m16_fav_type
+    follow:
+      why:
+        - "猜凶手的过程最上头，猜中了很有成就感，猜错了也不亏，而且不用花钱"
+        - "因为最后一集会反转，我每次都被骗，还是想看"
+      more:
+        - "最近在追《雾港》，每晚一集，看得我睡前精神得很"
+    when: { user.topics: { contains: fav_type } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "悬疑吧，我最喜欢那种猜凶手的"
+      - "悬疑悬疑，尤其是反转多的，但是恐怖的我不敢看"
+  - id: m16_fight_start
+    when: { user.topics: { contains: fight_ev }, user.is_question: false, user.text: { regex: "我.{0,6}(吵架|吵了|冷战|闹翻|翻脸|拉黑|闹矛盾)|(吵架|吵了一架)" } }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "啊，吵得凶吗，是因为什么"
+      - "唉，跟谁吵的，严重吗"
+      - "吵完心里肯定不舒服吧，到底怎么回事"
+  - id: m16_judged_by_other
+    when: { conv.trouble: { gt: 0 }, user.is_question: false, user.text: { regex: "(她|他|对方|别人|同事|朋友|老板|我妈|我爸)说我" } }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "被这么说确实不舒服。你自己觉得呢，你觉得她说得对吗"
+      - "这种话在气头上说出来最伤人。她当时的语气是怎么样的"
+      - "嗯，换我我也会愣一下。你当时是怎么回的"
+  - id: m16_anec_reconciled
+    when: { conv.expect: anec_follow, user.anec_step: done, user.text: { regex: "和好|复合|和解" } }
+    bonus: 9.2
+    no_append: true
+    say:
+      - "和好了，早就翻篇了，现在偶尔还拿那次开玩笑"
+      - "和好了，不然我现在怎么会跟你说这个，哈哈"
+
+  # ------------------------------------------------------------ r26-c: the user's own pet
+  - id: m16_pet_mess
+    when: { user.text: { regex: "(拆家|咬坏|扯下来|抓坏|抓烂|撕烂|打翻|弄坏|啃坏|尿在|拉在|踩坏)" }, user.is_question: false, user.sentiment: { ne: pos } }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "哈哈哈拆家是它们的日常，它是不是还一脸无辜"
+      - "完了，损失惨重吗，你是气还是想笑"
+      - "猫狗拆起家来真的不留情，你抓到现行了吗"
+  - id: m16_pet_years
+    when: { user.text: { regex: "养了.{0,3}(年|个月|天|多年)|陪了我.{0,3}(年|个月)" }, user.is_question: false }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "那感情很深了吧，它是不是已经是家里的一员了"
+      - "养这么久了，它肯定特别黏你，有没有什么习惯很特别"
+      - "三年多了啊，一路陪着，它应该比谁都懂你"
+  - id: m16_pet_redirect
+    when: { user.text: { regex: "^(哦|不是|诶)?[ ,，]*我说(的是)?我(家|自己|养)(的)?(那只|的)?(猫|狗|它|宠物)" } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "哦哦，你说你家那只啊，抱歉我听岔了。它叫什么名字呀"
+      - "啊，是你家的，我还以为在说我室友那只。它多大了"
+  - id: m16_name_opinion_named
+    when: { user.topics: { contains: name_opinion }, flag.pname: { exists: true } }
+    bonus: 4.6
+    no_append: true
+    say:
+      - "{user_pname}挺好的，好记又顺口，一听就是个讨人喜欢的"
+      - "{user_pname}，我喜欢，叫起来有点软软的，它应该很吃这套"
+  - id: m16_name_opinion
+    when: { user.topics: { contains: name_opinion } }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "还行啊，好记又顺口"
+      - "挺可爱的，叫起来有感觉"
+      - "你取的？有点意思，有什么由来吗"
+  - id: m16_where_were_we
+    when: { user.text: { regex: "(刚才|刚刚|我们|咱们|咱俩).{0,3}(说|聊|讲)到(哪|哪儿|哪里)" }, conv.has_prev: true }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "好像是说到「{prev_topic_text}」，你接着说"
+      - "我记得你刚在说「{prev_topic_text}」，对吧"
+  - id: m16_where_were_we_blank
+    when: { user.text: { regex: "(刚才|刚刚|我们|咱们|咱俩).{0,3}(说|聊|讲)到(哪|哪儿|哪里)" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "我也走神了，你再说一下"
+      - "诶我也忘了，你从头说"
+
+  - id: m16_pet_habit
+    when: { conv.pet_focus: true, user.pname_hit: false, user.is_question: false, user.telling: true, user.text: { regex: "睡|枕头|床|被窝|粘|蹭|叫|吃|撒娇|舔|玩|跑|胖|瘦|可爱|调皮|乖|凶|掉毛|抱" } }
+    bonus: 2.4
+    no_append: true
+    say:
+      - "哈哈它这是把你当专属床铺了"
+      - "被它霸占枕头是什么感觉，你是不是只能睡边边"
+      - "猫猫狗狗都爱抢人的位置，你拿它没办法吧"
+      - "有它陪着睡也挺好的，就是半夜别踩你脸"

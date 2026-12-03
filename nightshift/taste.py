@@ -93,6 +93,8 @@ class Taste:
         verb_raw, obj = m.group(1), m.group(2).strip("，, ")
         if _BAD_OBJ.search(t[m.start(2):]):       # judge the whole tail: lazy matching may cut "什么" in half
             return None
+        if kind == "ask":
+            obj = re.sub(r"^不(?:喜欢|爱吃|爱喝|爱看|爱听|爱玩|爱|讨厌|害怕|怕|烦)", "", obj) or obj      # 你怕不怕鬼 -> 鬼
         if len(obj) > 2 and obj[0] in "吃喝看听玩穿用做去":
             obj = obj[1:]                          # 喜欢吃榴莲 -> 榴莲
         if not obj or len(obj) > 6:

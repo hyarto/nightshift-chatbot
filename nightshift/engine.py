@@ -713,7 +713,7 @@ class ChatEngine:
                 only = None
                 if no_cb:
                     ex.append("callback")            # never \"对了你之前说的…\" while they are telling you about something new
-                    ex += ["aside", "agenda", "progress"] + (["body", "dawn"] if content else [])     # M16: and no aside about her own day while they tell something
+                    ex += ["aside", "agenda", "progress", "body", "dawn"]     # M16: and no aside about her own day while they tell something
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex, only_groups=only)   # M14/M15: quiet while they talk
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)

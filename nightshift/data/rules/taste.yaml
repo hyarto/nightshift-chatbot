@@ -1,0 +1,72 @@
+# "你喜欢X吗" / "我喜欢X": opinions from nightshift/taste.py (stable per object).
+# user.like_kind = ask|share, user.like_verb = pos|neg, user.like_stance = yes|mid|no
+#   ask:   stance is HER answer         share: stance says whether she AGREES with the user
+rules:
+  # ---------------- she is asked
+  - id: like_ask_pos_yes
+    when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: "yes" }
+    bonus: 1.8
+    say:
+      - "喜欢啊。{like_reason}"
+      - "{like_obj}？喜欢，{like_reason}"
+      - "还挺喜欢{like_obj}的，{like_reason}。你呢"
+  - id: like_ask_pos_mid
+    when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: mid }
+    bonus: 1.8
+    say:
+      - "{like_obj}吗…{like_reason}"
+      - "硬要说的话，{like_reason}"
+  - id: like_ask_pos_no
+    when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: "no" }
+    bonus: 1.8
+    say:
+      - "不太喜欢{like_obj}，{like_reason}"
+      - "还好吧…其实不怎么喜欢，{like_reason}"
+      - "我？{like_reason}。你喜欢啊"
+  - id: like_ask_neg_yes
+    when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: "yes" }
+    bonus: 1.8
+    say:
+      - "讨厌，{like_reason}"
+      - "{like_obj}…受不了，{like_reason}"
+      - "{like_obj}真的有点烦我，{like_reason}"
+  - id: like_ask_neg_mid
+    when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: mid }
+    bonus: 1.8
+    say:
+      - "说不上讨厌，{like_reason}"
+      - "也还好吧，{like_reason}"
+  - id: like_ask_neg_no
+    when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: "no" }
+    bonus: 1.8
+    say:
+      - "不讨厌啊，{like_reason}"
+      - "还好，不怕，{like_reason}"
+
+  # ---------------- the user shares a like/dislike: she agrees, disagrees, or shrugs (never a yes-woman)
+  - id: like_share_agree
+    when: { user.like_kind: share, user.like_stance: "yes" }
+    bonus: 1.8
+    say:
+      - "真的假的，我也是！{like_reason}"
+      - "哈哈我也这样，{like_obj}这个我懂。{like_reason}"
+      - "同感，{like_reason}"
+  - id: like_share_mid_pos
+    when: { user.like_kind: share, user.like_verb: pos, user.like_stance: mid }
+    bonus: 1.8
+    say:
+      - "{like_obj}…我没什么感觉，{like_reason}。不过你喜欢就好"
+      - "啊，这样啊。我对{like_obj}没太大感觉，你说说它好在哪"
+  - id: like_share_mid_neg
+    when: { user.like_kind: share, user.like_verb: neg, user.like_stance: mid }
+    bonus: 1.8
+    say:
+      - "{like_obj}我倒没那么讨厌，{like_reason}。是你今天碰上什么了吗"
+      - "我对{like_obj}没什么意见，{like_reason}。你是被它折腾过吧"
+  - id: like_share_disagree
+    when: { user.like_kind: share, user.like_stance: "no" }
+    bonus: 1.8
+    say:
+      - "啊？我对{like_obj}不太行，{like_reason}"
+      - "哈哈我们反着来了，{like_reason}"
+      - "欸，我反而不是，{like_reason}。但你喜欢我也不拦你"

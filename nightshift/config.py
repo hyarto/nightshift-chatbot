@@ -27,7 +27,7 @@ KNOWN_SLOTS = {
     # life layer (life.py)
     "gig_label", "gig_pay", "doing", "earned_text", "battery_pct",
     # M9: context & profile slots (engine._slots)
-    "last_said", "pref_reason", "prev_topic_text", "user_pet", "user_job", "user_city", "user_like", "user_pet_word",
+    "last_said", "like_obj", "like_reason", "pref_reason", "prev_topic_text", "user_pet", "user_job", "user_city", "user_like", "user_pet_word",
 }
 
 

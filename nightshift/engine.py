@@ -25,6 +25,7 @@ from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
 from .storage import Storage
+from .taste import Taste
 from .timing import HumanPlanner
 
 
@@ -52,6 +53,7 @@ class ChatEngine:
         self.planner = HumanPlanner(p.timing, self.rng)
         self.agenda = Agenda(p.persona, self.rng, realtime=realtime)
         self.life = Life(p.life, self.rng)
+        self.taste = Taste(p.persona.get("taste"))
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
@@ -87,6 +89,8 @@ class ChatEngine:
             s["callback_cat"] = bb.get("mem.callback_cat")
         if bb.get("flag.user_name"):
             s["user_name"] = bb.get("flag.user_name")
+        if bb.get("user.like_obj"):
+            s["like_obj"], s["like_reason"] = bb.get("user.like_obj"), bb.get("user.like_reason")
         if st.get("last_bot"):
             s["last_said"] = st["last_bot"]
         s.update(self.agenda.time_slots(bb))
@@ -211,6 +215,10 @@ class ChatEngine:
             a.flags["reflex"] = True
             bb.set("conv.prev_valence", prev.get("valence", 0.0))
         bb.update(a.to_blackboard())
+        like = None if a.flags.get("reflex") else self.taste.analyse(a.text, a.speech_act)
+        if like:
+            bb.update({"user.like_kind": like["kind"], "user.like_verb": like["verb"], "user.like_stance": like["stance"],
+                       "user.like_obj": like["obj"], "user.like_reason": like["reason"], "user.ood": False})
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))

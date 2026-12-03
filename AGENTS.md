@@ -96,3 +96,8 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M9.2 完成: **反问接续**。`engine._REFLEX` 匹配 `你呢/那你呢/你也是吗…`(整句),若上一轮有话题/实体(`st["prev"]`),
   就把 `a.topics/a.entities` 替换成上一轮的并置 `user.reflex=true`、`is_question=true`——于是 `ask_*` 等规则自然回答“她自己的版本”。
   上一轮没话题时保持原样(落到 how_are_you)。`rules/context.yaml` 兜底只有实体的情况。新增规则文件不用改 Python。
+- M9.3 完成: **偏好一致性** `taste.py` + `persona.yaml: taste` + `rules/taste.yaml`。对任意 X 的“你喜欢/怕/讨厌 X 吗”: 手写 `fixed` 优先,
+  否则 `sha1(seed|X)` 决定档位(love/like/meh/dislike/hate)和理由 → **同一个 X 永远同一个态度**(跨会话、重启不变,无需存库)。
+  用户说“我喜欢 X”时她会同意/不同意/无感(不是应声虫)。键: `user.like_kind/verb/stance/obj`; slot `{like_obj} {like_reason}`。
+  坑: 惰性正则会把“什么”切成“什”,所以 `_BAD_OBJ` 要对 **整个尾部** 判断; 抽到的宾语要去掉前导动词(吃/喝/看…)。
+  想改她的口味: 只改 `persona.yaml: taste.fixed`,别改 Python。

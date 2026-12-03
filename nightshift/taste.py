@@ -1,0 +1,86 @@
+"""Stable tastes: hyato has a consistent opinion about *anything* the user asks about.
+
+A person who says "香菜?恶心" today must not say "香菜我超爱" tomorrow. We cannot hand-write opinions for every
+noun, so: a few hand-written ones (persona.yaml ``taste.fixed``) and for everything else a deterministic hash of
+(seed, object) picks a level (love/like/meh/dislike/hate) and one reason. Same object -> same answer, forever,
+across sessions and restarts, without storing anything.
+
+Blackboard keys written by the engine (see ``Taste.analyse``):
+    user.like_kind   ask | share      "你喜欢X吗" vs "我喜欢X"
+    user.like_verb   pos | neg        喜欢/爱吃  vs  讨厌/怕/受不了
+    user.like_stance yes | mid | no   her answer (ask) or whether she agrees (share)
+    user.like_obj / slots {like_obj} {like_reason}
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any, Dict, Optional, Tuple
+
+_POS = r"(?:最)?(?:喜欢|爱吃|爱喝|爱看|爱听|爱玩|爱穿|爱用|爱)"
+_NEG = r"(?:讨厌|害怕|怕|受不了|不喜欢|烦|吃不惯|讨厌吃)"
+_BAD_OBJ = re.compile(r"[你我他她这那]|什么|啥|哪|谁|多|怎么|样的|东西|事情|工作|一切|所有|人$|什么样")
+_END = r"[?？!！。~～ ]*$"
+_ASK = re.compile(r"^(?:那|所以|诶|哎)?你(?:到底|真的|平时|一般|是不是|会不会|也|还)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:吗|么|嘛|不|吧|呢|没)?" + _END)
+_SHARE = re.compile(r"^我(?:真的|超|特别|一直|也|还挺|比较|最|其实|就|是真的)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:的|了|啊|呀|哦|呢|啦)?" + _END)
+LEVELS = ("love", "like", "meh", "dislike", "hate")
+
+
+class Taste:
+    def __init__(self, cfg: Optional[Dict[str, Any]] = None) -> None:
+        c = cfg or {}
+        self.enabled = bool(c)
+        self.seed = str(c.get("seed", "hyato"))
+        self.fixed: Dict[str, Dict[str, str]] = c.get("fixed", {})
+        self.reasons: Dict[str, list] = c.get("reasons", {})
+        w = c.get("weights", {"love": 14, "like": 30, "meh": 30, "dislike": 18, "hate": 8})
+        self.weights = [float(w.get(k, 0)) for k in LEVELS]
+
+    @staticmethod
+    def _h(s: str) -> int:
+        return int(hashlib.sha1(s.encode("utf-8")).hexdigest(), 16)
+
+    def verdict(self, obj: str) -> Tuple[str, str]:
+        """(level, reason) for an object; deterministic."""
+        for key, v in self.fixed.items():
+            if key in obj or obj in key:
+                return v["level"], v.get("reason", "")
+        h = self._h(self.seed + "|" + obj)
+        total = sum(self.weights)
+        x = (h % 10000) / 10000 * total
+        level = LEVELS[-1]
+        for lv, w in zip(LEVELS, self.weights):
+            if x < w:
+                level = lv
+                break
+            x -= w
+        pool = self.reasons.get(level) or [""]
+        return level, pool[(h >> 20) % len(pool)]
+
+    def analyse(self, text: str, speech_act: str) -> Optional[Dict[str, Any]]:
+        if not self.enabled or speech_act in ("bye", "insult", "probe_bot", "greet", "tease", "compliment", "invite"):
+            return None
+        t = text.strip().replace("？", "?").replace("！", "!")
+        kind, m = "ask", _ASK.match(t)
+        if not m:
+            kind, m = "share", _SHARE.match(t)
+        if not m:
+            return None
+        verb_raw, obj = m.group(1), m.group(2).strip("，, ")
+        if _BAD_OBJ.search(t[m.start(2):]):       # judge the whole tail: lazy matching may cut "什么" in half
+            return None
+        if len(obj) > 2 and obj[0] in "吃喝看听玩穿用做去":
+            obj = obj[1:]                          # 喜欢吃榴莲 -> 榴莲
+        if not obj or len(obj) > 6:
+            return None
+        verb = "neg" if re.fullmatch(_NEG, verb_raw) else "pos"
+        level, reason = self.verdict(obj)
+        likes = level in ("love", "like")
+        dislikes = level in ("dislike", "hate")
+        if level == "meh":
+            stance = "mid"
+        elif verb == "pos":
+            stance = "yes" if likes else "no"
+        else:
+            stance = "yes" if dislikes else "no"
+        return {"kind": kind, "verb": verb, "stance": stance, "obj": obj, "level": level, "reason": reason}

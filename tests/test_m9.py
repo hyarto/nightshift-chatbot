@@ -87,3 +87,57 @@ def test_pet_followup_does_not_swallow_other_topics(engine):
     say(engine, "你有宠物吗", **{"self.patience": 0.9})
     r = engine.respond("s", "我想吃火锅")
     assert not r.rule_id.startswith("pet_answer")
+
+
+# ---------------------------------------------------------------- M9.3 stable tastes
+def test_taste_is_deterministic_across_engines_and_sessions(pack):
+    from nightshift.taste import Taste
+    t1, t2 = Taste(pack.persona["taste"]), Taste(pack.persona["taste"])
+    for obj in ["榴莲", "芒果", "跑步", "恐怖片", "冬天", "香菜", "蓝色"]:
+        assert t1.verdict(obj) == t2.verdict(obj)
+
+
+def test_taste_distribution_is_not_degenerate(pack):
+    from nightshift.taste import Taste
+    t = Taste(pack.persona["taste"])
+    levels = {t.verdict(w)[0] for w in "苹果 香蕉 跑步 游泳 读书 下棋 钓鱼 冬天 夏天 蓝色 红色 恐怖片 喜剧 相声 爵士 摇滚".split()}
+    assert len(levels) >= 4
+
+
+@pytest.mark.parametrize("text,kind,verb,obj", [
+    ("你喜欢吃榴莲吗", "ask", "pos", "榴莲"), ("你怕蛇吗", "ask", "neg", "蛇"), ("你讨厌下雨吗", "ask", "neg", "下雨"),
+    ("我喜欢爬山", "share", "pos", "爬山"), ("我最讨厌开会", "share", "neg", "开会"),
+])
+def test_taste_extraction(pack, text, kind, verb, obj):
+    from nightshift.taste import Taste
+    r = Taste(pack.persona["taste"]).analyse(text, "question")
+    assert r and (r["kind"], r["verb"], r["obj"]) == (kind, verb, obj)
+    assert r["obj"] not in ("什么", "你")
+
+
+@pytest.mark.parametrize("text", ["你喜欢你的工作吗", "你喜欢吃什么", "你喜欢我吗", "我喜欢你", "我讨厌我自己"])
+def test_taste_ignores_non_object_questions(pack, text):
+    from nightshift.taste import Taste
+    assert Taste(pack.persona["taste"]).analyse(text, "question") is None
+
+
+def test_same_question_same_attitude_in_conversation(engine):
+    force(engine, "s", **{"self.patience": 0.9})
+    a = engine.respond("s", "你喜欢吃榴莲吗")
+    b = engine.respond("s", "你喜欢吃榴莲，对吧")      # a different phrasing, same object
+    c = engine.respond("s2", "你喜欢榴莲吗")           # another session
+    stance = lambda r: r.rule_id.rsplit("_", 1)[-1]
+    assert a.rule_id.startswith("like_ask_pos") and c.rule_id.startswith("like_ask_pos")
+    assert stance(a) == stance(c)
+
+
+def test_fixed_opinions_hold(engine):
+    r = say(engine, "你喜欢香菜吗", **{"self.patience": 0.9})
+    assert r.rule_id == "like_ask_pos_no" and "肥皂" in r.text
+
+
+def test_shared_like_gets_agreement_or_pushback_never_blank(engine):
+    r = say(engine, "我喜欢猫", **{"self.patience": 0.9})
+    assert r.rule_id == "like_share_agree"
+    r2 = engine.respond("s2", "我最讨厌加班")
+    assert r2.rule_id == "like_share_agree"       # she hates it too (fixed)

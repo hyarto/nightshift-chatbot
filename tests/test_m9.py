@@ -60,3 +60,30 @@ def test_life_events_do_not_pile_up(pack):
         fired.append(bool(r.interrupt_id or "ev_" in (r.append_id or "")))
     # never two event turns in a row
     assert not any(a and b for a, b in zip(fired, fired[1:]))
+
+
+# ---------------------------------------------------------------- M9.2 context carry-over
+@pytest.mark.parametrize("first,reflex,prefix", [
+    ("我喜欢养猫", "你呢", ("ask_pet", "ask_cat")),
+    ("我想吃火锅", "那你呢", ("ask_eat",)),
+    ("我今天被老板骂了", "你也是吗", ("ask_boss",)),
+    ("我养了一只仓鼠", "你呢", ("reflex_entity",)),
+])
+def test_bounce_back_inherits_previous_topic(engine, first, reflex, prefix):
+    force(engine, "s", **{"self.patience": 0.9, "self.trust": 0.2})
+    engine.respond("s", first)
+    r = engine.respond("s", reflex)
+    assert r.analysis.flags.get("reflex")
+    assert r.rule_id.startswith(prefix), (r.rule_id, r.text)
+
+
+def test_bounce_back_without_context_stays_how_are_you(engine):
+    r = say(engine, "你呢", **{"self.patience": 0.9})
+    assert not r.analysis.flags.get("reflex")
+    assert r.rule_id.startswith("how_are_you")
+
+
+def test_pet_followup_does_not_swallow_other_topics(engine):
+    say(engine, "你有宠物吗", **{"self.patience": 0.9})
+    r = engine.respond("s", "我想吃火锅")
+    assert not r.rule_id.startswith("pet_answer")

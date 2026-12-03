@@ -1,0 +1,17 @@
+# Context carried across turns. engine.py rewrites a bounce-back ("你呢" / "那你呢" / "你也是吗") so that it
+# inherits the topics/entities of the user's previous message (user.reflex = true).  Topic-specific
+# ask_* / hobby / eat ... rules then answer "her version" of the same question. Entity-only carry-overs land here.
+rules:
+  - id: reflex_entity
+    when: { user.reflex: true, user.has_entity: true, user.topic: none }
+    bonus: 1.5
+    say:
+      - "我？我这边没有{entity}这种事，日子比你的平淡多了。你继续说"
+      - "{entity}我没经历过，但听你这么一说好像能懂一点"
+      - "我就那样，倒是你的{entity}，我还想多听点"
+  - id: reflex_entity_neg
+    when: { user.reflex: true, user.has_entity: true, user.topic: none, conv.prev_valence: { lt: -0.5 } }
+    bonus: 2.0
+    say:
+      - "我也差不多吧，{entity}这种事谁都会碰上，只是你说出来了"
+      - "有啊，我也有烦心事，不过比起这个还是先听你说"

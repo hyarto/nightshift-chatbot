@@ -93,13 +93,13 @@ rules:
       - "我自己不养，租的房子不让。室友小周有只橘猫叫麻薯，算半个我的。你养吗"
       - "想养但养不起，现在连自己都养得很勉强哈哈。麻薯可以蹭，它很胖"
   - id: pet_answer_entity
-    when: { conv.expect: pet_answer, user.is_question: false, user.has_entity: true, user.act: { nin: [thanks, bye, greet, apology, insult, complain] } }
+    when: { conv.expect: pet_answer, user.is_question: false, user.entity_cat: animal, user.act: { nin: [thanks, bye, greet, apology, insult, complain] } }
     bonus: 1.2
     say:
       - "{entity}啊，挺好的。它平时乖不乖？我就喜欢听别人讲自己的猫狗"
       - "哇，{entity}…羡慕。我这种居无定所的，养不起，只能云养"
   - id: pet_answer_plain
-    when: { conv.expect: pet_answer, user.is_question: false, user.act: { nin: [thanks, bye, greet, apology, insult, complain] }, user.topic: none }
+    when: { conv.expect: pet_answer, user.is_question: false, user.act: { nin: [thanks, bye, greet, apology, insult, complain] }, user.topic: none, user.has_entity: false, user.len: { lte: 8 } }
     bonus: 1.0
     say:
       - "也是，养自己就够累了"

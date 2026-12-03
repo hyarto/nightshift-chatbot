@@ -9,6 +9,7 @@ decides whether to honour the delays.
 from __future__ import annotations
 
 import random
+import re
 import threading
 import time
 from typing import Any, Dict, Optional, Union
@@ -18,13 +19,17 @@ from .agenda import Agenda
 from .blackboard import Blackboard
 from .config import DataPack, load_pack
 from .grammar import Grammar
-from .interfaces import Analysis, Reply
+from .interfaces import Analysis, Entity, Reply
 from .life import Life
 from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
 from .storage import Storage
 from .timing import HumanPlanner
+
+
+# "你呢 / 那你呢 / 你也是吗": a bounce-back that only makes sense against the user's previous turn
+_REFLEX = re.compile(r"^(那|所以|诶|哎|欸)?你(自己)?(呢|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
 
 
 def _flip(text: str) -> str:
@@ -197,6 +202,14 @@ class ChatEngine:
 
         # 1. shallow pragmatic analysis -> blackboard
         a = self.analyzer.analyze(text)
+        prev = st.get("prev")
+        if prev and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
+            # carry the previous topic over: she answers the user's own question about herself
+            a.topics = [t for t in prev["topics"] if t != "how_are_you"]
+            a.entities = [Entity(*e) for e in prev["entities"]]
+            a.is_question, a.speech_act, a.ood = True, "question", False
+            a.flags["reflex"] = True
+            bb.set("conv.prev_valence", prev.get("valence", 0.0))
         bb.update(a.to_blackboard())
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
@@ -289,6 +302,10 @@ class ChatEngine:
         # 5. persist
         bb.set("conv.last_act", a.speech_act)
         st["last_text"] = norm
+        if not a.flags.get("reflex") and (a.topics or a.entities) and a.speech_act not in ("bye", "greet", "insult"):
+            st["prev"] = {"topics": [t for t in a.topics if t not in ("zaima", "time")],
+                          "entities": [[e.text, e.cat, e.weight, e.pos] for e in a.entities],
+                          "valence": a.valence, "text": a.text[:40]}
         said = [m.text for m in msgs if m.kind in ("normal", "away_return") and m.text]
         if said:
             st["last_bot"] = said[-1].rstrip("。！～~")[:24]

@@ -93,3 +93,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - `life.rates.event_gap`(默认 4 轮): 任意两个生活事件之间的最小间隔,解决“饿+充电+来单”扎堆。
 - **expect 规则要防劫持**: 跟进类规则(advice_followup)必须加 `user.topic: none` + `user.new_topic: false`,否则用户换话题时被它吞掉。
 - 她问了用户问题就设 `expect`(如 ask_pet→pet_answer),并写对应跟进规则,否则 append 通道会立刻抛出无关话题(问完“你养吗”就接“房东催房租”)。
+- M9.2 完成: **反问接续**。`engine._REFLEX` 匹配 `你呢/那你呢/你也是吗…`(整句),若上一轮有话题/实体(`st["prev"]`),
+  就把 `a.topics/a.entities` 替换成上一轮的并置 `user.reflex=true`、`is_question=true`——于是 `ask_*` 等规则自然回答“她自己的版本”。
+  上一轮没话题时保持原样(落到 how_are_you)。`rules/context.yaml` 兜底只有实体的情况。新增规则文件不用改 Python。

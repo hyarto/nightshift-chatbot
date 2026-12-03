@@ -31,7 +31,7 @@ KNOWN_SLOTS = {
     # M12: arcs / diary / nickname
     "arc_text", "yday_gig", "yday_earned", "d2_gig", "d2_earned", "wk_gig", "wk_earned", "user_nick",
     # M13: weekday
-    "weekday_text", "tomorrow_text", "game_q", "game_mine", "game_why",
+    "weekday_text", "tomorrow_text", "game_q", "game_mine", "game_why", "anec_tell", "anec_then",
 }
 
 

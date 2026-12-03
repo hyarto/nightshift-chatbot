@@ -221,3 +221,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M13.1 **引用回复** `Message.quote`(`engine._attach_quote`): ①`interrupt` 打断后(away_return 之后的第一条正常气泡)引用用户原话; ②`respond_burst` 连发里有问句时,引用最后一个问句(90%)。
   是否引用由文本哈希(crc32)决定,**不额外消耗 rng**(种子对话不会因此漂移); <3 字不引用; 只有一个气泡带 quote。CLI 渲染 `┌ 回复你：「…」`; HTTP 自动在 `messages[].quote`。**客户端要渲染它**。
   实测(真 socket): `python3 -m nightshift.server --port 8799 --db :memory:` + curl `/chat`(**别用 `pkill -f nightshift.server`**: 会匹配到自己的 shell,用 `kill $!`)。测试 451 项。
+- M13.4b (r18, `review_r18_banter.txt`): **轶事** `anecdotes.py` + `persona.yaml: anecdotes`(kind→[{tell, then}]); 词典话题 `anec_<kind>`(kind 必须是 persona 里有的),`anec_more`=后来呢/真的假的/那你怎么办的。
+  engine 算 `user.anec_step`(tell|tell_again|more|done|none) 与槽位 `{anec_tell} {anec_then}`; tell 设 `expect: anec_follow`,more 再设一次(第二次追问得 done=“没后续了”,不会编第三段)。
+  **讲故事规则的通用模式**: 用户追问只有短句,上下文只能靠 expect + 引擎状态(st["anec"]),不要指望词典识别内容。新增故事只改 persona.yaml(tell/then 都要自成一句、不含槽位)。
+  心情问答: `你今天开心吗` 按 `self.mood` 三档回答并 `expect: mood_why`,`为什么` 按同一档给理由。短句补洞见 m13.yaml 末尾(asleep/ask_perm/joking/just_asking/talkative/envy/gig_free/spicy/wake_early/weather_you)。
+  调参: `recall_chance` 0.06→0.03(35 轮 3 次撤回太多); `累死` 移出 strong_neg(下班累死了不是重度痛苦); `listen_sad` 加 `user.sentiment: {ne: pos}`。
+  **测试里比较她的原话要去标点**(planner 会拆气泡/换标点/注入错别字再更正)。当前 **472 项测试**。

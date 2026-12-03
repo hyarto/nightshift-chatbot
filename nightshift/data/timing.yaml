@@ -32,7 +32,7 @@ away_ms: [20000, 90000]             # how long "@@" (walked away) lasts before s
 busy_factor: 1.6                    # first-bubble delay multiplier while she is on a gig
 
 # "hyato 撤回了一条消息": she typed something, thought better of it. Users may ask about it (rules/human.yaml).
-recall_chance: 0.06
+recall_chance: 0.03
 recall_min_len: 6
 
 # M11.5 "正在输入…" appears, stops, and only later the message really comes (she changes her mind / picks words).

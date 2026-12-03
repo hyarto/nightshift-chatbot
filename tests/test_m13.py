@@ -115,8 +115,9 @@ def test_diary_records_weekday_and_gigs_follow_weekend(engine):
     ("你有没有在听", "m13_listening"),
     ("哈哈你好慢", "m13_slow_reply"),
     ("你怎么才回我", "m13_slow_reply"),
-    ("你有没有被人放过鸽子", "m13_stood_up"),
-    ("你有没有遇到过奇葩客户", "m13_exp_generic"),
+    ("你有没有被人放过鸽子", "m13_anec_tell"),
+    ("你有没有遇到过奇葩客户", "m13_anec_tell"),
+    ("你有没有遇到过鬼", "m13_exp_generic"),
     ("我想养只猫", "m13_wish_pet"),
     ("你觉得养猫麻烦吗", "m13_pet_hassle"),
     ("算了 好困", "m13_drop_sleepy"),
@@ -309,3 +310,95 @@ def test_cli_renders_quote(pack):
     out = io.StringIO()
     render(Reply([Message("还行吧", quote="你今天赚了多少")]), fast=True, out=out)
     assert "回复你：「你今天赚了多少」" in out.getvalue() and "hyato: 还行吧" in out.getvalue()
+
+
+# ---------------------------------------------------------------- round 18: anecdotes and short sentences
+def test_anecdote_tell_then_continue_then_done(engine):
+    r = say(engine, "你有没有遇到过特别奇葩的客户", **CALM)
+    assert r.rule_id == "m13_anec_tell", (r.rule_id, txt(r))
+    st = engine._load("s")
+    told = engine.anec.data["customer"][st["anec"]["i"]]
+    assert re.sub(r"[，。,.\s]", "", told["tell"])[:6] in re.sub(r"[，。,.\s]", "", txt(r))
+    r = engine.respond("s", "后来呢")
+    flat = lambda t: re.sub(r"[，。,.\s]", "", t)
+    assert r.rule_id == "m13_anec_more" and flat(told["then"])[:6] in flat(txt(r)), (r.rule_id, txt(r))
+    r = engine.respond("s", "那你当时怎么办的")                 # asked again: no invented third part
+    assert r.rule_id == "m13_anec_done", (r.rule_id, txt(r))
+
+
+def test_anecdote_really_and_laugh(engine):
+    say(engine, "你有没有遇到过奇葩客户", **CALM)
+    r = engine.respond("s", "真的假的")
+    assert r.rule_id == "m13_anec_really", (r.rule_id, txt(r))
+    say(engine, "你有没有遇到过奇葩客户", "t", **CALM)
+    r = engine.respond("t", "哈哈哈哈哈")
+    assert r.rule_id == "m13_anec_laugh", (r.rule_id, txt(r))
+
+
+def test_anecdote_not_repeated_until_pool_is_exhausted(engine):
+    seen, again = [], 0
+    for i in range(len(engine.anec.data["stood_up"]) + 1):
+        r = say(engine, "你有没有被人放过鸽子", **CALM)
+        seen.append(engine._load("s")["anec"]["i"])
+        again += r.rule_id == "m13_anec_again"
+    n = len(engine.anec.data["stood_up"])
+    assert len(set(seen[:n])) == n, seen                        # all different first
+    assert again == 1 and seen[-1] in seen[:-1]                  # then, honestly, "这个我好像讲过"
+
+
+def test_followup_without_a_story_is_not_invented(engine):
+    r = say(engine, "后来呢", **CALM)
+    assert r.rule_id not in ("m13_anec_more", "m13_anec_done")
+    assert "anec" not in engine._load("s") or not engine._load("s").get("anec")
+
+
+def test_every_anecdote_is_two_clean_beats(pack):
+    for kind, items in pack.persona["anecdotes"].items():
+        assert items, kind
+        for it in items:
+            assert it["tell"] and it["then"], (kind, it)
+            assert not any(b in it["tell"] + it["then"] for b in BANNED)
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("你睡了吗", "m13_asleep_day"),
+    ("我想问你个问题", "m13_ask_perm"),
+    ("不是认真的啦 开玩笑", "m13_joking"),
+    ("我随便问问", "m13_just_asking"),
+    ("我话好多", "m13_talkative_me"),
+    ("我有点羡慕你", "m13_envy_her"),
+    ("你们这种打零工的是不是特别自由", "m13_gig_free"),
+    ("你喜欢吃辣吗", "m13_spicy"),
+    ("你呢 明天要早起吗", "m13_wake_early"),
+    ("你那边冷吗", "m13_weather_you_cold"),
+    ("你那边热吗", "m13_weather_you_hot"),
+])
+def test_round18_routing(engine, text, rule):
+    r = say(engine, text, **CALM, **{"time.is_night": False})
+    assert r.rule_id == rule, (text, r.rule_id, txt(r))
+
+
+def test_asleep_question_at_night(engine):
+    r = say(engine, "你睡了吗", **CALM, **{"time.is_night": True, "time.minutes": 1400.0})
+    assert r.rule_id == "m13_asleep_night", (r.rule_id, txt(r))
+
+
+def test_happy_today_follows_mood_and_why(engine):
+    for mood, tag in ((0.5, "pos"), (0.0, "neu"), (-0.6, "neg")):
+        sid = f"h{tag}"
+        r = say(engine, "你今天开心吗", sid, **{**CALM, "self.mood": mood})
+        assert r.rule_id == f"m13_happy_{tag}", (mood, r.rule_id)
+        force(engine, sid, **{"self.mood": mood})
+        r = engine.respond(sid, "为什么")
+        assert r.rule_id == f"m13_mood_why_{tag}", (mood, r.rule_id, txt(r))
+
+
+def test_laughing_user_is_not_treated_as_sad(engine):
+    say(engine, "我今天被辞退了真的好难受", **CALM)
+    r = engine.respond("s", "哈哈 是吗")
+    assert r.rule_id != "listen_sad", r.rule_id
+
+
+def test_tired_is_not_heavy_distress(engine):
+    r = say(engine, "我刚下班 累死了", **CALM)
+    assert r.rule_id != "complain_strong", r.rule_id

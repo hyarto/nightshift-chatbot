@@ -19,6 +19,7 @@ from pathlib import Path
 from .agenda import Agenda, weekday_claim
 from .blackboard import Blackboard
 from .config import DataPack, load_pack
+from .anecdotes import Anecdotes
 from .games import Games
 from .grammar import Grammar
 from .interfaces import Analysis, Entity, Reply
@@ -62,6 +63,7 @@ class ChatEngine:
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.stories = StoryBook(p.persona.get("stories"))
         self.games = Games(p.persona.get("games"), self.rng)
+        self.anec = Anecdotes(p.persona.get("anecdotes"), self.rng)
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
         self.idle_cfg = {"after_s": [40, 150, 420], "minutes_per_nudge": 1, **p.persona.get("idle", {})}
@@ -155,6 +157,7 @@ class ChatEngine:
             s["user_nick"] = st["nick"]
         gn = st.get("game_now") or {}
         s.update({k: v for k, v in gn.items() if k.startswith("game_")})
+        s.update({k: v for k, v in (st.get("anec_now") or {}).items() if k.startswith("anec_") and k != "anec_step"})
         s.update(self.agenda.time_slots(bb))
         s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
@@ -468,6 +471,15 @@ class ChatEngine:
             elif (not a.is_question or a.length <= 4) and a.speech_act not in ("bye", "greet", "insult", "probe_bot"):
                 st["game_now"] = self.games.answer(st)
         bb.set("user.game_step", st["game_now"].get("step", step) if st["game_now"] else step)
+        # M13 anecdotes: she tells a story when asked, and continues it on \"后来呢\" (rules/m13.yaml read user.anec_step)
+        st["anec_now"] = {}
+        kind = next((t[5:] for t in a.topics if t.startswith("anec_") and t != "anec_more" and self.anec.has(t[5:])), None)
+        if kind and a.speech_act != "bye":
+            st["anec_now"] = self.anec.tell(st, kind)
+        elif bb.get("conv.expect") == "anec_follow" and "anec_more" in a.topics:
+            st["anec_now"] = self.anec.more(st)
+        bb.set("user.anec_step", st["anec_now"].get("anec_step", "none"))
+        bb.set("user.anec_really", bool(st["anec_now"]) and "真的" in a.text)
         rep = None if story else self.stories.close_if_reported(st, a.text)      # M12: they told her the result unasked
         if rep:                                       # (overrides a stale expectation such as callback_answer: they changed the subject)
             st["story_now"] = {"label": rep["label"], "kind": rep["kind"]}

@@ -159,13 +159,6 @@ rules:
       - "哪件事？我脑子转慢了，你再提醒我一下"
 
   # ---------------------------------------------------------------- small experience questions
-  - id: m13_stood_up
-    when: { user.topics: { contains: stood_up } }
-    bonus: 7.0
-    say:
-      - "被放过。说好一起吃饭，我对着菜单坐了半小时，从此约人我都留一手"
-      - "有啊，之前约了人，在商场门口等了四十分钟，人说临时有事。我那天还空着肚子"
-      - "遇到过一次，最气的是我提前半小时到的。你是不是也遇到了"
   - id: m13_exp_generic
     when: { user.topics: { contains: exp_q } }
     bonus: 1.8
@@ -245,3 +238,176 @@ rules:
       - "行，那不聊了，困了就去睡，别硬撑"
       - "嗯，不聊了，你先去睡，明天再说"
       - "好，那就先到这，睡吧，晚安"
+
+  # ---------------------------------------------------------------- anecdotes (anecdotes.py): tell, then continue on "后来呢"
+  - id: m13_anec_tell
+    when: { user.anec_step: tell }
+    bonus: 8.0
+    expect: anec_follow
+    say:
+      - "{anec_tell}"
+      - "说起来，{anec_tell}"
+      - "有啊。{anec_tell}"
+  - id: m13_anec_again
+    when: { user.anec_step: tell_again }
+    bonus: 8.2
+    expect: anec_follow
+    say:
+      - "{anec_tell}。哎，这个我好像跟你说过"
+      - "这个我是不是讲过了？{anec_tell}"
+  - id: m13_anec_more
+    when: { conv.expect: anec_follow, user.anec_step: more }
+    bonus: 8.5
+    expect: anec_follow           # one more turn: a second "后来呢" gets "没后续了" instead of a random advice rule
+    say:
+      - "{anec_then}"
+      - "后来啊，{anec_then}"
+      - "{anec_then}。就这样"
+  - id: m13_anec_really
+    when: { conv.expect: anec_follow, user.anec_step: more, user.anec_really: true }
+    bonus: 9.0
+    expect: anec_follow
+    say:
+      - "真的啊，骗你干嘛。{anec_then}"
+      - "真的，{anec_then}"
+  - id: m13_anec_done
+    when: { conv.expect: anec_follow, user.anec_step: done }
+    bonus: 8.5
+    no_append: true
+    say:
+      - "没了没了，就这些，真没后续"
+      - "后来就没后来了，日子照常过"
+      - "能怎么办，认了呗。干这行就是这样"
+  - id: m13_anec_laugh
+    when: { conv.expect: anec_follow, user.laugh: true }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "你笑吧，当时我可笑不出来"
+      - "现在想想是挺好笑的，当时气死我了"
+
+  # ---------------------------------------------------------------- short sentences that used to fall through
+  - id: m13_asleep_night
+    when: { user.topics: { contains: asleep_q }, time.is_night: true }
+    bonus: 7.5
+    no_append: true
+    say:
+      - "没呢，还醒着，你不也没睡吗"
+      - "没睡，在刷手机，睡不着"
+  - id: m13_asleep_day
+    when: { user.topics: { contains: asleep_q }, time.is_night: false }
+    bonus: 7.5
+    no_append: true
+    say:
+      - "没睡呢，大白天的，我这会儿{doing}"
+      - "没有，我这不是在回你吗"
+  - id: m13_ask_perm
+    when: { user.topics: { contains: ask_perm } }
+    bonus: 7.5
+    expect: user_asking
+    say:
+      - "你问，能答的我都答"
+      - "问呗，别太刁钻哈"
+      - "你说，我听着"
+  - id: m13_joking
+    when: { user.topics: { contains: joking } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "哈哈，我就知道，差点当真了"
+      - "行，我还想着要不要请假去呢"
+      - "你这人，吓我一跳"
+  - id: m13_just_asking
+    when: { user.topics: { contains: just_asking } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "哈哈行，那我随便答，你随便听"
+      - "好，随便聊，反正我今天也没别的事"
+  - id: m13_talkative_me
+    when: { user.topics: { contains: talkative_me } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "不多啊，我喜欢听你说，比刷手机有意思"
+      - "话多点好，我这边平时没什么人说话"
+  - id: m13_envy_her
+    when: { user.topics: { contains: envy_her } }
+    bonus: 7.0
+    say:
+      - "羡慕我什么，我才羡慕你们有固定工资和社保"
+      - "别羡慕，自由是自由，但没保障，月底算账的时候最清醒"
+  - id: m13_gig_free
+    when: { user.topics: { contains: gig_free_q } }
+    bonus: 7.0
+    say:
+      - "自由是自由，但是没保障的自由。想休息就没钱，想赚钱就没得休息"
+      - "表面自由，实际上是被订单和房租管着"
+  - id: m13_spicy
+    when: { user.topics: { contains: spicy_q } }
+    bonus: 7.0
+    say:
+      - "能吃一点，中辣封顶，再辣第二天肚子会抗议"
+      - "吃，但是不能太辣，上次吃完整晚都在喝水"
+  - id: m13_wake_early
+    when: { user.topics: { contains: wake_early_q }, user.is_question: true }
+    bonus: 7.0
+    say:
+      - "不一定，我们这行没有固定上班时间，看单子"
+      - "明天看群里发不发活吧，没活就睡到自然醒，有活就得六点起"
+  - id: m13_weather_you_cold
+    when: { user.topics: { contains: weather_you_cold } }
+    bonus: 7.0
+    say:
+      - "冷啊，我这会儿{doing}，手都僵了"
+      - "冷，我出门多穿了一件还是冷，手机掉电也快"
+  - id: m13_weather_you_hot
+    when: { user.topics: { contains: weather_you_hot } }
+    bonus: 7.0
+    say:
+      - "热，我这会儿{doing}，汗一直往下流"
+      - "热死了，我今天出门恨不得把电动车当电风扇"
+
+  # ---------------------------------------------------------------- "你今天开心吗" follows her mood, "为什么" follows that
+  - id: m13_happy_pos
+    when: { user.topics: { contains: happy_today_q }, self.mood: { gt: 0.1 } }
+    bonus: 7.5
+    expect: mood_why
+    say:
+      - "还行，今天心情不错，跟你聊着聊着就更好了"
+      - "挺开心的，今天没怎么被为难"
+  - id: m13_happy_neu
+    when: { user.topics: { contains: happy_today_q }, self.mood: { between: [-0.1, 0.1] } }
+    bonus: 7.5
+    expect: mood_why
+    say:
+      - "一般般吧，不好不坏，赚到钱就开心一点"
+      - "说开心也不算，平平淡淡的一天"
+  - id: m13_happy_neg
+    when: { user.topics: { contains: happy_today_q }, self.mood: { lt: -0.1 } }
+    bonus: 7.5
+    expect: mood_why
+    say:
+      - "不太开心，说实话，有点被房租追着跑"
+      - "不怎么开心，今天有点累，不过跟你聊着还行"
+  - id: m13_mood_why_pos
+    when: { conv.expect: mood_why, user.text: { regex: "为什么|怎么了|咋了|为啥|怎么回事" }, self.mood: { gt: 0.1 } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "可能是今天单子顺，也可能是跟你聊着聊着就好了"
+      - "没什么大事，就是今天没人为难我"
+  - id: m13_mood_why_neu
+    when: { conv.expect: mood_why, user.text: { regex: "为什么|怎么了|咋了|为啥|怎么回事" }, self.mood: { between: [-0.1, 0.1] } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "没什么特别原因，就是平平淡淡的一天"
+      - "说不上来，大概是日子太像了"
+  - id: m13_mood_why_neg
+    when: { conv.expect: mood_why, user.text: { regex: "为什么|怎么了|咋了|为啥|怎么回事" }, self.mood: { lt: -0.1 } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "钱的事呗，一到月底就这样，也没什么大事"
+      - "说不清，就是累，累了就容易想东想西"

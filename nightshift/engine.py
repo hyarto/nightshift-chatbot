@@ -189,7 +189,7 @@ class ChatEngine:
     def _wake(self, bb: Blackboard) -> None:
         self.life.new_day(bb)
         bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.slept": False,
-                   "conv.asleep_pings": 0, "conv.snapped": False})
+                   "conv.asleep_pings": 0, "conv.snapped": False, "flag.ate_ans": "none"})
 
     def _said(self, msgs) -> list:
         """What she really said, with typos she corrected right away already fixed (for \"你刚才说啥\" quotes)."""
@@ -323,6 +323,20 @@ class ChatEngine:
                        "user.ood": False})
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
+        # M11.2: how many times was this very topic asked in the last few turns (reflex "你呢" does not count)
+        rp = self.pack.persona.get("repeat", {})
+        prim = next((t for t in a.topics if t not in rp.get("ignore_topics", [])), None)
+        if prim is None and (like or skill):
+            prim = "like:" + (like or skill)["obj"]              # "你喜欢猫吗" x3 is the same question although it has no topic
+        countable = bool(prim) and not a.flags.get("reflex") and (
+            a.is_question or prim in rp.get("always_topics", []) or prim.startswith("like:"))
+        hist = st.setdefault("topic_hist", [])
+        win = int(rp.get("window", 8))
+        again = sum(1 for t, tp in hist if tp == prim and 1 <= turn - t <= win) if countable else 0
+        bb.set("user.topic_repeat", again)
+        if countable:
+            hist.append([turn, prim])
+            st["topic_hist"] = hist[-12:]
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
         bb.set("conv.gone_prev", bool(bb.get("conv.gone", False)))   # she walked off because the user was silent
@@ -377,6 +391,11 @@ class ChatEngine:
         # venting: for a few turns after the user complains she neither walks off nor adds her own asides
         vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
         bb.set("conv.vent", vent)
+        honest = 4 if a.speech_act == "probe_bot" else max(0, int(bb.get("conv.honest", 0)) - 1)
+        bb.set("conv.honest", honest)                       # she is being straight with the user: no "我妈来电话了" mid-answer
+        fc = self.pack.persona.get("focus", {})
+        crush = int(fc.get("crush_turns", 8)) if set(a.topics) & set(fc.get("crush_topics", [])) else max(0, int(bb.get("conv.crush", 0)) - 1)
+        bb.set("conv.crush", crush)
 
         # 4. rule selection (main channel, then optional append channel)
         touched = []
@@ -396,13 +415,17 @@ class ChatEngine:
                 parts.append(self.grammar.realize(rule.id, rule.say, slots, turn))
                 if parts[0] and rule.expect is None and not rule.no_append:
                     parts[0] = self._nickname(bb, st, turn, parts[0])
+                if (parts[0] and bb.get("user.topic_repeat") == 1 and "again" not in rule.id
+                        and rule.id not in ("repeat_input", "topic_repeat_protest") and rp.get("prefixes")
+                        and self.rng.random() < float(rp.get("prefix_chance", 0.7))):
+                    parts[0] = self.rng.choice(rp["prefixes"]) + parts[0]       # "刚说过啦，" + the answer
         if not parts or not parts[0]:
             if not (rule and rule.silent):
                 parts = [self.rng.choice(self.safety)]
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent) else None   # no "来单了" in the middle of heartbreak
+            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest) else None   # no "来单了" in the middle of heartbreak
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -412,7 +435,7 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent:
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest:
             ex = [rule.group] if rule.group else []
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
             if am:
@@ -433,7 +456,7 @@ class ChatEngine:
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
             "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
-            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle})
+            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest)})
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
 
         # 5. persist

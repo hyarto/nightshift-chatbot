@@ -1,0 +1,157 @@
+"""M11: review round 9 (romance confiding / robot probing / repeated questions) regressions."""
+import pytest
+
+from conftest import force, BANNED
+from nightshift.engine import ChatEngine
+
+
+def say(engine, text, sid="s", **state):
+    if state:
+        force(engine, sid, **state)
+    return engine.respond(sid, text)
+
+
+def txt(r):
+    return " ".join(m.text for m in r.messages)
+
+
+CALM = {"self.patience": 0.9, "self.mood": 0.0}
+
+
+# ---------------------------------------------------------------- romance confiding
+@pytest.mark.parametrize("text,rule", [
+    ("我最近喜欢上一个人", "crush_user_say"),
+    ("你觉得他是不是对我有意思", "crush_signal_say"),
+    ("我要不要表白", "confess_q_say"),                # "我要" must not be read as a decision ("我要不要" != "我要")
+    ("万一被拒绝了会很尴尬吧", "reject_fear_say"),
+    ("你说我要不要约他出去看电影", "date_plan_say"),
+    ("好 我决定了 周末就约他", "decide_go_say"),
+    ("我有点紧张", "nervous_user_say"),
+    ("你喜欢什么样的人", "ideal_type_say"),
+])
+def test_romance_confiding_rules(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_crush_context_follow_ups_and_no_stale_callback(engine):
+    say(engine, "我最近喜欢上一个人", **CALM)
+    say(engine, "就是我同事 但是我不知道他喜不喜欢我")
+    r = say(engine, "他今天给我带了杯奶茶")
+    assert r.rule_id == "crush_share_say"
+    r = say(engine, "我好开心")
+    assert r.rule_id == "crush_happy_say" and r.append_id is None
+    assert "不开心" not in txt(r)                      # the old "你之前说同事的时候挺不开心的" misfire
+    r = say(engine, "谢谢你听我说这么多")
+    assert r.rule_id == "crush_thanks_say"
+
+
+def test_crush_context_expires(engine):
+    say(engine, "我最近喜欢上一个人", **CALM)
+    for _ in range(9):
+        say(engine, "今天天气不错")
+    assert engine.state("s")["conv.crush"] == 0
+
+
+# ---------------------------------------------------------------- robot probing: honest escalation
+DENIALS = ["我是真人", "我真人", "反正我是真人", "我不是程序", "我不是机器人"]
+
+
+def test_first_casual_ask_never_claims_to_be_human(engine):
+    for sid in "abcdef":
+        r = say(engine, "你是机器人吗", sid=sid, **CALM)
+        assert r.rule_id == "probe_bot_first"
+        assert not any(d in txt(r) for d in DENIALS)
+
+
+@pytest.mark.parametrize("text", ["说实话 你是不是AI", "我是认真的 你是机器人吗", "老实说 你是不是真人"])
+def test_sincere_ask_gets_a_straight_answer_immediately(engine, text):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == "probe_bot_sincere"
+    assert "程序" in txt(r) and not any(d in txt(r) for d in DENIALS)
+
+
+def test_second_ask_discloses_and_stays_consistent(engine):
+    say(engine, "你是机器人吗", **CALM)
+    r = say(engine, "你确定不是吗")
+    assert r.rule_id == "probe_bot_repeat" and "程序" in txt(r)
+    for q in ["你为什么不承认", "那你证明你是人", "我不信 你肯定是机器人", "你是程序对吧"]:
+        r = say(engine, q)
+        assert r.rule_id == "probe_bot_known", (q, r.rule_id)
+        assert not any(d in txt(r) for d in DENIALS)
+
+
+def test_no_phone_ping_in_the_middle_of_being_honest(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=3)
+    e.life.rates = dict(e.life.rates, event_gap=0)
+    for i in range(30):
+        sid = f"x{i}"
+        e.respond(sid, "你是机器人吗")
+        r = e.respond(sid, "说实话你是不是程序")
+        assert r.interrupt_id is None and r.append_id is None
+
+
+def test_user_waves_the_question_away(engine):
+    say(engine, "你是机器人吗", **CALM)
+    r = say(engine, "算了 你是不是机器人都无所谓")
+    assert r.rule_id == "bot_dismiss_say"
+
+
+def test_disclose_config_answers_honestly_at_once(engine):
+    r = say(engine, "你是真人吗", **{"cfg.disclose": True})
+    assert r.rule_id == "probe_bot_disclose"
+
+
+# ---------------------------------------------------------------- repeated questions
+def test_third_ask_of_same_topic_gets_a_protest(engine):
+    say(engine, "你今天赚了多少", **CALM)
+    say(engine, "你今天赚了多少")
+    r = say(engine, "你到底赚了多少啊")
+    assert r.rule_id == "topic_repeat_protest"
+
+
+def test_protest_works_for_non_question_marked_topics(engine):
+    say(engine, "你在干嘛", **CALM)
+    say(engine, "你在干嘛")
+    assert say(engine, "在干嘛呢").rule_id == "topic_repeat_protest"
+
+
+def test_taste_question_asked_three_times(engine):
+    say(engine, "你喜欢猫吗", **CALM)
+    say(engine, "你喜欢猫吗")
+    assert say(engine, "你到底喜不喜欢猫").rule_id == "topic_repeat_protest"
+
+
+def test_second_ask_with_different_wording_gets_a_prefix(pack):
+    hits = 0
+    for seed in range(30):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **CALM)
+        e.respond("s", "你住哪")
+        r = e.respond("s", "你家在哪")
+        prefixes = pack.persona["repeat"]["prefixes"]
+        hits += any(txt(r).startswith(p.rstrip("，")) for p in prefixes)
+    assert hits >= 10                                  # prefix_chance 0.7, with some rule variants excluded
+
+
+def test_different_topics_do_not_count_as_repeats(engine):
+    for q in ["你今天赚了多少", "你吃饭了吗", "你在干嘛", "你喜欢猫吗"]:
+        assert say(engine, q, **CALM).rule_id != "topic_repeat_protest"
+
+
+def test_eaten_answer_stays_consistent(engine):
+    for seed in range(12):
+        e = ChatEngine(engine.pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **dict(CALM, **{"life.hunger": 0.5}))
+        a = txt(e.respond("s", "你吃饭了吗"))
+        b = txt(e.respond("s", "吃饭了没"))
+        said_ate = any(k in a for k in ("吃了", "吃过"))
+        assert ("吃" in b and ("还没" not in b)) if said_ate else ("还没" in b), (a, b)
+
+
+def test_ate_what_has_an_answer(engine):
+    r = say(engine, "你今天吃了什么", **CALM)
+    assert r.rule_id in ("ask_ate_what", "ask_ate_what_hungry"), r.rule_id

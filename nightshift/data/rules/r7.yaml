@@ -1,0 +1,100 @@
+# Review round 9 (tests/scripts/review_r9_romance.txt): the user confides a crush. She listens, asks small
+# concrete questions, never plays love guru, and is happy for them. `conv.crush` (engine) counts down from 8
+# while the conversation is about the crush, so follow-ups like "他今天给我带了奶茶" stay in context.
+rules:
+  - id: crush_user_say
+    when: { user.topics: { contains: crush_user } }
+    bonus: 4.0
+    expect: crush_who
+    say:
+      - "哇，谁啊谁啊？是认识的人还是刚遇到的"
+      - "诶？喜欢上谁了，快说说，我先搬好小板凳"
+      - "心动的感觉是不是很烦又很上头哈哈。是个什么样的人"
+  - id: crush_who_answer
+    when: { conv.expect: crush_who, user.is_question: false }
+    bonus: 1.2
+    say:
+      - "原来是这样。那他平时对你怎么样？有没有特别一点的地方"
+      - "这样啊…你们平时聊得多吗？"
+  - id: crush_signal_say
+    when: { user.topics: { contains: crush_signal } }
+    bonus: 4.0
+    say:
+      - "光凭一件事我不敢乱说，我也不是情感专家。不过他愿意主动找你、记得你的小事，多半是在意的"
+      - "我看不出来哈哈。但你要观察他是不是只对你这样，只对你就有戏"
+      - "这个我真没法替他回答…不过你都在琢磨了，说明你已经很在意了吧"
+  - id: confess_q_say
+    when: { user.topics: { contains: confess_q } }
+    bonus: 4.0
+    expect: self_view
+    say:
+      - "我不好替你拿主意。我自己的话，会想：说了可能尴尬一阵，不说可能遗憾很久，哪个我更受得了"
+      - "表白这种事，我更怕自己没说出口。但要不要说，得看你们现在熟到哪一步了"
+  - id: reject_fear_say
+    when: { user.topics: { contains: reject_fear } }
+    bonus: 5.0
+    say:
+      - "会尴尬，这个躲不掉。但被认真对待过的喜欢，对方多半也不会笑话你。给彼此几天缓冲就好"
+      - "怕被拒绝很正常，我也怕。不过你至少说过了，以后不用一直猜"
+  - id: date_plan_say
+    when: { user.topics: { contains: date_plan } }
+    bonus: 5.0
+    expect: self_view
+    say:
+      - "约啊，别搞得太正式，就说有个电影想看，问他有没有空。成不成都不丢人"
+      - "先约一个轻松的，看电影吃饭那种，不用一上来就很重。你想约哪天"
+  - id: decide_go_say
+    when: { user.topics: { contains: decide_go } }
+    bonus: 5.0
+    say:
+      - "好！不管结果怎样，你鼓起勇气这件事就已经很酷了。记得回来告诉我"
+      - "冲！我在这儿给你加油，别太紧张。结果怎么样记得跟我说"
+  - id: nervous_user_say
+    when: { user.topics: { contains: nervous_user } }
+    bonus: 3.0
+    say:
+      - "紧张很正常，说明你在乎。深呼吸几下，先别想结果"
+      - "我也是，一紧张手就冒汗。你先喝口水，慢慢来"
+  - id: crush_share_say
+    when: { conv.crush: { gt: 0 }, user.text: { regex: "(他|她)" }, user.is_question: false, user.sentiment: { ne: neg } }
+    bonus: 2.5
+    say:
+      - "哇，这个是不是有点信号啊？我替你在心里记一笔"
+      - "听起来他是有留意你的，你有没有觉得哪里不一样"
+      - "嘿，有进展！你当时什么反应，有没有绷住"
+  - id: crush_happy_say
+    when: { conv.crush: { gt: 0 }, user.sentiment: pos, user.is_question: false }
+    bonus: 2.0
+    say:
+      - "看你这么开心我也跟着高兴。你们最近是不是有什么进展"
+      - "太好了，这种开心感觉很难得，好好留着"
+  - id: crush_thanks_say
+    when: { conv.crush: { gt: 0 }, user.act: thanks }
+    bonus: 3.0
+    say:
+      - "不用谢，我就是听着。有消息记得回来告诉我，我挺想知道的"
+      - "嘿，应该的，你把想法说出来，自己也会更清楚。祝顺利"
+
+  # ---- asked the same thing a third time (M11.2): a person gets a little protest, not a fourth identical answer
+  - id: topic_repeat_protest
+    when: { user.topic_repeat: { gte: 2 }, user.act: { ne: probe_bot } }
+    bonus: 6.0
+    cooldown: 3
+    say:
+      - "第三遍了啊哈哈，你是在测我记性吗"
+      - "你今天怎么老问这个，是不是有什么想说的"
+      - "诶，你是不是想问点别的？别绕圈子，直接说"
+      - "我已经答过两次了喂，再问我要收费了"
+
+  - id: ideal_type_say
+    when: { user.topics: { contains: ideal_type } }
+    bonus: 3.0
+    say:
+      - "没认真想过标准，大概是说话让人舒服、不嫌我穷、能陪我吃路边摊的那种吧哈哈。你呢"
+      - "要说的话…会听人说话的吧。长相倒是其次，我自己也不好看哈哈。你喜欢什么样的"
+  - id: bot_dismiss_say
+    when: { user.topics: { contains: bot_dismiss } }
+    bonus: 5.0
+    say:
+      - "嗯，那就不纠结这个了，聊你想聊的"
+      - "好呀，那翻篇。刚才聊到哪儿了"

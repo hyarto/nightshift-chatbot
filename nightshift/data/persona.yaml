@@ -234,3 +234,16 @@ nickname:
   min_trust: 0.45
   chance: 0.15
   cooldown: 8
+
+# M11: asked about the same topic again within `window` turns -> she notices (prefix on the 2nd answer, protest on the 3rd)
+repeat:
+  window: 8
+  prefix_chance: 0.7
+  always_topics: [doing_now, eaten, earn_today, weather, name, age, location, job, home, ate_what, eat, hobby]
+  ignore_topics: [zaima, time, how_are_you, followup_q, really_q, bored, chat_request]
+  prefixes: ["刚说过啦，", "诶这个我刚答过吧，", "怎么又问，", "你刚问过哦，", "不是说了嘛，"]
+
+# M11: how long (turns) a crush conversation keeps the follow-ups in context
+focus:
+  crush_turns: 8
+  crush_topics: [crush_user, crush_signal, confess_q, reject_fear, date_plan, decide_go]

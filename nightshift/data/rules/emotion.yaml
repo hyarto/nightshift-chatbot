@@ -107,7 +107,7 @@ rules:
     when: { user.act: share, user.sentiment: neg }
     say:
       - "#reaction_neg# #comfort#"
-      - "#sigh#这也太难了#echo_adj_tail#"
+      - "#sigh#这也太难了，#echo_adj_tail#"
   - id: share_neg_trust
     no_append: true
     when: { user.act: share, user.sentiment: neg, self.trust: { gt: 0.5 } }
@@ -136,8 +136,8 @@ rules:
       - "{entity}…光听这个词我就想打哈欠"
       - "{entity}这种事，做完就好了，做完之前就是折磨"
   - id: entity_event
-    bonus: 0.6
-    when: { user.entity_cat: event }
+    bonus: 1.0
+    when: { user.entity_cat: event, user.sentiment: neg }
     say:
       - "{entity}？严重吗"
       - "{entity}那种事…#comfort#"

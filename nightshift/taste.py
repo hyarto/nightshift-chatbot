@@ -23,7 +23,9 @@ _BAD_OBJ = re.compile(r"[你我他她这那]|什么|啥|哪|谁|多|怎么|样�
 _END = r"[?？!！。~～ ]*$"
 _ASK = re.compile(r"^(?:那|所以|诶|哎)?你(?:到底|真的|平时|一般|是不是|会不会|也|还)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:吗|么|嘛|不|吧|呢|没)?" + _END)
 _SHARE = re.compile(r"^我(?:真的|超|特别|一直|也|还挺|比较|最|其实|就|是真的)?(" + _POS + "|" + _NEG + r")(.{1,8}?)(?:的|了|啊|呀|哦|呢|啦)?" + _END)
+_SKILL = re.compile(r"^(?:那|所以|诶|哎)?你(?:还|也|平时|真的)?会(.{1,6}?)(?:吗|么|不|嘛|呀|吧|呢)?[?？!！。 ]*$")
 LEVELS = ("love", "like", "meh", "dislike", "hate")
+SKILL_LEVELS = ("good", "some", "none")
 
 
 class Taste:
@@ -35,6 +37,10 @@ class Taste:
         self.reasons: Dict[str, list] = c.get("reasons", {})
         w = c.get("weights", {"love": 14, "like": 30, "meh": 30, "dislike": 18, "hate": 8})
         self.weights = [float(w.get(k, 0)) for k in LEVELS]
+        self.skills: Dict[str, Dict[str, str]] = c.get("skills", {})
+        sw = c.get("skill_weights", {"good": 15, "some": 35, "none": 50})
+        self.skill_weights = [float(sw.get(k, 0)) for k in SKILL_LEVELS]
+        self.skill_notes: Dict[str, list] = c.get("skill_notes", {})
 
     @staticmethod
     def _h(s: str) -> int:
@@ -84,3 +90,27 @@ class Taste:
         else:
             stance = "yes" if dislikes else "no"
         return {"kind": kind, "verb": verb, "stance": stance, "obj": obj, "level": level, "reason": reason}
+
+    def skill(self, text: str) -> Optional[Dict[str, str]]:
+        """\"你会唱歌吗\" -> {obj, level: good|some|none, note}; same object, same answer, forever."""
+        if not self.enabled:
+            return None
+        m = _SKILL.match(text.strip().replace("？", "?"))
+        if not m or _BAD_OBJ.search(m.group(1).replace("吉他", "")):   # 吉他 contains the pronoun 他
+            return None
+        obj = m.group(1).strip()
+        if not obj:
+            return None
+        for key, v in self.skills.items():
+            if key in obj or obj in key:
+                return {"obj": obj, "level": v["level"], "note": v.get("note", "")}
+        h = self._h(self.seed + "|skill|" + obj)
+        x = (h % 10000) / 10000 * sum(self.skill_weights)
+        level = SKILL_LEVELS[-1]
+        for lv, w in zip(SKILL_LEVELS, self.skill_weights):
+            if x < w:
+                level = lv
+                break
+            x -= w
+        pool = self.skill_notes.get(level) or [""]
+        return {"obj": obj, "level": level, "note": pool[(h >> 20) % len(pool)]}

@@ -31,7 +31,7 @@ from .timing import HumanPlanner
 
 
 # "你呢 / 那你呢 / 你也是吗": a bounce-back that only makes sense against the user's previous turn
-_REFLEX = re.compile(r"^(那|所以|诶|哎|欸)?你(自己)?(呢|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
+_REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我也一样)?[ ,，]*(那|所以|诶|哎|欸)?你(自己)?(那边|这边)?(呢|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
 
 
 def _flip(text: str) -> str:
@@ -248,8 +248,10 @@ class ChatEngine:
             a.entities = [Entity(*e) for e in prev["entities"]]
             a.is_question, a.speech_act, a.ood = True, "question", False
             a.flags["reflex"] = True
-            bb.set("conv.prev_valence", prev.get("valence", 0.0))
         bb.update(a.to_blackboard())
+        if a.flags.get("reflex"):
+            bb.set("user.text", prev["text"])            # rules that regex the text (weather_hot ...) see the original statement
+            bb.set("conv.prev_valence", prev.get("valence", 0.0))
         like = None if a.flags.get("reflex") else self.taste.analyse(a.text, a.speech_act)
         if like:
             bb.update({"user.like_kind": like["kind"], "user.like_verb": like["verb"], "user.like_stance": like["stance"],
@@ -267,6 +269,10 @@ class ChatEngine:
             lst = [x for x in prof.get(key, []) if x != like["obj"]] + [like["obj"]]
             prof[key] = lst[-5:]
         bb.set("flag.facts", bool(self.profile.facts_text(prof, bb.get("flag.user_name"))))
+        skill = None if (a.flags.get("reflex") or like) else self.taste.skill(a.text)
+        if skill:                       # "你会唱歌吗": consistent per object (taste.py), note carried in like_reason
+            bb.update({"user.skill_level": skill["level"], "user.like_obj": skill["obj"], "user.like_reason": skill["note"],
+                       "user.ood": False})
         norm = a.text.lower()
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
@@ -303,6 +309,12 @@ class ChatEngine:
                                      self.stages.index(stage) > self.stages.index(bb.get("conv.stage"))))
         bb.set("conv.stage", stage)
         gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack")
+        # emotional focus: when the user is hurting she stays with them for a few turns (no jokes about her own
+        # day, no phone pings, no agenda asides): conv.sad_turns counts down, rules/rev2.yaml listens.
+        hurting = (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics
+        sad = int(bb.get("conv.sad_turns", 0))
+        sad = 4 if hurting else max(0, sad - 1)
+        bb.set("conv.sad_turns", sad)
 
         # 4. rule selection (main channel, then optional append channel)
         touched = []
@@ -328,7 +340,7 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn)
+            im = self.rules.select(bb, "interrupt", usage, turn) if not sad else None   # no "来单了" in the middle of heartbreak
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -338,7 +350,7 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id:
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad:
             ex = [rule.group] if rule.group else []
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
             if am:
@@ -371,7 +383,7 @@ class ChatEngine:
                           "valence": a.valence, "text": a.text[:40]}
         said = [m.text for m in msgs if m.kind in ("normal", "away_return") and m.text]
         if said:
-            st["last_bot"] = said[-1].rstrip("。！～~")[:24]
+            st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote
         st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()
         self.storage.save_session(sid, st)
         self.storage.save_usage(sid, usage, touched)

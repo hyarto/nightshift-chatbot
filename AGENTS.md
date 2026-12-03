@@ -116,3 +116,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   - `rules/relationship.yaml`: 到达阶段 **且** 聊够轮数(6/14)才说“聊得自在/很少聊这么久”(once);用户难过时不说。教训: 信任度靠夸奖会一下子蹿高,里程碑台词必须再加 `conv.turn` 门槛。
   - 称呼: `engine._nickname`,trust≥0.45 且知道名字时 15% 概率、8 轮冷却在回复里叫名字(`persona.nickname`);设了 expect / no_append 的规则不叫,避免打断问答。
   - 真正的痛苦(`valence<=-2`)优先级高于话题类吐槽: `complain_strong*` bonus 1.5(之前被 `complain_boss` 的老板梗压住,用户说“快崩溃了”她却在讲甲方)。
+- M9.7 第 1 轮审阅(脚本留在 `tests/scripts/review_*.txt`,用 `python -m nightshift --fast --seed 21 --script tests/scripts/xxx.txt` 回放): 
+  新增 `rules/rev2.yaml`(今天赚多少/笑话/推荐歌影书/聊天请求/怎么不说话/你说话好假/借钱/旅行/恋爱史/天气冷热/见面边界…共 ~35 条)、
+  `taste.skill`(“你会X吗”按哈希稳定:good/some/none + 手写 `taste.skills`)、**情绪陪伴模式** `conv.sad_turns`(用户失恋/崩溃/自责后 4 轮: 不接生活打断、不追加 append、
+  `listen_sad` 倾听式回复)、反问允许前缀(“是啊 你那边呢”)且把上一句原文放回 `user.text`(让 weather_hot 之类 regex 规则看得到)。
+  **踩坑**: 在 persona.yaml 末尾“追加”块时,缩进会静默挂到上一个顶层键下(skills 曾挂在 nickname 下,YAML 不报错、功能静默失效)→ 追加后必须 `yaml.safe_load` 检查键归属;
+  `吉他` 含代词“他”,代词黑名单要先剔除这类词;引用原话 `{last_said}` 要去掉逗号,否则 planner 会把引用拆成两条气泡。

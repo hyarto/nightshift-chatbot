@@ -70,3 +70,23 @@ rules:
       - "啊？我对{like_obj}不太行，{like_reason}"
       - "哈哈我们反着来了，{like_reason}"
       - "欸，我反而不是，{like_reason}。但你喜欢我也不拦你"
+
+  # ---------------- "你会X吗": consistent skills (taste.skill)
+  - id: skill_good
+    when: { user.skill_level: good }
+    bonus: 2.5
+    say:
+      - "会啊，{like_reason}"
+      - "{like_obj}？会，{like_reason}"
+  - id: skill_some
+    when: { user.skill_level: some }
+    bonus: 2.5
+    say:
+      - "{like_obj}…{like_reason}"
+      - "会一点，{like_reason}"
+  - id: skill_none
+    when: { user.skill_level: none }
+    bonus: 2.5
+    say:
+      - "{like_obj}？{like_reason}"
+      - "不会啊，{like_reason}"

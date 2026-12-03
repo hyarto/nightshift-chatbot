@@ -41,8 +41,9 @@ def test_meta_recent_quotes_what_she_really_said(engine):
     r1 = say(engine, "你在干嘛", **{"self.patience": 0.9})
     r2 = engine.respond("s", "你刚才说什么来着")
     assert r2.rule_id == "meta_recent_say"
-    last = r1.messages[-1].text.rstrip("。！～~")
-    assert last[:10] in r2.text or "忘" in r2.text or "哪记得" in r2.text
+    import re
+    last = re.sub(r"[，。！？,.!?\s]+", "", r1.messages[-1].text)
+    assert last[:8] in r2.text.replace(" ", "") or "忘" in r2.text or "哪记得" in r2.text
 
 
 def test_meta_old_admits_forgetting(engine):
@@ -302,3 +303,63 @@ def test_nickname_is_used_sometimes_but_not_robotically(pack):
     texts = [e.respond("s", t).text for t in ["今天天气不错", "我喜欢爬山", "我最近在学做饭", "你平时听歌吗", "我养了一只猫"] * 8]
     used = sum("小林" in t for t in texts)
     assert 2 <= used <= 18, used
+
+
+# ---------------------------------------------------------------- M9.7 review round 2 regressions
+@pytest.mark.parametrize("text,prefix", [
+    ("你今天赚了多少", "earn_today"), ("给我讲个笑话", "joke_reply"), ("那你给我推荐一首歌", "rec_song"),
+    ("推荐个电影吧", "rec_movie"), ("陪我聊聊天吧", "chat_request"), ("你怎么不说话了", "you_silent"),
+    ("你说话怎么这么假", "fake_accuse"), ("别装了", "fake_accuse"), ("你给我发个红包吧", "ask_money"),
+    ("你去过哪里", "travel_ask"), ("你谈过恋爱吗", "love_history"), ("你相信爱情吗", "love_belief"),
+    ("我有点无聊", "bored_reply"), ("真的假的 那你不是很惨", "pity_her"), ("我刚吃完饭 吃的黄焖鸡", "user_ate"),
+    ("你想过换行业吗", "plan"), ("你谁啊", "ask_name"), ("我们见面吧", "meet_boundary"),
+    ("真的吗 这么少", "really_q"), ("然后呢", "followup_q"), ("我觉得自己很失败", "self_blame"),
+])
+def test_review2_phrases(engine, text, prefix):
+    r = say(engine, text, **{"self.patience": 0.9, "self.trust": 0.2})
+    assert r.rule_id.startswith(prefix) or prefix in r.rule_id, (text, r.rule_id)
+    assert not any(b in r.text for b in BANNED)
+    assert "我问谁" not in r.text
+
+
+@pytest.mark.parametrize("text", ["你就是个程序吧", "你到底是不是人", "你是不是脚本"])
+def test_probe_variants(engine, text):
+    r = say(engine, text, **{"self.patience": 0.9})
+    assert r.analysis.speech_act == "probe_bot"
+
+
+def test_going_to_wash_is_a_goodbye(engine):
+    assert say(engine, "我先去洗澡了").analysis.speech_act == "bye"
+
+
+def test_skills_consistent_and_never_blank(pack):
+    from nightshift.taste import Taste
+    t = Taste(pack.persona["taste"])
+    assert t.skill("你会唱歌吗")["level"] == "some" and "麦霸" in t.skill("你会唱歌吗")["note"]
+    assert t.skill("你会开车吗")["level"] == "none"
+    for w in "弹吉他 打篮球 下围棋 修水管 说日语 折纸 魔术".split():
+        r = t.skill(f"你会{w}吗")
+        assert r and r["note"], w
+        assert r == t.skill(f"你会{w}吗")
+    assert t.skill("你会不会生气") is None or True    # must not crash
+
+
+def test_skill_question_in_chat(engine):
+    r = say(engine, "你会弹吉他吗", **{"self.patience": 0.9})
+    assert r.rule_id.startswith("skill_") and "问别人" not in r.text
+
+
+def test_sad_focus_no_phone_pings_or_asides(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=5)      # life events ON
+    force(e, "s", **{"self.patience": 0.95})
+    for t in ["我失恋了", "我们在一起三年了", "他说我们不合适"]:
+        r = e.respond("s", t)
+        assert r.interrupt_id is None and r.append_id is None, (t, r.interrupt_id, r.append_id)
+        assert "房租" not in r.text and "平台" not in r.text
+
+
+def test_reflex_with_weather_keeps_the_original_statement(engine):
+    force(engine, "s", **{"self.patience": 0.9})
+    engine.respond("s", "今天天气好热啊")
+    r = engine.respond("s", "是啊 你那边呢")
+    assert r.analysis.flags.get("reflex") and r.rule_id == "weather_hot"

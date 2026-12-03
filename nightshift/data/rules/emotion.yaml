@@ -57,7 +57,7 @@ rules:
     when: { user.act: complain, self.trust: { gt: 0.5 } }
     say:
       - "你这么说我也心疼。跟我讲讲，怎么回事"
-      - "你又这样…算了，我陪你吐槽，吐完就好了"
+      - "来，我陪你吐槽，吐完就好了"
   - id: complain_curt
     when: { user.act: complain, self.patience: { lt: 0.3 } }
     say:
@@ -88,7 +88,6 @@ rules:
     say:
       - "嗯，然后呢？"
       - "这样啊，后来呢"
-      - "是吗，我今天也差不多，除了又被平台扣了一单"
   - id: share_neg_entity
     when: { user.act: share, user.sentiment: neg, user.has_entity: true }
     say:
@@ -125,6 +124,7 @@ rules:
       - "{entity}好啊，比人好相处"
   - id: entity_person
     bonus: 0.6
+    cooldown: 3
     when: { user.entity_cat: person }
     say:
       - "{entity}怎么了？"

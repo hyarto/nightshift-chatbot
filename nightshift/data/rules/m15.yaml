@@ -1,0 +1,87 @@
+# M15 (review round 24, tests/scripts/review_r24_flow.txt): everyday things that used to fall through to
+# "然后呢 / 我不太会给建议 / 大家都烦": being lost, "你怎么调节的", meetings, plans to go out.
+rules:
+  - id: m15_lost_user
+    when: { user.topics: { contains: lost_user } }
+    bonus: 6.0
+    no_append: true
+    follow:
+      why:
+        - "不是非得现在有答案，我就是觉得先把最压着你的那块拎出来，会轻一点"
+      more:
+        - "慢慢来，我在，你想到哪说到哪"
+    say:
+      - "不用急着想出答案。先说说，现在最压着你的是哪一块"
+      - "先别逼自己。要不要把最烦的那件事拆开说说，我陪你理一理"
+      - "我也没有标准答案，但可以陪你一起想。最让你喘不过气的是什么"
+  - id: m15_cope_q
+    when: { user.topics: { contains: cope_q } }
+    bonus: 4.0
+    follow:
+      why:
+        - "因为那一小时是完全属于我的，不用接单，不用回消息"
+        - "说不清，可能就是需要有一个什么都不想的时间"
+      eval:
+        - "也不一定有用，但至少那一会儿是我自己的"
+        - "有用吧，起码骑完回家我不会想砸手机"
+      more:
+        - "有时候还会买个小甜点，奖励自己活过了今天，哈哈"
+      real:
+        - "真的，我下班不直接回家，要绕一大圈"
+      try:
+        - "可以试试，不用多，十分钟也行，戴上耳机别看手机"
+        - "试试吧，不一定适合你，但没坏处"
+      what:
+        - "就是骑着电动车绕远路回家，耳机里放歌，什么都不想"
+    say:
+      - "我吧，下班不直接回家，骑车绕远路，耳机里放歌，什么都不想，骑完就好多了"
+      - "没什么高级的办法，吃点甜的，戴耳机听歌，实在不行就蒙头睡一觉，睡醒又是新的一天"
+      - "有一阵子我靠散步，什么都不带，走到腿酸，回去倒头就睡"
+  - id: m15_meeting
+    when: { user.topics: { contains: meeting }, user.is_question: false, user.text: { regex: "^(?!.*你)" }, user.act: { nin: [bye, insult] } }
+    bonus: 3.0
+    follow:
+      why:
+        - "因为开完会该干的活一点没少，等于白白耗了一天，晚上还得自己补"
+        - "我之前上班也这样，会开了一堆，结论就一句，回头还得再开一个会讨论落实"
+      more:
+        - "最怕的是开完会还要写会议纪要，一天就这么没了"
+      real:
+        - "真的，我以前行政做过，被拉去开会的次数数不过来"
+    say:
+      - "开一整天会也太折磨了吧，真正干活的时间全没了"
+      - "最烦那种一个人讲半天，别人都在刷手机的会"
+      - "我之前上班也最怕周会，一开两个小时，什么结论都没有"
+  - id: m15_meeting_complain
+    when: { conv.prev_topics: { regex: "meeting" }, conv.prev_age: { lte: 2 }, user.sentiment: neg, user.act: { in: [complain, share, chitchat] } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "对吧，开完什么都没定，下班还得补活，最耗人"
+      - "懂，不解决问题还占时间，你们领导是不是特别爱开会"
+      - "那确实烦，一整天坐在那儿，脑子都空了"
+  - id: m15_plan_go
+    when: { user.topics: { contains: plan_go }, user.is_question: false }
+    bonus: 4.0
+    expect: plan_go_answer
+    follow:
+      why:
+        - "没有为什么，就是觉得你这个想法挺好的，听着就想一起去"
+    say:
+      - "好主意啊，周末出去走走比躺着强多了。跟谁去，一个人还是约了人"
+      - "听着不错，我都多久没出去玩过了。去哪儿呀，约了朋友吗"
+      - "羡慕，我周末要么接活要么补觉。你是想一个人静静还是有人一起"
+  - id: m15_plan_go_answer
+    when: { conv.expect: plan_go_answer, user.is_question: false, user.act: { nin: [bye, insult, complain] }, user.text: { regex: "^(我)?(和|跟|与|一个人|自己|还没|没有|没人|没约|朋友|同事|家人|对象|男朋友|女朋友|看情况|可能|应该|约了|不知道|一起|室友|闺蜜)" } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "那挺好，难得出去放松一下，记得拍点照片，回来给我看看"
+      - "听起来比我的周末有意思多了，去吧，玩得开心"
+      - "行，到时候别忘了带够水和零食，回来跟我讲讲"
+  - id: m15_not_been
+    when: { user.topics: { contains: exp_bare }, conv.prev_topics: { regex: "plan_go" }, conv.prev_age: { lte: 2 } }
+    bonus: 6.0
+    say:
+      - "没怎么去过，一直想去，但休息日要么接活要么补觉"
+      - "很少，不是不想去，是没时间也没多余的钱，所以才羡慕你"

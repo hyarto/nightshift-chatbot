@@ -4,6 +4,15 @@
 rules:
   # ---------------- she is asked
   - id: like_ask_pos_yes
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: "yes" }
     bonus: 1.8
     say:
@@ -11,12 +20,30 @@ rules:
       - "{like_obj}？喜欢，{like_reason}"
       - "还挺喜欢{like_obj}的，{like_reason}。你呢"
   - id: like_ask_pos_mid
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: mid }
     bonus: 1.8
     say:
       - "{like_obj}吗…{like_reason}"
       - "硬要说的话，{like_reason}"
   - id: like_ask_pos_no
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: pos, user.like_stance: "no" }
     bonus: 1.8
     say:
@@ -24,6 +51,15 @@ rules:
       - "还好吧…其实不怎么喜欢，{like_reason}"
       - "我？{like_reason}。你喜欢啊"
   - id: like_ask_neg_yes
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: "yes" }
     bonus: 1.8
     say:
@@ -31,12 +67,30 @@ rules:
       - "{like_obj}…受不了，{like_reason}"
       - "{like_obj}真的有点烦我，{like_reason}"
   - id: like_ask_neg_mid
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: mid }
     bonus: 1.8
     say:
       - "说不上讨厌，{like_reason}"
       - "也还好吧，{like_reason}"
   - id: like_ask_neg_no
+    follow:
+      why:
+        - "刚不是说了嘛，{like_reason}"
+        - "没什么别的，就是{like_reason}"
+      more:
+        - "没了，就这样，你呢"
+        - "没有然后，就是单纯{like_obj}这样"
+      real:
+        - "真的，不骗你"
     when: { user.like_kind: ask, user.like_verb: neg, user.like_stance: "no" }
     bonus: 1.8
     say:

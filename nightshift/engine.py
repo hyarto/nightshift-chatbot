@@ -45,7 +45,7 @@ _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what":
             "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
-_ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "callback", "relate", "body", "dawn")   # user brought content / asked: only things about the *user*
+_ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
 
 
 def _flip(text: str) -> str:
@@ -605,9 +605,10 @@ class ChatEngine:
                 break
         prev_ok = bool(prev) and int(bb.get("conv.prev_age", 99)) <= 3
         same_topic = bool(prev_ok and set(a.topics) & set(prev["topics"]) - {"how_are_you"})
-        fragment = not a.topics and not a.entities and a.length <= 10 and a.speech_act not in ("bye", "greet", "insult", "probe_bot", "thanks")
+        fragment = not a.topics and not a.entities and a.length <= 8 and "我" not in a.text and a.speech_act not in ("bye", "greet", "insult", "probe_bot", "thanks")
+        deictic = not a.topics and bool(re.search(r"^(那|这|它|他|她)|那个|这个|刚才|你说的|你刚说", a.text))   # "那个导演是谁" refers back
         focus = bool((prev_ok or t_age <= 3) and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
-                     and (fu_kind or same_topic or fragment or a.flags.get("reflex")))
+                     and (fu_kind or same_topic or fragment or deictic or a.flags.get("reflex")))
         follow_line = None
         hit = False
         if fu_kind and t_age <= 3 and bb.get("conv.expect") not in _NO_FOLLOW_EXPECT:
@@ -624,7 +625,8 @@ class ChatEngine:
         rule_id = rule.id if rule else "_safety"
         slots = self._slots(bb, a, st, turn)
         if follow_line:
-            slots["follow_line"] = re.sub(r"\{(\w+)\}", lambda m: slots.get(m.group(1), ""), follow_line)
+            merged = {**(th.get("slots") or {}), **slots}
+            slots["follow_line"] = re.sub(r"\{(\w+)\}", lambda m: merged.get(m.group(1), ""), follow_line)
         used_cb = False
         parts = []
         if rule:
@@ -662,8 +664,21 @@ class ChatEngine:
         if (rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest
                 and not (rule.id.startswith("ood_") and focus)):
             ex = [rule.group] if rule.group else []
-            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex,
-                                  only_groups=_ASIDE_OK_GROUPS if focus else (_ASIDE_OK_ENGAGED if (a.is_question or a.topics or a.entities) else (("milestone",) if listening else None)))   # M14: she only listens, but a warm milestone is fine
+            content = bool(a.topics or a.entities)
+            telling_like = not a.is_question and a.length >= 5 and a.speech_act in ("share", "chitchat", "ood", "complain")
+            no_cb = (content and not a.is_question) or telling_like     # they are telling you something: no "对了你之前说的…"
+            substantive = content and rule.specificity >= 2.5          # a real, topical answer (not entity_* small talk)
+            if focus:
+                only = _ASIDE_OK_GROUPS
+            elif a.is_question or substantive:
+                only = _ASIDE_OK_ENGAGED + (() if no_cb else ("callback",))
+            elif listening:
+                only = ("milestone",)
+            else:
+                only = None
+                if no_cb:
+                    ex.append("callback")            # never \"对了你之前说的…\" while they are telling you about something new
+            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex, only_groups=only)   # M14/M15: quiet while they talk
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
                 if atext:
@@ -702,7 +717,8 @@ class ChatEngine:
             st["prev"] = {"topics": ["feel_neg"], "entities": [], "valence": a.valence, "text": a.text[:40], "turn": turn}
         if (rule and not rule.silent and not rule.id.startswith(("ood_", "th_")) and rule.id != "catchall"
                 and (a.topics or a.entities or rule.follow)):
-            st["thread"] = {"rule": rule.id, "turn": turn, "follow": rule.follow}      # a new topical answer = a new thread
+            st["thread"] = {"rule": rule.id, "turn": turn, "follow": rule.follow,
+                            "slots": {k: slots[k] for k in ("like_obj", "like_reason", "entity", "user_pname", "gig_label", "doing") if k in slots}}      # a new topical answer = a new thread
         elif rule and rule.id.startswith("th_") and st.get("thread"):
             st["thread"]["turn"] = turn                                                  # answering a follow-up keeps it alive
             if hit and fu_kind:

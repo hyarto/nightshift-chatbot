@@ -289,7 +289,7 @@ def test_closeness_milestone_fires_once_later(pack):
         force(e, "s", **{"self.patience": 0.95, "self.trust": 0.8})
         texts = [e.respond("s", t).text for t in ["今天天气不错", "我喜欢爬山", "我最近在学做饭", "我喜欢吃面", "周末打算去逛街",
                                                   "我养了一只猫", "你平时听歌吗", "我今天心情很好", "我在看一部剧", "我喜欢周杰伦",
-                                                  "最近有点忙", "不过还好", "你周末干嘛", "我想去海边", "我也喜欢海"]]
+                                                  "最近有点忙", "不过还好", "你周末干嘛", "我喜欢海边", "我也喜欢海"]]
         hits = sum("聊这么久" in t or "网友" in t for t in texts)
         assert hits <= 1
         seen += hits

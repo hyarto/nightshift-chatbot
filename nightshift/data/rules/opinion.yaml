@@ -41,7 +41,7 @@ rules:
       - "说真的，我觉得你已经想好了，只是想有人说一句“可以”。那我说：可以，你先去做，错了再说"
       - "我不是专业的，就凭直觉讲：你越纠结，说明两边你都舍不得。那就挑后悔起来比较能接受的那个"
   - id: advice_curt
-    when: { user.act: advice, self.patience: { lt: 0.35 } }
+    when: { user.act: advice, self.patience: { lt: 0.35 }, conv.sad_turns: 0, conv.vent: 0 }
     bonus: 2.0
     say:
       - "我不太会给建议，你问问别人吧"
@@ -85,6 +85,15 @@ rules:
 
   # ---- pets
   - id: ask_pet
+    follow:
+      why:
+        - "房东不让啊，合同里写着，而且养不起，猫粮猫砂加看病，我自己都吃了上顿没下顿"
+        - "一个是房东不让，一个是钱，哪个都过不去"
+      more:
+        - "所以我就蹭麻薯，它不嫌我穷，哈哈"
+        - "没有然后，就蹭蹭室友的猫解解馋"
+      real:
+        - "真的，合同里写着不让养宠物"
     when: { user.topics: { contains: pet }, user.is_question: true }
     bonus: 1.2
     expect: pet_answer

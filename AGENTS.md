@@ -230,3 +230,22 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - M13.7 (r19 多天): 回溯记忆是“用户的事,她来关心”,**用户在给她建议时方向相反** → `advise_her` 那句话 `memory.mark_text_called`,否则隔天会问“房东那事有进展吗”。
   隔天汇报: `_wake` 里若 `life.advised` 存在,80% 置 `life.advice_pending/advice_text(=took[1])/advice_told`; 规则 `m13_open_advice`(open) / `m13_append_advice`(append,`set: life.advice_pending false`,所以被挡住也不丢); 之后问该 arc → `arc_status=="advised"`(`m13_arc_q_advised` 复述汇报,不会“没跟你提过”)。
   `conv.reopen_turn/conv.fresh_open`: 她迎接回来的用户后的第一句问好是正常的(`m13_greet_reopen`),不是重复问好; `_wake` 清 `topic_hist`。当前 **478 项测试**。
+
+
+## M15 (第八轮: 连贯性专项) 进度与约定
+- **接手(本轮)**: 仓库 clone 到 `/tmp/nightshift-chatbot`; 令牌只在推送时用 `GH_TOKEN=xxx /tmp/push.sh "msg"`(脚本在 /tmp 不在仓库: add -A + commit + `git -c credential.helper= -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push origin HEAD`);
+  `.git/config` 里不含令牌。依赖 `pip install --user --break-system-packages pyyaml pytest`。基线 556 → 现在 601 项测试。
+- **起因**: 用户反馈“角色对话不连贯,容易切话题”。r23(顺着话题追问)/r24(日常流动)脚本暴露: 兜底后乱插生活碎碎念、短追问(`为什么/结局呢/好看吗/一单多少钱`)接不上、回溯在用户正讲别的事时硬插。
+- **话题线程(engine `_respond` 里 `# M15 conversation thread` 段)**:
+  - `conv.focus`(bool): 3 轮内用户仍在她刚答的话题上(追问 `fu_*`、同话题、无话题短碎片、`那个/它/刚才` 指代)。focus 时: **不触发 interrupt(来单/电话),append 只放行 milestone/care/repair**,`ood_*` 之后不追加。
+  - 追加(append)分级: focus → 仅 `_ASIDE_OK_GROUPS`; 用户提问或她的回答是实质性的(`rule.specificity>=2.5`) → 只放“关于用户”的组(story/relate/body/dawn…); 用户在讲述(陈述句≥5 字)或带话题的陈述 → **一律不追加 callback**(“对了你之前说的…”); 用户给不出内容的轮次才放行 callback/arc 新闻/pull。
+    规则的 group 决定它算不算“关于用户”: 只有 `relate`(她把你的事联系到自己)是特意放行的,其他自说自话类 aside 保持 `aside`。
+  - 追问解析: lexicon 话题 `fu_why/followup_q(=然后呢)/fu_eval/fu_what/fu_end/fu_howmuch/really_q/fu_react/fu_try` → `engine._FU_KIND` → `user.fu`(why|more|eval|what|end|howmuch|real|react|try|none)。**只看第一个真话题**(`me_too` 可跳过),所以 `你为什么不回我`(you_silent)、`那你为什么不找个正经工作`(why_no_job)不会被当成追问。
+  - **Rule.follow**(rules.py 新字段): `follow: {why|more|eval|what|end|howmuch|real|react|try: [台词…]}` = 用户下一句是对*这条回答*的追问时她说什么。engine 在 `st["thread"]` 存 {rule, turn, follow, slots}(只有带话题/实体或带 follow 的主规则才刷新线程; `ood_*`/`th_*`/catchall 不刷新),追问命中则置 `thread.hit=true`,`th_follow_hit`(bonus 10)说 `{follow_line}`(台词里可用 `{like_reason}` 等线程快照槽位)。同一种追问只答一次(用掉就从线程里删),第二次落到 `th_*_generic`。
+  - **新增 follow 的做法**: 在规则 id 那行下面加 `follow:` 块(见 `/tmp/w/addfollow.py` 思路或手写); 台词必须对该规则的**所有 say 分支**成立(一个 follow 对应整条规则,不是某个分支); 否则把规则的 say 收敛成口径一致的几条(shows_q_say 就这么做的: 所有分支都是《雾港》)。
+  - `rules/thread.yaml`(`th_` 前缀,引擎靠前缀保持线程): `th_follow_hit` → `th_*_generic`(无 follow 时按追问种类的通用但**在上下文里**的回答) → `th_fu_nocontext`(没有可追的:“什么为什么,我没跟上”) → `th_ood_clarify`(线程里超纲问句: “你是问哪个”而不是“我就是个打零工的”)。**不要**在线程里再用打零工搪塞。
+- `rules/m15.yaml`: lost_user(不知道该怎么办,不再“我不太会给建议”)、cope_q、meeting(+ 吐槽接续 `conv.prev_topics`)、plan_go(+ `expect: plan_go_answer` 只接“和朋友/一个人…”这类真回答,新陈述不吞)、exp_bare。
+- 用户的宠物: `user.pet_talk`(= pname 命中,或 3 轮内聊过宠物且句中有“它”的陈述) + `pet_trait/pet_mess/user_angry` → `th_pet_*`(有名字/无名字两套,避免槽位缺失丢整条)、`th_user_angry_pet`。`profile.pet_rx` 现在认 `我家有只狗`。
+- **expect 又踩坑**: 新的 `plan_go_answer` 一开始会吞掉任何下一句陈述(“我买了个新杯子”);凡设了 expect 的规则,配套的“回答”规则必须用 `user.text` 正则限定真的像回答。
+- **反复出现的陷阱**: 词典里“好看吗/为什么/然后呢”这类短问句很容易被更早的 topic 抢走或抢走别人; 改完跑 `tests/test_m15.py::test_follow_up_topics_*`。`persona.yaml: repeat.ignore_topics` 里已加入所有 fu_* (否则追问会被加“怎么又问,”前缀)。
+- r23/r24 探索脚本在 `tests/scripts/review_r23_thread.txt` / `review_r24_flow.txt`: `python3 -m nightshift --fast --seed 3 --script tests/scripts/review_r23_thread.txt`。

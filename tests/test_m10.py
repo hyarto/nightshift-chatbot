@@ -104,6 +104,7 @@ def test_quote_uses_corrected_text(engine):
 def _hurt(engine, sid="c"):
     force(engine, sid, **{"self.patience": 0.9, "life.hunger": 0.0})
     engine.respond(sid, "我真的快崩溃了 什么都做不好")
+    engine.respond(sid, "我好难受 撑不下去了")
 
 
 def test_she_checks_in_later_after_you_were_hurting(engine):
@@ -169,8 +170,9 @@ def test_sleepy_arc_ends_with_her_asleep(engine):
         force(engine, "n", **{"self.energy": 0.15, "time.minutes": 23 * 60 + 40.0})
         r = engine.respond("n", line)
         ids.append(r.append_id or r.rule_id)
-        if engine.state("n").get("conv.asleep") and asleep_at is None:
+        if engine.state("n").get("conv.asleep"):
             asleep_at = i
+            break
     assert "sleepy_signoff" in ids and asleep_at is not None, ids
     # once asleep she is mostly silent (read, no reply) and never answers like an awake person
     tail = []
@@ -238,3 +240,65 @@ def test_long_chats_do_not_repeat_the_same_bubble_soon(pack):
     assert st["bubbles"] > 100
     assert st["near_repeats"] <= 0.03 * st["bubbles"], st["near"].most_common(5)
     assert max(st["rules"].values()) < 0.3 * st["turns"], st["rules"].most_common(3)
+
+
+def test_a_single_grumble_does_not_trigger_a_care_check(engine):
+    force(engine, "g", **{"self.patience": 0.9})
+    engine.respond("g", "狗把我拖鞋咬坏了 气死我了")
+    assert not engine.state("g").get("conv.care_pending")
+
+
+# ---------------------------------------------------------------- M10.7 review round 5 (night / cold / talker)
+def test_tebie_is_not_a_negation(engine):
+    """特别开心 used to read as 别+开心 (negated) -> sentiment neg."""
+    for t in ["我今天特别开心", "我特别喜欢这个", "他特别棒"]:
+        assert engine.analyzer.analyze(t).sentiment == "pos", t
+    assert engine.analyzer.analyze("我不开心").sentiment == "neg"
+    assert engine.analyzer.analyze("别开心太早").sentiment != "pos"
+
+
+def test_good_news_gets_congratulations_not_a_yawn(engine):
+    r = say(engine, "我今天特别开心 我终于拿到offer了 是一家我特别想去的公司")
+    assert r.rule_id == "good_news_work" and ("恭喜" in txt(r) or "高兴" in txt(r) or "庆祝" in txt(r))
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("其实我有点想辞职", "quit_user_empathy"), ("你当初辞职的时候怕不怕", "quit_ask_say"), ("后来后悔过吗", "quit_ask_say"),
+    ("你妈后来接受了吗", "mom_relation_say"), ("我跟我妈也经常吵", "family_conflict_empathy"),
+    ("你有没有被人误解过", "misunderstood_say"), ("谢谢你陪我聊", "thanks_chat_say"), ("聊完好像好一点了", "feel_better_say"),
+    ("你平时几点睡", "sleep_sched_say"), ("你困了吧", "sleepy_q_awake"), ("你能一直陪我聊天吗", "stay_with_me_say"),
+    ("我带它下楼溜一圈", "user_brb_say"), ("我想去日本玩 看樱花", "user_travel_say"), ("你去过国外吗", "abroad_ask_say"),
+    ("你叫我什么都行", "call_me_say"), ("那我们睡吧", "goodnight_say"),
+])
+def test_round5_questions_and_statements(engine, text, rule):
+    r = say(engine, text, **{"self.patience": 0.9, "self.mood": 0.0, "self.energy": 0.7})
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_self_blame_with_a_lead_in_is_recognised(engine):
+    r = say(engine, "我有时候觉得自己很没用")
+    assert "self_blame" in r.analysis.topics
+
+
+def test_pet_added_with_also_and_pronoun_followups(engine):
+    assert say(engine, "对了我还养了一只狗 叫旺财 是只柴犬").rule_id == "pname_learned"
+    r = say(engine, "昨天它把我的拖鞋咬坏了")
+    assert "旺财" in txt(r)
+    assert say(engine, "你觉得它是不是想出去玩").rule_id == "pet_question_say"
+
+
+def test_user_wishes_are_not_hijacked_by_chat_request(engine):
+    assert say(engine, "你有没有什么特别想做的事").rule_id.startswith("plan")
+
+
+def test_review_scripts_run_clean_and_without_banned_phrases(pack):
+    import pathlib
+    for f in sorted(pathlib.Path(__file__).parent.joinpath("scripts").glob("review_r[4-7]*.txt")):
+        e = ChatEngine(pack, db_path=":memory:", seed=11)
+        e.opening("x")
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.startswith("/"):
+                continue
+            r = e.respond("x", line)
+            assert not any(b in txt(r) for b in BANNED), (f.name, line, txt(r))

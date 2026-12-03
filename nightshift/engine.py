@@ -304,7 +304,11 @@ class ChatEngine:
         if a.name:
             learned["name"] = a.name
         pn = prof.get("pname")
-        bb.set("user.pname_hit", bool(pn and pn in a.text and "pname" not in learned))   # she knows the pet's name now
+        pet_warm = turn - int(st.get("pet_ctx", -99)) <= 3          # pets were the subject within the last few turns: "它" = the pet
+        hit = bool(pn and (pn in a.text or ("它" in a.text and pet_warm)) and "pname" not in learned)
+        bb.set("user.pname_hit", hit)
+        if hit or "pet" in a.topics or "cat" in a.topics or any(e.cat == "animal" for e in a.entities) or "pet" in learned:
+            st["pet_ctx"] = turn   # she knows the pet's name now
         bb.set("user.learned", ",".join(sorted(learned)))      # job,city,... that this very turn revealed
         if like and like["kind"] == "share" and like["level"] != "meh":
             key = "likes" if like["verb"] == "pos" else "dislikes"
@@ -358,7 +362,9 @@ class ChatEngine:
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)
         # delayed care: remember that the user was hurting; a few turns later (or next visit) she asks if it got better
-        if hurting:
+        neg_streak = int(bb.get("conv.neg_streak", 0)) + 1 if a.sentiment == "neg" else 0
+        bb.set("conv.neg_streak", neg_streak)
+        if hurting and (neg_streak >= 2 or "love" in a.topics or "self_blame" in a.topics):   # sustained distress, not one grumble
             bb.update({"conv.care_pending": True, "conv.hurt_turn": turn})
         bb.set("conv.care_age", turn - int(bb.get("conv.hurt_turn", turn)) if bb.get("conv.care_pending") else 0)
         # repair: her own bad state (hungry / dead phone / money worries) made her curt -> apologise once it passes

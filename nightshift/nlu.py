@@ -23,6 +23,10 @@ def _t(el: Optional[ET.Element]) -> str:
     return (el.text or "").strip() if el is not None else ""
 
 
+# words that merely *end* in a negator character: 特别开心 is not 别+开心
+_NOT_NEG = ("特别", "分别", "个别", "告别", "差别", "区别", "道别", "离别", "辞别", "性别", "另别", "类别", "辨别")
+
+
 @dataclass
 class ActDef:
     name: str
@@ -112,7 +116,7 @@ class LexiconAnalyzer:
                         break
                     start = i + len(word)
                     prefix = text[max(0, i - 2): i]
-                    neg = any(prefix.endswith(n) for n in lex.negators)
+                    neg = any(prefix.endswith(n) for n in lex.negators) and not prefix.endswith(_NOT_NEG)
                     score += (-sign if neg else sign) * w
         if lex.sarcasm.search(text):
             return "sarcastic", min(score, 0.0) - 0.5

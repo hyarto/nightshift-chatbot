@@ -30,6 +30,19 @@ CORPUS = [
 ]
 
 
+def _review_lines() -> list:
+    """Every line of the review scripts (tests/scripts/*.txt) joins the corpus: real conversations > hand-picked probes."""
+    import pathlib
+    d = pathlib.Path(__file__).resolve().parent.parent / "tests" / "scripts"
+    out = []
+    for f in sorted(d.glob("*.txt")) if d.is_dir() else []:
+        out += [l.strip() for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("/")]
+    return out
+
+
+CORPUS = CORPUS + _review_lines()
+
+
 def coverage(pack=None, turns: int = 4000, seed: int = 0) -> int:
     rng = random.Random(seed)
     eng = ChatEngine(pack, seed=seed)

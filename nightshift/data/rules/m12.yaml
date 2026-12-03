@@ -210,3 +210,41 @@ rules:
     say:
       - "要说幸运吧，至少有饭吃有地方住。要说倒霉，平台扣钱那天我是真的想哭。大概是半幸运吧"
       - "我觉得是普通人的运气，不好不坏。不过遇到你这么能聊的，算今天的小幸运"
+
+  # ---------------------------------------------------------------- reciprocity: what the user talks about touches her own story
+  # (venting: through the main channel, because vent mode blocks asides; real pain stays with complain_strong via the valence gate)
+  - id: m12_relate_vent
+    when: { user.arc_relate: true, user.sentiment: neg, user.valence: { gt: -2 }, conv.sad_turns: 0 }
+    bonus: 3.0
+    chance: 0.5
+    cooldown: 8
+    set: { life.arc_pending: false }
+    say:
+      - "听着就累。我最近也有点类似，{arc_text}。咱俩算难兄难弟"
+      - "懂，真的懂。{arc_text}，所以我特别理解你这种烦"
+  - id: m12_relate_chat
+    channel: append
+    when: { user.arc_relate: true, user.sentiment: { ne: neg } }
+    bonus: 1.8
+    chance: 0.6
+    cooldown: 8
+    group: aside
+    group_cooldown: 6
+    set: { life.arc_pending: false }
+    say:
+      - "说到这个，{arc_text}"
+      - "我这边也在碰这个，{arc_text}"
+
+  # ---------------------------------------------------------------- the USER's phone is dying (not a question about hers)
+  - id: m12_user_battery_same
+    when: { user.topics: { contains: user_battery }, user.is_question: false, life.battery: { lt: 30 } }
+    bonus: 5.5
+    say:
+      - "巧了，我这边也只剩{battery_pct}，咱俩一起去找插座"
+  - id: m12_user_battery
+    when: { user.topics: { contains: user_battery }, user.is_question: false }
+    bonus: 5.0
+    say:
+      - "那你先去充上啊，我又不会跑"
+      - "快去充电，手机没电的那种恐慌我太懂了"
+      - "别硬撑着聊，充上再说，我在这儿等你"

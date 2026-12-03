@@ -160,7 +160,7 @@
     <topic name="buy_house"><p>(你(会|想|打算|能)买房|买得起房|你想买房|买房吗)</p></topic>
     <topic name="shows_q"><p>(你(平时|一般)?(看|追)什么(剧|电影|综艺|番|书)|最近(在)?(看|追)什么)</p></topic>
     <topic name="newyear_q"><p>(过年|春节|年夜饭|回家过年)</p></topic>
-    <topic name="interview_user"><p>(我.{0,4}(要|去|刚|明天|今天).{0,3}面试|我面试|面试完了|有什么.{0,2}技巧|面试.{0,4}技巧)</p></topic>
+    <topic name="interview_user"><p>(我.{0,6}(要|去|刚|明天|今天|准备|参加|报名|约了|约到|有个|下周|后天).{0,4}面试|我面试|面试完了|有什么.{0,2}技巧|面试.{0,4}技巧)</p></topic>
     <topic name="interview_ask"><p>(你(以前|之前)?面试.{0,4}(紧张|怎么样|吗)|你面试过)</p></topic>
     <topic name="secret_q"><p>(你有(没有)?(什么)?秘密|有什么秘密|可以告诉我吗|能告诉我吗|告诉我吧)</p></topic>
     <topic name="smile_q"><p>(你笑起来|你笑的时候|你长得好看吗|你好看吗|你漂亮吗)</p></topic>
@@ -220,6 +220,7 @@
       <topic name="said_before"><p>(你(不是)?(昨天|前天|上次|之前|前面).{0,4}(是不是|不是)?(也|就)?(这么|这样|那样)说|你(昨天|前天|上次)说过)</p></topic>
     <topic name="cute_to_her"><p>(你.{0,3}(可爱|萌)|好可爱|太可爱)</p></topic>
     <topic name="lucky_q"><p>(你(有没有|是不是)?(觉得)?自己(很|挺|算)?(幸运|倒霉|幸福|不幸)|你觉得自己(幸运|幸福|倒霉)吗)</p></topic>
+      <topic name="user_battery"><p>(我(的)?(手机|电脑|平板|电).{0,5}(快没电|没电了|要没电|没电啦|关机|电量低|只剩))</p></topic>
   </topics>
 
   <!-- cat = category; weight = how worth a delayed callback it is (0 = never) -->

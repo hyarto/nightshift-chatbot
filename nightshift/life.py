@@ -158,6 +158,11 @@ class Life:
             return "hit"
         return "done" if hit["id"] in (bb.get("life.arc_done") or []) else "none"
 
+    def arc_relates(self, bb: Blackboard, topics: List[str]) -> bool:
+        """Does what the user is talking about touch her current story? (then she can say \"我这边也有类似的\")"""
+        arc = self.arc(bb)
+        return bool(arc and set(arc.get("relate", [])) & set(topics) and self.arc_text(bb))
+
     def arc_text(self, bb: Blackboard) -> str:
         arc, i = self.arc(bb), int(bb.get("life.arc_i", -1))
         if arc is None or not (0 <= i < len(arc["stages"])):

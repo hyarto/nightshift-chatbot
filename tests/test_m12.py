@@ -241,3 +241,47 @@ def test_weighty_is_really_passed_to_the_planner(pack):
     assert seen and all(seen[-1:]), seen
     say(e, "你吃饭了吗", sid="calm", **CALM)
     assert seen[-1] is False
+
+
+# ---------------------------------------------------------------- round 15: reciprocity & topic changes while she is "listening"
+@pytest.mark.parametrize("text,rule", [
+    ("我手机又快没电了", "m12_user_battery"),
+    ("我最近在准备面试 有点紧张", "interview_user_say"),
+])
+def test_round15_inputs(engine, text, rule):
+    assert say(engine, text, **CALM).rule_id == rule
+
+
+def test_bounce_back_after_users_interview_is_about_her_own(engine):
+    say(engine, "我最近在准备面试 有点紧张", **CALM)
+    assert say(engine, "你呢").rule_id == "interview_ask_say"
+
+
+def test_listening_mode_does_not_swallow_a_new_concrete_topic(engine):
+    say(engine, "我分手了 真的好难过", **CALM)
+    r = say(engine, "对了 我手机又快没电了")
+    assert r.rule_id == "m12_user_battery", r.rule_id          # not "然后呢，你当时怎么想的"
+    r2 = say(engine, "嗯", sid="s")                             # but a bare 嗯 is still answered by listening
+    assert r2.rule_id in ("listen_sad", "ack_cold_1", "ack_default") or r2.rule_id.startswith(("ack", "listen"))
+
+
+def test_she_relates_a_mild_gripe_to_her_own_storyline(pack):
+    hit = 0
+    for seed in range(40):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **CALM, **{"life.arc": "roommate_noise", "life.arc_i": 0, "life.arc_turn": 99, "life.arc_done": []})
+        r = e.respond("s", "我室友天天半夜吵 睡不着")
+        if r.rule_id == "m12_relate_vent":
+            hit += 1
+            assert "室友最近半夜在客厅打电话" in txt(r)
+    assert hit >= 5
+
+
+def test_relate_never_fires_for_a_different_topic(pack):
+    for seed in range(20):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **CALM, **{"life.arc": "rent_gap", "life.arc_i": 0, "life.arc_turn": 99, "life.arc_done": []})
+        r = e.respond("s", "我室友天天半夜吵 睡不着")
+        assert r.rule_id != "m12_relate_vent" and r.append_id != "m12_relate_chat"

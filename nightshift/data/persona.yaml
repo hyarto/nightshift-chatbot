@@ -271,3 +271,10 @@ stories:
     - { id: deadline, label: 工作上那件事, pat: "(汇报|提案|交稿|项目上线|交付|述职|评审)" }
     - { id: family, label: 家里的事, pat: "(我(妈|爸|奶奶|爷爷|姐|哥|弟|妹)).{0,6}(生病|住院|手术|要来|来看我)" }
 
+
+# M12: bounce-back "你呢": the user's topic (user's own situation) becomes the matching question about HER
+reflex_map:
+  interview_user: interview_ask
+  checkup_user: checkup_ask
+  user_ate: eaten
+  user_sleepy: sleepy_q

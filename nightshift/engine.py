@@ -332,7 +332,8 @@ class ChatEngine:
         prev = st.get("prev")
         if prev and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
             # carry the previous topic over: she answers the user's own question about herself
-            a.topics = [t for t in prev["topics"] if t != "how_are_you"]
+            rmap = self.pack.persona.get("reflex_map", {})
+            a.topics = [rmap.get(t, t) for t in prev["topics"] if t != "how_are_you"]
             a.entities = [Entity(*e) for e in prev["entities"]]
             a.is_question, a.speech_act, a.ood = True, "question", False
             a.flags["reflex"] = True
@@ -426,6 +427,7 @@ class ChatEngine:
         # 3. private agenda: patience / trust / mood, clock, obsession
         self.agenda.step(bb)
         self.life.step(bb, turn)
+        bb.set("user.arc_relate", "arc_q" not in a.topics and self.life.arc_relates(bb, a.topics))
         stage = self._stage(float(bb.get("self.trust", 0.0)))
         bb.set("conv.stage_up", bool(bb.get("conv.stage") and stage != bb.get("conv.stage") and
                                      self.stages.index(stage) > self.stages.index(bb.get("conv.stage"))))

@@ -125,18 +125,21 @@ arc_rates:
 arcs:
   - id: rent_gap
     keys: [房租, 房东]
+    relate: [money, rent, rent_amount, money_view, ask_money]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 这个月房租还差三百多，房东已经在群里催了
       - 房租凑到一半了，这几天多接几单应该能补上
       - 房租交上了，房东回了个“收到”，我盯着那俩字看了半天
   - id: client_revise
     keys: [甲方, 改稿, 过稿, 片子]
+    relate: [boss, work_stress, gig_tired]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 有个甲方让我改第三版了，说想要“更有感觉”，我也不知道什么叫更有感觉
       - 第四版改完发过去了，他已读没回，我在等审判
       - 那条片子终于过稿了，尾款说下周结，我先不信
   - id: formal_job
     keys: [正式工, 正式岗, 简历, 面试, 社保]
+    relate: [interview_user, quit_user, parents_pressure, work_stress]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 我妈逼着我投了个仓库正式岗的简历，还是缴社保的那种
       - 那个正式岗约我面试了，周五，我在想穿什么才不像来兼职的
@@ -144,18 +147,21 @@ arcs:
       - 那个岗位一直没消息，我已经默认没戏了，不过也有点松了口气
   - id: phone_screen
     keys: [手机, 屏幕, 电池]
+    relate: [battery]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 手机屏幕又裂了一道，不影响用，就是扎手
       - 去问了换电池，要一百八，我先拖着
       - 电池换完了，现在能撑一整天，我有点感动
   - id: roommate_noise
     keys: [室友]
+    relate: [live_alone, sleep, sleep_sched, home]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 室友最近半夜在客厅打电话，我睡眠有点受影响
       - 跟室友说了，她挺不好意思的，说以后戴耳机
       - 室友现在真的小声了，合租有时候也挺温暖的
   - id: mom_visit
     keys: [我妈, 妈妈要来, 我妈要来]
+    relate: [family, family_conflict, mom_relation, miss_home, parents_pressure]      # user topics she can answer with "我这边也有类似的"
     stages:
       - 我妈说下个月要来看我，我得想办法把出租屋收拾得像样一点
       - 我开始偷偷收拾房间了，主要是怕她看到泡面箱

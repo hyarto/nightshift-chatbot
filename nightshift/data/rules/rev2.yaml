@@ -160,7 +160,7 @@ rules:
       - "你不是失败，你只是现在特别难受。我天天觉得自己一事无成，也还在撑着，你也是"
       - "一次没成不代表你失败，只是这件事没成。说真的，你已经很努力了"
   - id: listen_sad
-    when: { conv.sad_turns: { gt: 0 }, user.act: { in: [share, chitchat, ood, ack] } }
+    when: { conv.sad_turns: { gt: 0 }, user.act: { in: [share, chitchat, ood, ack] }, user.topic: none }   # a concrete new topic gets a topical answer
     bonus: 1.2
     no_append: true
     say:

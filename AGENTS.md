@@ -188,3 +188,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   用户问“房租后来怎么样了”→ `Life.arc_status`: generic/hit(讲当前阶段) | done(“早翻篇了”) | none(**“这事我没跟你提过”——诚实,不凭空编**)。arcs 必须写 `keys` 关键词,新增 arc 同时要想想 `arc_q` 词典正则要不要加词。
 - M12.5 **存量 bug**: `weighty` 从 M11.5 起就没传给 planner(统计测试靠运气过); 现在 `engine._respond` 在 `hurting/sad/honest/crush` 时传 True。**凡是“ctx 里的某个键”都要有测试断言它真被传了,不能只测效果。**
 - 当前: **390 项测试**。
+- M12.6 (r15): **自我披露对等**: arcs 有 `relate` 话题表,engine 每轮算 `user.arc_relate`(arc_q 除外)。吐槽(neg 且 valence>-2 且 `conv.sad_turns: 0`)→ **主通道** `m12_relate_vent`(吐槽安静模式 `conv.vent` 会挡 append,所以不能用 append);
+  中性话题 → append `m12_relate_chat`。真痛苦(valence≤-2)仍归 `complain_strong`,她不抢戏。
+  `listen_sad` 加了 `user.topic: none`: 陪伴模式 4 轮里用户换到具体话题(房租/妈催婚/手机)要给话题化回应,而不是复读“然后呢,你当时怎么想的”。
+  `persona.yaml: reflex_map`: “你呢”接上一轮话题时把用户视角话题换成她的版本(interview_user→interview_ask…)。新增成对话题时要同步这里。
+  `user_battery`(我手机快没电) 与 `battery`(你手机还有电吗) 是两个方向; 她的电量低时答“巧了我也是”。**同一个关键词常有“用户的事/她的事”两个方向,加词典时要成对想。**
+- 当前: **396 项测试**。

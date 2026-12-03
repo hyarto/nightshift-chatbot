@@ -37,7 +37,7 @@ from .timing import HumanPlanner
 
 
 # "你呢 / 那你呢 / 你也是吗": a bounce-back that only makes sense against the user's previous turn
-_REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我也一样)?[ ,，]*(那|所以|诶|哎|欸)?你(自己)?(那边|这边)?(呢|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
+_REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我也一样)?[ ,，]*(那|所以|诶|哎|欸)?你(自己)?(那边|这边)?(呢|觉得呢|觉得怎么样|怎么看|怎么想的|也是吗|也一样吗|也这样吗|也是这样吗|是不是也是|也有吗|也会吗|也是吧)[?？!！。~～ 啊呀]*$")
 
 
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
@@ -609,12 +609,18 @@ class ChatEngine:
         deictic = not a.topics and bool(re.search(r"^(那|这|它|他|她)|那个|这个|刚才|你说的|你刚说", a.text))   # "那个导演是谁" refers back
         focus = bool((prev_ok or t_age <= 3) and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
                      and (fu_kind or same_topic or fragment or deictic or a.flags.get("reflex")))
-        follow_line = None
+        follow_line = follow_raw = None
         hit = False
         if fu_kind and t_age <= 3 and bb.get("conv.expect") not in _NO_FOLLOW_EXPECT:
             lines = [x for x in (th.get("follow") or {}).get(fu_kind, [])]
             if lines:
-                follow_line, hit = self.rng.choice(lines), True
+                used = (th.get("used") or {}).get(fu_kind, [])
+                fresh = [x for x in lines if x not in used]
+                follow_line, hit = self.rng.choice(fresh or lines), True
+                follow_raw = follow_line
+                if not fresh:                       # asked the same thing again: she repeats herself, a bit put out
+                    pre = self.pack.persona.get("repeat", {}).get("prefixes") or ["刚说过啦，"]
+                    follow_line = self.rng.choice(pre) + follow_line
         bb.update({"conv.focus": focus, "thread.age": t_age, "thread.rule": th.get("rule", ""), "thread.hit": hit,
                    "user.fu": fu_kind or "none"})
 
@@ -708,10 +714,14 @@ class ChatEngine:
         # 5. persist
         bb.set("conv.last_act", a.speech_act)
         st["last_text"] = norm
+        weak = ("zaima", "time", "me_too", "ask_opinion", "tease_guess", "followup_q", "really_q")       # carry no subject of their own
+        keep = [t for t in a.topics if t not in weak and t not in _FU_KIND]
         if not a.flags.get("reflex") and (a.topics or a.entities) and a.speech_act not in ("bye", "greet", "insult"):
-            st["prev"] = {"topics": [t for t in a.topics if t not in ("zaima", "time")],
-                          "entities": [[e.text, e.cat, e.weight, e.pos] for e in a.entities],
-                          "valence": a.valence, "text": a.text[:40], "turn": turn}
+            if keep or a.entities or not st.get("prev"):
+                st["prev"] = {"topics": keep, "entities": [[e.text, e.cat, e.weight, e.pos] for e in a.entities],
+                              "valence": a.valence, "text": a.text[:40], "turn": turn}
+            elif a.topics and a.topics[0] in _FU_KIND or a.topics[0] in weak:
+                st["prev"]["turn"] = turn                 # a follow-up keeps the subject it follows alive
         elif (not a.flags.get("reflex") and a.sentiment == "neg" and a.speech_act in ("complain", "share")
               and not a.is_question):         # M14: "今天好累啊" -> "你呢" means "are you tired too", not an older topic
             st["prev"] = {"topics": ["feel_neg"], "entities": [], "valence": a.valence, "text": a.text[:40], "turn": turn}
@@ -721,9 +731,12 @@ class ChatEngine:
                             "slots": {k: slots[k] for k in ("like_obj", "like_reason", "entity", "user_pname", "gig_label", "doing") if k in slots}}      # a new topical answer = a new thread
         elif rule and rule.id.startswith("th_") and st.get("thread"):
             st["thread"]["turn"] = turn                                                  # answering a follow-up keeps it alive
-            if hit and fu_kind:
-                st["thread"]["follow"] = {k: v for k, v in st["thread"]["follow"].items() if k != fu_kind}   # said once, not again
+            if hit and fu_kind and rule.id == "th_follow_hit":
+                st["thread"].setdefault("used", {}).setdefault(fu_kind, []).append(follow_raw)          # said once: next time another line
         said = self._said(msgs)
+        last_b = said[-1] if said else ""          # M15: did she just ask something? short answers ("有啊/没有/还行") bind to it
+        bb.set("conv.she_asked", ("open" if re.search(r"什么|哪|怎么|为什么|多少|谁|几|如何|怎样", last_b) else "yn")
+               if re.search(r"[？?]\s*$|(吗|呢|吧|什么|哪里|哪个|怎么样|怎么了|咋了|多少|谁|几点|为啥)\s*$", last_b) else "none")
         if said:
             st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote
         st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()

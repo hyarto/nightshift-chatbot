@@ -48,6 +48,13 @@ rules:
       - "没什么惊喜，普普通通那种"
       - "不剧透，你自己去看"
       - "结局嘛，也就那样，过程比结局有意思"
+  - id: th_howmuch_not_delivery
+    when: { user.fu: howmuch, conv.focus: true, user.text: { regex: "单" }, life.gig: { ne: delivery } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "我今天不跑单，{gig_label}，{gig_pay}"
+      - "跑单那是之前的事了，今天{gig_label}，{gig_pay}"
   - id: th_howmuch_gig
     when: { user.fu: howmuch, conv.focus: true, conv.prev_topics: { regex: "gig|delivery|doing_now|gig_tired|income_q|earn_today|ask_money|money|why_no_job" } }
     bonus: 3.0
@@ -201,3 +208,62 @@ rules:
       - "换我也得气炸，然后呢"
       - "太气人了吧，后来怎么样了"
       - "气归气，别气坏了自己"
+
+  # ---------------------------------------------------------------- short answers to what SHE just asked (conv.she_asked)
+  # "有啊 / 没有 / 还行 / 随便" used to fall to generic cold-ack lines (“你怎么就嗯了”). They are answers.
+  - id: th_ans_yes
+    when: { conv.she_asked: yn, user.topic: none, user.len: { lte: 6 }, user.is_question: false,
+            user.text: { regex: "^(有|有啊|有的|对|对啊|是|是啊|是的|会|会啊|想|想啊|想的|去过|吃了|吃过|看过|试过|好|好啊|行|可以|当然|肯定|养了|有呢)[啊呀哦呢的~～!！。 ]*$" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "是吗，说说看"
+      - "哈哈我就猜是这样"
+      - "哦～这样啊，那挺好的"
+      - "真的啊，具体呢，讲讲"
+  - id: th_ans_no
+    when: { conv.she_asked: { in: [yn, open] }, user.topic: none, user.len: { lte: 6 }, user.is_question: false,
+            user.text: { regex: "^(没有|没|没呢|没有啊|没去过|没吃|没吃呢|还没|还没呢|不会|不想|不是|不|不啊|不用|不要|不行|没怎么|不太|算了|没什么)[啊呀哦呢的~～!！。 ]*$" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "这样啊，那也挺好"
+      - "哦，没有啊，也正常"
+      - "嗯嗯，了解"
+      - "行吧，那就先这样"
+  - id: th_ans_vague
+    when: { conv.she_asked: { in: [yn, open] }, user.topic: none, user.len: { lte: 6 }, user.is_question: false,
+            user.text: { regex: "^(还行|还好|一般|凑合|看情况|不一定|说不准|就那样|差不多|马马虎虎|可能吧|应该吧|大概吧|不知道|不清楚|不太清楚)[啊呀哦呢吧的~～!！。 ]*$" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "懂，说不清的那种"
+      - "哈哈这个回答很你"
+      - "那就是不好不坏吧"
+      - "行，那就先这样"
+  - id: th_ans_whatever
+    when: { conv.she_asked: { in: [yn, open] }, user.topic: none, user.len: { lte: 6 }, user.is_question: false,
+            user.text: { regex: "^(随便|都行|都可以|无所谓|你定|你决定|你看着办|看你)[啊呀哦呢吧的~～!！。 ]*$" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "哈哈，你这样我很难办啊"
+      - "随便是最难的选项你知道吗"
+      - "那我来定？你别后悔"
+  - id: th_ask_opinion
+    when: { user.topics: { contains: ask_opinion } }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "我吗…我觉得你心里应该已经有倾向了，你先说说偏哪边"
+      - "说实话我没想好，你先讲讲你的想法，我再接"
+      - "我的看法不一定对，你先说，我跟着想"
+  - id: th_tease_guess
+    when: { user.topics: { contains: tease_guess } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "哼，不说就不说，我自己猜"
+      - "你这样我会很好奇的诶"
+      - "行，我猜猜…算了猜不到，你赢了"
+      - "那我先记着，你早晚得告诉我"

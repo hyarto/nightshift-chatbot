@@ -48,9 +48,9 @@ rules:
   - id: ack_cold
     when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 } }
     say:
-      - "你怎么就嗯了"
+      - "怎么话变少了"
       - "怎么了，聊着聊着没话了"
-      - "嗯是什么意思，忙吗还是不想聊了？"
+      - "怎么了，是在忙还是不想聊了？"
   - id: ack_cold_low_patience
     when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     say:

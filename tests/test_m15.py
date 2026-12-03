@@ -59,11 +59,16 @@ def test_why_after_her_answer_is_answered_from_that_rule(engine):
     assert not any(s in txt(r2) for s in SHRUGS)
 
 
-def test_follow_line_is_said_once_then_generic(engine):
+def test_follow_lines_rotate_and_repeat_with_a_prefix(engine):
     engine.respond("s", "你最近看了什么")
-    assert engine.respond("s", "结局呢").rule_id == "th_follow_hit"
-    r = engine.respond("s", "结局呢")
-    assert r.rule_id != "th_follow_hit" and r.rule_id.startswith("th_")          # no second identical spoiler line
+    first = engine.respond("s", "结局呢")
+    assert first.rule_id == "th_follow_hit"
+    lines = engine.pack.rules and next(r for r in engine.pack.rules if r.id == "shows_q_say").follow["end"]
+    seen = [txt(first)]
+    for _ in range(len(lines)):                       # every line gets used once before anything repeats
+        seen.append(txt(engine.respond("s", "结局呢")))
+    assert len({x for x in seen[:len(lines)]}) == len(lines), seen
+    assert any(p in seen[-1] for p in engine.pack.persona["repeat"]["prefixes"]), seen[-1]
 
 
 def test_taste_why_uses_the_stored_reason(engine):

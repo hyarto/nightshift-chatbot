@@ -155,6 +155,23 @@ class ChatEngine:
         return {k: v for k, v in s.items() if v}
 
 
+    def skip_time(self, sid: str, hours: float) -> None:
+        """Dev / review helper: pretend ``hours`` passed since the last message (turn log + story clock), so the next\n        ``opening()`` sees a returning user. Used by CLI scripts (``/age 30``) and tests."""
+        with self._lock:
+            self.storage.db.execute("UPDATE turns SET ts=ts-? WHERE session_id=?", (hours * 3600, sid))
+            st = self.storage.load_session(sid)
+            if st is not None:
+                for story in st.get("stories", []):
+                    story["ts"] -= hours * 3600
+                self.storage.save_session(sid, st)
+
+    def set_state(self, sid: str, **kv: Any) -> None:
+        """Dev / review helper: force blackboard keys of a session (``/set time.minutes 1400``)."""
+        with self._lock:
+            st = self._load(sid)
+            st["bb"].update(kv)
+            self.storage.save_session(sid, st)
+
     def _make_nick(self, prof: Dict[str, Any]) -> str:
         """A nickname made from what she knows about the user (pet / job), else from a small pool. Kept for the session."""
         cfg = self.pack.persona.get("nickname", {})
@@ -405,6 +422,11 @@ class ChatEngine:
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
         bb.set("conv.expect", st.get("expect") or "none")
         st["expect"] = None
+        rep = None if story else self.stories.close_if_reported(st, a.text)      # M12: they told her the result unasked
+        if rep:                                       # (overrides a stale expectation such as callback_answer: they changed the subject)
+            st["story_now"] = {"label": rep["label"], "kind": rep["kind"]}
+            bb.set("conv.expect", "story_answer")                                 # -> story_answer_pos/neg/neutral
+            self.memory.mark_text_called(sid, a.text)
         # did the user answer the callback, or start something new?
         cb_prev = st.get("cb_entity") or ""
         bb.set("user.new_topic", bool(a.entities) and not (cb_prev and cb_prev in a.text))
@@ -435,14 +457,14 @@ class ChatEngine:
         gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack")
         # emotional focus: when the user is hurting she stays with them for a few turns (no jokes about her own
         # day, no phone pings, no agenda asides): conv.sad_turns counts down, rules/rev2.yaml listens.
-        hurting = (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics
+        hurting = (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics or "fired_user" in a.topics
         sad = int(bb.get("conv.sad_turns", 0))
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)
         # delayed care: remember that the user was hurting; a few turns later (or next visit) she asks if it got better
         neg_streak = int(bb.get("conv.neg_streak", 0)) + 1 if a.sentiment == "neg" else 0
         bb.set("conv.neg_streak", neg_streak)
-        if hurting and (neg_streak >= 2 or "love" in a.topics or "self_blame" in a.topics):   # sustained distress, not one grumble
+        if hurting and (neg_streak >= 2 or "love" in a.topics or "self_blame" in a.topics or "fired_user" in a.topics):   # sustained distress, not one grumble
             bb.update({"conv.care_pending": True, "conv.hurt_turn": turn})
         bb.set("conv.care_age", turn - int(bb.get("conv.hurt_turn", turn)) if bb.get("conv.care_pending") else 0)
         # repair: her own bad state (hungry / dead phone / money worries) made her curt -> apologise once it passes

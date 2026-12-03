@@ -75,7 +75,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--pack", default=None, help="自定义数据包目录")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--script", default=None,
-                    help="从文本文件逐行读取用户输入 (非交互); 行 '/idle 60' = 用户沉默 60 秒, 看她会不会主动搭话")
+                    help="从文本文件逐行读取用户输入 (非交互); 行 '/idle 60' = 用户沉默 60 秒, 看她会不会主动搭话; '/age 30' = 隔 30 小时再来; '/set 键 值' = 强制内部状态")
     ap.add_argument("--realtime", action="store_true", help="用真实时钟决定她“此刻在干嘛”(默认虚拟时钟)")
     ap.add_argument("--idle-after", type=float, default=45.0,
                     help="交互模式下用户多少秒没输入就让她主动搭话 (0=关闭, 仅非 --fast 生效)")
@@ -103,6 +103,23 @@ def main(argv: Optional[List[str]] = None) -> int:
                         render(n, args.fast)
                     else:
                         print("  （没动静）")
+                    continue
+                if text.startswith("/age"):         # "/age 30": she hears from you again 30 hours later
+                    engine.skip_time(sid, float(text.split()[1]) if len(text.split()) > 1 else 24.0)
+                    print("  （隔了一段时间…）")
+                    render(engine.opening(sid), args.fast)
+                    continue
+                if text.startswith("/set"):         # "/set time.minutes 1400": force an inner state (review scripts)
+                    parts = text.split()
+                    if len(parts) >= 3:
+                        raw = parts[2]
+                        val = {"true": True, "false": False}.get(raw.lower())
+                        if val is None:
+                            try:
+                                val = float(raw)
+                            except ValueError:
+                                val = raw
+                        engine.set_state(sid, **{parts[1]: val})
                     continue
                 if text.startswith("/burst"):      # "/burst 在吗 | 我跟你说 | 我被骂了": three messages in a row
                     burst = [x.strip() for x in text[len("/burst"):].split("|") if x.strip()]

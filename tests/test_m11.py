@@ -218,7 +218,7 @@ def test_goodbye_callback_never_says_cat_over_there(pack):
 # ---------------------------------------------------------------- review round 13 (closeness)
 @pytest.mark.parametrize("text,rule", [
     ("我今天被领导夸了", "praised_user_say"), ("你为我开心吗", "glad_for_me_say"),
-    ("你有感情吗", "feelings_q_say"), ("那你说说你最近的烦心事", "vent_ask_say"),
+    ("你有感情吗", "feelings_q_say"), ("那你说说你最近的烦心事", "m12_vent_arc"),
     ("你想不想休息一下", "rest_q_say"), ("我给你转点钱吧", "give_money_say"),
     ("你生日是什么时候", "birthday_q_say"), ("那我们还能当朋友吗", "friend_q_say"),
     ("你为什么不说话了", "you_silent_say"),

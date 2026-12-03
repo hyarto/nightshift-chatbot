@@ -49,12 +49,25 @@ class StoryBook:
         book.append({**story, "ts": now, "asked": False})
         st["stories"] = book[-self.keep:]
 
+    def close_if_reported(self, st: Dict[str, Any], text: str) -> Optional[Dict[str, Any]]:
+        """The user volunteers how it went (\"我昨天面试 还行\") without being asked: close that story so she does not ask later."""
+        if not text or not self.past_re.search(text):
+            return None
+        for s in st.get("stories", []):
+            if s.get("closed"):
+                continue
+            for kid, label, pat in self.kinds:
+                if kid == s["kind"] and pat.search(text):
+                    s["closed"] = s["asked"] = True
+                    return {"kind": kid, "label": label}
+        return None
+
     def due(self, st: Dict[str, Any], now: Optional[float] = None) -> Optional[Dict[str, Any]]:
         """Oldest unasked story that is old enough (the user has been away) and not stale."""
         now = time.time() if now is None else now
         for s in st.get("stories", []):
             age_h = (now - s["ts"]) / 3600.0
-            if not s.get("asked") and self.min_gap_h <= age_h <= self.max_age_d * 24:
+            if not s.get("asked") and not s.get("closed") and self.min_gap_h <= age_h <= self.max_age_d * 24:
                 return {**s, "age_h": age_h, "ago": self.ago(age_h)}
         return None
 

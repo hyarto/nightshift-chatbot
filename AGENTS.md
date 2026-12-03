@@ -194,3 +194,10 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   `persona.yaml: reflex_map`: “你呢”接上一轮话题时把用户视角话题换成她的版本(interview_user→interview_ask…)。新增成对话题时要同步这里。
   `user_battery`(我手机快没电) 与 `battery`(你手机还有电吗) 是两个方向; 她的电量低时答“巧了我也是”。**同一个关键词常有“用户的事/她的事”两个方向,加词典时要成对想。**
 - 当前: **396 项测试**。
+- M12.6b (r16 多天): **多天审阅脚本** 用 `/age 30`(隔 30h 再来,她 `opening`)和 `/set time.minutes 1400`(强制深夜): `python -m nightshift --fast --seed 7 --script tests/scripts/review_r16_days.txt`。
+  发现的坑: (1) 连续剧隔夜会跳过没讲过的阶段 → 每条阶段文本必须**自成一体**(点名主体,测试 `test_stage_texts_stand_alone`);
+  (2) 她口头执念(房租还差三百多)与 arc 的“这事我没提过”冲突 → arc 可标 `evergreen: true`,状态 `evergreen` 永不否认;
+  (3) 她追问了别的(`expect: callback_answer`)时用户却报了面试结果 → `close_if_reported` 直接覆盖 expect 为 `story_answer`;
+  (4) 规则只有带槽位的备选时,槽位缺失会让 `realize` 空 → 落到 `_safety`; 依赖 arc 的规则必须加条件 `life.arc: {ne: ""}`(`m12_news_arc` / `m12_vent_arc`)。
+  `share_neg_trust` 里有一句“我连你叫什么都不敢记”会和已知名字矛盾,已删——**台词不要假设“用户没说过什么”**。
+- 当前: **407 项测试**。

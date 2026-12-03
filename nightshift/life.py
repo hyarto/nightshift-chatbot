@@ -150,12 +150,14 @@ class Life:
 
     def arc_status(self, bb: Blackboard, text: str) -> str:
         """User asks \"后来呢\": which of her stories do they mean? generic (no keyword) | hit (the running one) |
-        done (already resolved) | none (never happened: she says so instead of inventing it)."""
+        done (already resolved) | evergreen (always true: rent) | none (never happened: she says so instead of inventing it)."""
         hit = next((a for a in self.arcs if any(k in text for k in a.get("keys", []))), None)
         if hit is None:
             return "generic"
         if hit["id"] == bb.get("life.arc"):
             return "hit"
+        if hit.get("evergreen"):
+            return "evergreen"
         return "done" if hit["id"] in (bb.get("life.arc_done") or []) else "none"
 
     def arc_relates(self, bb: Blackboard, topics: List[str]) -> bool:

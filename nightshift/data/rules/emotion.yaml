@@ -113,7 +113,7 @@ rules:
     when: { user.act: share, user.sentiment: neg, self.trust: { gt: 0.5 } }
     say:
       - "来，坐下说，我听着。别憋着"
-      - "你说，我又不会去告诉别人，我连你叫什么都不敢记"
+      - "你说，我又不会去告诉别人，我嘴很严的"
 
   # ---------------- entity-driven small talk (cat = entity category from lexicon.xml)
   - id: entity_animal
@@ -133,7 +133,8 @@ rules:
     bonus: 0.6
     when: { user.entity_cat: work }
     say:
-      - "{entity}…光听这个词我就想打哈欠"
+      - "{entity}啊，具体是怎么回事"
+      - "{entity}…你接着说，我听着"
       - "{entity}这种事，做完就好了，做完之前就是折磨"
   - id: entity_event
     bonus: 1.0

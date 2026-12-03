@@ -203,9 +203,69 @@ def test_arc_question_running_story_gets_current_stage(pack):
 
 
 def test_arc_question_about_finished_or_never_started_story_is_honest(pack):
-    e = _arc_state(pack, "client_revise", 0, done=["rent_gap"])
-    assert say(e, "你房租后来怎么样了").rule_id == "m12_arc_done"
-    assert say(e, "你室友后来怎么样了", sid="s").rule_id == "m12_arc_none"
+    e = _arc_state(pack, "roommate_noise", 0, done=["client_revise"])
+    assert say(e, "你甲方后来怎么样了").rule_id == "m12_arc_done"
+    assert say(e, "你简历后来怎么样了", sid="s").rule_id == "m12_arc_none"      # formal_job never happened: she says so
+
+
+def test_rent_question_never_gets_i_never_mentioned_it(pack):
+    """Rent is on her mind all the time (obsession lines say so), so she must not claim she never brought it up."""
+    e = _arc_state(pack, "client_revise", 0)
+    assert say(e, "你房租后来怎么样了").rule_id == "m12_arc_evergreen"
+
+
+def test_news_and_troubles_questions_use_her_storyline(pack):
+    e = _arc_state(pack, "roommate_noise", 0)
+    r = say(e, "你有什么新鲜事吗")
+    assert r.rule_id == "m12_news_arc" and "室友" in txt(r)
+    e2 = _arc_state(pack, "phone_screen", 1)
+    r2 = say(e2, "你最近有什么烦心事")
+    assert r2.rule_id == "m12_vent_arc" and "手机" in txt(r2)
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("我今天被辞退了", "m12_fired"),
+    ("你怎么还不睡", "m12_still_up_day"),
+    ("我昨天面试 还行吧 感觉有戏", "m12_interview_done_pos"),
+    ("我面试完了 感觉发挥得很差", "m12_interview_done_neg"),
+])
+def test_round16_inputs(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id)
+
+
+def test_stage_texts_stand_alone(pack):
+    """Overnight an arc may jump a stage she never told: every stage must name its subject (no bare 'she said sorry')."""
+    for arc in pack.life["arcs"]:
+        for st in arc["stages"]:
+            assert not st.startswith(("她", "他", "跟她", "然后", "后来")), st
+
+
+# ---------------------------------------------------------------- the user volunteers a result: the calendar closes the story
+def test_volunteered_result_closes_the_story_and_she_never_asks_again(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=21)
+    e.life.events = []
+    say(e, "你好", **CALM)
+    say(e, "我明天要去面试 有点紧张")
+    age(e, "s", 30)
+    op = e.opening("s")
+    assert op.rule_id == "story_followup_open"
+    r = say(e, "我昨天面试 还行吧 感觉有戏")
+    assert r.rule_id.startswith("story_answer"), r.rule_id
+    assert e._load("s")["stories"][0].get("closed")
+    age(e, "s", 30)
+    assert e.opening("s").rule_id != "story_followup_open"
+
+
+def test_result_reported_before_being_asked_also_closes(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=22)
+    e.life.events = []
+    say(e, "你好", **CALM)
+    say(e, "我明天要去面试")
+    age(e, "s", 30)
+    r = say(e, "对了我昨天面试 没过")                 # she had not asked yet
+    assert r.rule_id.startswith("story_answer")
+    assert e.stories.due(e._load("s")) is None
 
 
 # ---------------------------------------------------------------- nickname
@@ -285,3 +345,29 @@ def test_relate_never_fires_for_a_different_topic(pack):
         force(e, "s", **CALM, **{"life.arc": "rent_gap", "life.arc_i": 0, "life.arc_turn": 99, "life.arc_done": []})
         r = e.respond("s", "我室友天天半夜吵 睡不着")
         assert r.rule_id != "m12_relate_vent" and r.append_id != "m12_relate_chat"
+
+
+# ---------------------------------------------------------------- review-script helpers
+def test_cli_script_supports_age_and_set(tmp_path, capsys):
+    from nightshift import cli
+    script = tmp_path / "s.txt"
+    script.write_text("你好\n我明天要去面试\n/set time.minutes 1410\n/age 30\n你昨天干嘛了\n", encoding="utf-8")
+    cli.main(["--fast", "--seed", "3", "--db", ":memory:", "--script", str(script)])
+    out = capsys.readouterr().out
+    assert "隔了一段时间" in out and "昨天" in out
+
+
+def test_volunteered_result_beats_a_pending_unrelated_expectation(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=23)
+    e.life.events = []
+    say(e, "你好", **CALM)
+    say(e, "我明天要去面试")
+    age(e, "s", 30)
+    force(e, "s", **{"conv.turn": 5})
+    st = e._load("s")
+    st["expect"] = "callback_answer"               # she had just asked about something else (the cat ...)
+    e.storage.save_session("s", st)
+    r = say(e, "我昨天面试 还行吧 感觉有戏")
+    assert r.rule_id.startswith("story_answer"), r.rule_id
+    r2 = say(e, "对了你前天干嘛了")
+    assert "面试" not in txt(r2)                    # no later \"面试那事有后续吗\"

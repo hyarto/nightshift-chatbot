@@ -4,6 +4,7 @@
 rules:
   - id: stage_up_acquaintance
     channel: append
+    group: milestone
     when: { conv.stage: acquaintance, conv.turn: { gte: 6 }, user.sentiment: { ne: neg }, user.act: { nin: [bye, insult, probe_bot, complain] } }
     once: true
     bonus: 3
@@ -12,6 +13,7 @@ rules:
       - "奇怪，我话好像比平时多了，可能是你比较好聊"
   - id: stage_up_close
     channel: append
+    group: milestone
     when: { conv.stage: close, conv.turn: { gte: 14 }, user.sentiment: { ne: neg }, user.act: { nin: [bye, insult, probe_bot, complain] } }
     once: true
     bonus: 3

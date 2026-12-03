@@ -12,6 +12,7 @@ rules:
       user.sentiment: { ne: neg }
       user.act: { nin: [bye, greet, insult, thanks, complain, probe_bot, invite, tease] }
     chance: 0.85
+    bonus: 3.0      # caring beats any aside (m13_aside_monday used to win on Mondays and the check-in never came)
     group: care
     set: { conv.care_pending: false }
     expect: care_answer

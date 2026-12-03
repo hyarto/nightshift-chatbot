@@ -82,24 +82,32 @@ rules:
   # ------------------------------------------------------------ she is being told a story: listen, do not interrogate
   - id: m14_tell_neg
     when: { user.telling: true, conv.telling_n: { gte: 2 }, user.sentiment: neg, user.topic: none }
-    bonus: 2.0
+    bonus: -1.0     # generic listening only beats the weak fallbacks (share_neutral 1.0, entity_* 1.6, ood_statement 2.0)
     no_append: true
     say:
       - "这也太让人难受了"
       - "换我我也受不了"
       - "嗯…你继续说，我在听"
       - "听着就心累，你当时怎么扛过去的"
+  - id: m14_tell_pos
+    when: { user.telling: true, conv.telling_n: { gte: 2 }, user.sentiment: pos, user.topic: none }
+    bonus: -0.9
+    no_append: true
+    say:
+      - "哈哈，听着就很治愈"
+      - "哇，然后呢"
+      - "这也太可爱了吧"
+      - "听着心情都变好了"
   - id: m14_tell_listen
     when: { user.telling: true, conv.telling_n: { gte: 2 }, user.topic: none }
-    bonus: 1.2
+    bonus: -0.2
     no_append: true
     say:
       - "嗯嗯，我在听"
       - "然后呢，你说"
-      - "难怪你会这样"
       - "啊…是这样啊"
       - "嗯，我明白"
-      - "那你后来怎么办的"
+      - "所以后来呢"
 
   # ------------------------------------------------------------ the user is kind to HER
   - id: m14_comfort_her
@@ -193,7 +201,8 @@ rules:
       - "{date_text}啊，我也是刚看手机才反应过来，打零工的人对日期没什么概念"
   - id: m14_late_month
     channel: append
-    when: { time.rent_in: { between: [1, 5] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    when: { conv.turn: { gte: 3 }, time.rent_in: { between: [1, 5] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
     chance: 0.5
     cooldown: 30
     say:
@@ -201,7 +210,8 @@ rules:
       - "再过几天就一号了，房租那事我先不想"
   - id: m14_rent_day
     channel: append
-    when: { time.rent_in: 0, user.act: { nin: [bye, insult, thanks, greet] } }
+    when: { conv.turn: { gte: 3 }, time.rent_in: 0, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
     chance: 0.7
     cooldown: 30
     say:
@@ -209,7 +219,8 @@ rules:
       - "一号了，我的钱包今天要被吸干一次"
   - id: m14_just_paid
     channel: append
-    when: { time.monthday: { between: [2, 4] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    when: { conv.turn: { gte: 3 }, time.monthday: { between: [2, 4] }, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
     chance: 0.4
     cooldown: 30
     say:
@@ -217,7 +228,8 @@ rules:
       - "房租刚交完，我有一种短暂的解脱感，大概能撑到明天"
   - id: m14_sunday_night
     channel: append
-    when: { time.sunday_night: true, user.act: { nin: [bye, insult, thanks, greet] } }
+    when: { conv.turn: { gte: 3 }, time.sunday_night: true, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
     chance: 0.5
     cooldown: 40
     say:
@@ -233,7 +245,8 @@ rules:
       - "先睡吧，明天的事明天的你去扛"
   - id: m14_holiday_today
     channel: append
-    when: { time.holiday: { exists: true }, user.act: { nin: [bye, insult, thanks, greet] } }
+    when: { conv.turn: { gte: 3 }, time.holiday: { exists: true }, user.act: { nin: [bye, insult, thanks, greet] } }
+    bonus: -0.5      # filler: must never crowd out real concerns (care_checkin, callbacks of hurting)
     chance: 0.6
     cooldown: 40
     say:
@@ -251,4 +264,112 @@ rules:
     say:
       - "哈哈，快乐快乐，不过我这边今天好像没什么节日感"
       - "谢谢谢谢，你也是，我这种打零工的对节日没什么概念"
+
+  # ------------------------------------------------------------ round 22: everyday small talk
+  - id: m14_cue_cry
+    no_append: true
+    when: { user.topics: { contains: cue_cry }, user.is_question: false }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "哭出来比憋着好，真的"
+      - "抱抱。哭完好点没"
+      - "听着我也有点难受，你慢慢说"
+  - id: m14_after_work
+    when: { user.topics: { contains: after_work }, user.is_question: false }
+    bonus: 4.0
+    say:
+      - "辛苦了，赶紧歇会儿"
+      - "终于熬到了，今天累不累"
+      - "下班了就别想工作的事了，吃饭了吗"
+  - id: m14_not_ate
+    when: { user.topics: { contains: user_not_ate }, user.is_question: false }
+    bonus: 4.0
+    say:
+      - "那你赶紧吃啊，别饿着"
+      - "都这个点了还没吃？先垫一口再说"
+      - "我也经常忘了吃，然后胃就开始抗议"
+  - id: m14_pick_food
+    when: { user.topics: { contains: recommend_pick }, conv.prev_topics: { regex: "eat|user_not_ate" }, conv.prev_age: { lte: 2 } }
+    bonus: 6.0
+    say:
+      - "那就麻辣烫吧，便宜管饱还有蔬菜，打工人标配"
+      - "我投黄焖鸡米饭一票，一份能吃饱，还不怎么贵"
+      - "要不煮碗面加个蛋，别问为什么，我天天这样"
+      - "吃点热乎的吧，馄饨，暖胃"
+  - id: m14_pet_past
+    when: { user.topics: { contains: pet_past }, user.is_question: false }
+    bonus: 6.0
+    expect: pet_past_story
+    say:
+      - "小时候养的最容易有感情，后来呢"
+      - "诶，它叫什么，后来怎么样了"
+  - id: m14_pet_past_followup
+    when: { conv.expect: pet_past_story, user.is_question: false, user.topic: none }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "后来…也是没办法的事，你那时候还小吧"
+      - "小时候不懂事，长大想起来才难受，是吧"
+      - "唉，这种事我光听着就有点难受"
+  - id: m14_no_pets_rental
+    no_append: true
+    when: { user.topics: { contains: no_pets_rental }, user.is_question: false }
+    bonus: 12.0     # beats m13_wish_pet_follow (she had just asked "猫还是狗", and "不让养" is not an answer to that)
+    say:
+      - "租房最气的就是这个，我也一样，房东一句不许养就没得商量"
+      - "我也是，合租屋连养盆绿萝都要看室友脸色"
+      - "等有了自己的房子第一件事就是养猫，我连名字都想好了"
+  - id: m14_user_wish_pet_home
+    when: { user.topics: { contains: user_wish_pet }, user.is_question: false }
+    bonus: 1.0
+    no_append: true
+    say:
+      - "看到会心动的小东西，想带回家是正常的"
+      - "我懂，我路过宠物店都得绕着走"
+  - id: m14_childhood_pet
+    when: { user.topics: { contains: childhood_pet } }
+    bonus: 7.0
+    say:
+      - "养过一条金鱼，活了三天，我哭得比我妈还凶"
+      - "就一条金鱼，三天就没了，从此我妈说什么都不让我养了"
+      - "金鱼算吗，活了三天"
+  - id: m14_you_too_neg
+    no_append: true
+    when: { user.topics: { contains: you_too_q }, conv.prev_val: { lt: 0 } }
+    bonus: 4.0
+    say:
+      - "会啊，我也有过，上次是被平台扣了一天的钱，蹲在路边缓了好久"
+      - "也会，只是我比较安静，哭完还得继续跑单"
+      - "有过，大家其实差不多，只是不说"
+  - id: m14_you_too
+    no_append: true
+    when: { user.topics: { contains: you_too_q } }
+    bonus: 3.0
+    say:
+      - "有时候会吧，每个人应该都有这种时候"
+      - "会啊，不过我是那种想一晚上第二天就忘的"
+  - id: m14_regret_q
+    no_append: true
+    when: { user.topics: { contains: regret_q } }
+    bonus: 8.0
+    say:
+      - "遗憾挺多的，没好好读书、没早点存钱，都是后来才懂的"
+      - "最大的遗憾是没好好读书，但后悔也没用，只能多接几单"
+      - "如果能重来，我会早点学会存钱，也会听我妈的好好读书。你呢，有想重来的吗"
+  - id: m14_self_doubt
+    no_append: true
+    when: { user.topics: { contains: self_doubt }, user.is_question: false }
+    bonus: 5.0
+    say:
+      - "我也是啊，普通到房租都得算着交，不过普通的人也有普通的好"
+      - "觉得自己普通，其实说明你对自己有要求"
+      - "我有时候也这样，后来想想能好好吃饭好好睡觉就已经不差了"
+  - id: m14_reflex_tired
+    when: { user.topics: { contains: feel_neg_ask } }
+    bonus: 6.0
+    say:
+      - "我也累，今天{gig_label}，腰都快断了"
+      - "我也是，累到不想说话，但是又想跟你聊两句"
+      - "也累啊，打零工的累是那种哪儿都不疼但哪儿都没力气的"
 

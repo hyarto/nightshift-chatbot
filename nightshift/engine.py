@@ -398,6 +398,10 @@ class ChatEngine:
         # 1. shallow pragmatic analysis -> blackboard
         a = self.analyzer.analyze(text)
         prev = st.get("prev")
+        # M14: what the previous (topical) turn was about, and how long ago - rules like "你推荐一个" need that context
+        bb.update({"conv.prev_topics": ",".join(prev["topics"]) if prev else "",
+                   "conv.prev_age": turn - int(prev.get("turn", turn - 99)) if prev else 99,
+                   "conv.prev_val": float(prev.get("valence", 0.0)) if prev else 0.0})
         if prev and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
             # carry the previous topic over: she answers the user's own question about herself
             rmap = self.pack.persona.get("reflex_map", {})
@@ -556,8 +560,10 @@ class ChatEngine:
         # M14 narrative listening: the user is telling something that happened to them (statements, first person,
         # several turns in a row). From the 2nd turn on she only listens - no phone pings, no asides about her own
         # storyline, no unrelated callbacks - and rules/m14.yaml answers the *content* instead of "然后呢".
-        telling = (not a.is_question and a.length >= 6 and "我" in a.text and not a.flags.get("reflex")
-                   and a.speech_act in ("ood", "chitchat", "share", "complain")
+        cont = int(bb.get("conv.telling_n", 0)) >= 1          # already mid-story: "好想带回家" (no "我") still continues it
+        telling = (not a.is_question and not a.flags.get("reflex")
+                   and ((a.length >= 6 and "我" in a.text and a.speech_act in ("ood", "chitchat", "share", "complain"))
+                        or (cont and a.length >= 4 and a.speech_act in ("ood", "chitchat", "share", "complain", "ack")))
                    and not bb.get("conv.away_prev") and not bb.get("conv.user_away") and "user_brb" not in a.topics)
         tn = int(bb.get("conv.telling_n", 0)) + 1 if telling else 0
         bb.update({"conv.telling_n": tn, "user.telling": telling})
@@ -616,9 +622,10 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest and not listening:
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest:
             ex = [rule.group] if rule.group else []
-            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
+            am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex,
+                                  only_groups=("milestone",) if listening else None)   # M14: she only listens, but a warm milestone is fine
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
                 if atext:
@@ -651,7 +658,10 @@ class ChatEngine:
         if not a.flags.get("reflex") and (a.topics or a.entities) and a.speech_act not in ("bye", "greet", "insult"):
             st["prev"] = {"topics": [t for t in a.topics if t not in ("zaima", "time")],
                           "entities": [[e.text, e.cat, e.weight, e.pos] for e in a.entities],
-                          "valence": a.valence, "text": a.text[:40]}
+                          "valence": a.valence, "text": a.text[:40], "turn": turn}
+        elif (not a.flags.get("reflex") and a.sentiment == "neg" and a.speech_act in ("complain", "share")
+              and not a.is_question):         # M14: "今天好累啊" -> "你呢" means "are you tired too", not an older topic
+            st["prev"] = {"topics": ["feel_neg"], "entities": [], "valence": a.valence, "text": a.text[:40], "turn": turn}
         said = self._said(msgs)
         if said:
             st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote

@@ -256,3 +256,103 @@ def test_persona_holiday_dates_are_valid(pack):
         else:
             m, d = str(h["md"]).split("-")
             datetime.date(2028, int(m), int(d))
+
+
+# ---------------------------------------------------------------- round 22: everyday small talk
+@pytest.mark.parametrize("text,rule", [
+    ("刚下班", "m14_after_work"),
+    ("我还没吃饭", "m14_not_ate"),
+    ("我小时候养过一只乌龟", "m14_pet_past"),
+    ("我哭了好久", "m14_cue_cry"),
+    ("你有什么遗憾的事吗", "m14_regret_q"),
+    ("如果可以重来你想做什么", "m14_regret_q"),
+    ("我有时候觉得自己很普通", "m14_self_doubt"),
+    ("你小时候养过什么吗", "m14_childhood_pet"),
+    ("可是我租的房子不让养", "m14_no_pets_rental"),
+    ("你为什么不回我", "you_silent_reply"),
+])
+def test_round22_small_talk(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id)
+    assert not any(b in txt(r) for b in BANNED)
+
+
+def test_not_eaten_vs_never_tried(engine):
+    """`我没吃过海底捞` is an experience, not an unfinished lunch."""
+    r = say(engine, "我没吃过海底捞", **CALM)
+    assert r.rule_id != "m14_not_ate"
+
+
+def test_recommend_pick_needs_a_food_context(engine):
+    say(engine, "想吃点什么又不知道吃啥", **CALM)
+    assert engine.respond("s", "你推荐一个").rule_id == "m14_pick_food"
+    assert say(engine, "你推荐一个", sid="cold", **CALM).rule_id != "m14_pick_food"
+
+
+def test_you_too_depends_on_the_previous_feeling(engine):
+    say(engine, "我哭了好久", **CALM)
+    assert engine.respond("s", "你也会这样吗").rule_id == "m14_you_too_neg"
+    say(engine, "今天天气真好 好开心", sid="p", **CALM)
+    assert engine.respond("p", "你也会这样吗").rule_id == "m14_you_too"
+
+
+def test_how_about_you_after_a_complaint_means_tired_too(engine):
+    say(engine, "你在干嘛", **CALM)
+    say(engine, "今天好累啊")
+    r = engine.respond("s", "你呢")
+    assert r.rule_id == "m14_reflex_tired" and "累" in txt(r)
+
+
+def test_childhood_pet_answer_is_consistent(engine):
+    outs = set()
+    for i in range(6):
+        outs.add(txt(say(engine, "你小时候养过什么吗", sid=f"c{i}", **CALM)))
+    assert all("金鱼" in o for o in outs)
+
+
+def test_prev_context_exposed_to_rules(engine):
+    say(engine, "想吃点什么又不知道吃啥", **CALM)
+    engine.respond("s", "嗯嗯好的")
+    st = engine.state("s")
+    assert st["conv.prev_age"] in range(0, 4) and "eat" in st["conv.prev_topics"]
+
+
+def test_continuation_without_i_still_counts_as_telling(engine):
+    say(engine, "我今天看到一只特别可爱的狗", **CALM)
+    say(engine, "它一直跟着我走")
+    say(engine, "走了好长一段路")
+    assert engine.state("s")["conv.telling_n"] >= 2
+
+
+def test_milestone_still_allowed_while_listening(engine):
+    """Listening blocks asides, never the one-off warm milestone (group `milestone`)."""
+    from nightshift.rules import RuleEngine
+    groups = {r.id: r.group for r in engine.rules.rules}
+    assert groups["stage_up_acquaintance"] == "milestone" and groups["stage_up_close"] == "milestone"
+
+
+# ---------------------------------------------------------------- date robustness (the calendar must never break old behaviour)
+def test_care_checkin_beats_the_monday_aside(engine):
+    """m13_aside_monday used to win the append slot on Mondays, so the delayed care question never came."""
+    import test_m10
+    engine.respond("c", "你好")
+    engine.set_state("c", **{"time.date": "2026-06-01"})          # a Monday
+    test_m10._hurt(engine)
+    asked = False
+    for line in ["你在干嘛", "今天吃饭了吗", "我想去买杯奶茶", "你喜欢咖啡吗", "周末你有什么安排", "我刚到家", "你呢", "哦"]:
+        if engine.respond("c", line).append_id == "care_checkin":
+            asked = True
+            break
+    assert asked
+
+
+@pytest.mark.parametrize("day", ["2026-05-28", "2026-05-31", "2026-06-01", "2026-06-03", "2026-05-24", "2026-10-01",
+                                 "2026-02-17", "2028-02-29", "2026-12-31"])
+def test_basic_chat_is_sane_on_special_dates(engine, day):
+    engine.respond("s", "你好")
+    engine.set_state("s", **{"time.date": day, "time.minutes": 1260.0})
+    for line in ["在吗", "今天有点累", "你吃饭了吗", "我养了只猫", "你喜欢猫吗", "周末你干嘛", "晚安"]:
+        r = engine.respond("s", line)
+        assert r.messages or r.silent
+        assert not any(b in txt(r) for b in BANNED), (day, line, txt(r))
+        assert "{" not in txt(r) and "}" not in txt(r), (day, line, txt(r))     # no unfilled slot ever reaches the user

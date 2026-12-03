@@ -181,11 +181,14 @@ class RuleEngine:
         return False
 
     def candidates(self, bb: Blackboard, channel: str, usage: UsageState, turn: int,
-                   exclude_groups: Iterable[str] = ()) -> List[Rule]:
+                   exclude_groups: Iterable[str] = (), only_groups: Optional[Iterable[str]] = None) -> List[Rule]:
         ex = set(exclude_groups)
+        only = None if only_groups is None else set(only_groups)
         out = []
         for r in self.rules:
             if r.channel != channel or (r.group and r.group in ex):
+                continue
+            if only is not None and r.group not in only:      # e.g. while the user is telling a story: milestones only
                 continue
             if not r.matches(bb) or self._blocked(r, usage, turn):
                 continue
@@ -195,8 +198,8 @@ class RuleEngine:
         return out
 
     def select(self, bb: Blackboard, channel: str, usage: UsageState, turn: int,
-               exclude_groups: Iterable[str] = ()) -> Optional[Match]:
-        cands = self.candidates(bb, channel, usage, turn, exclude_groups)
+               exclude_groups: Iterable[str] = (), only_groups: Optional[Iterable[str]] = None) -> Optional[Match]:
+        cands = self.candidates(bb, channel, usage, turn, exclude_groups, only_groups)
         if not cands:
             return None
         ranked = sorted(cands, key=lambda r: (r.specificity, r.priority), reverse=True)

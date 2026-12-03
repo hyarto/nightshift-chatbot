@@ -319,6 +319,7 @@ reflex_map:
   checkup_user: checkup_ask
   user_ate: eaten
   user_sleepy: sleepy_q
+  feel_neg: feel_neg_ask       # M14: after "今天好累啊", "你呢" = are you tired too
 
 # M13: a tiny interactive game she can play with you (二选一). Her own pick per question is hand-written, so it is
 # consistent and in character (she is broke, tired, night-owlish).

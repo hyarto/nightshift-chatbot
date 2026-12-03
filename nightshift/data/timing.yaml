@@ -35,6 +35,14 @@ busy_factor: 1.6                    # first-bubble delay multiplier while she is
 recall_chance: 0.06
 recall_min_len: 6
 
+# M11.5 "正在输入…" appears, stops, and only later the message really comes (she changes her mind / picks words).
+# `weighty` moments (user hurting or confiding, she answers something personal) make it more likely.
+hesitate:
+  chance: 0.06
+  weighty_factor: 3.0
+  shown_ms: [1200, 3000]
+  gap_ms: [1500, 4200]
+
 # voice: how mood / energy / closeness leak into punctuation, stretching and emoji
 style:
   emoji_chance: 0.22          # scaled by emotional strength (|mood|, tiredness)

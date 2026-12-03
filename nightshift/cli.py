@@ -26,6 +26,13 @@ def render(reply: Reply, fast: bool = False, out=sys.stdout, name: str = "hyato"
                 time.sleep(0.2)
         elif not fast:
             time.sleep(m.delay_ms / 1000)
+            if m.hesitate_ms:                              # typing... stops... (she changes her mind) ... starts again
+                out.write("  …对方正在输入\r")
+                out.flush()
+                time.sleep(m.hesitate_ms / 1000)
+                out.write(" " * 24 + "\r")
+                out.flush()
+                time.sleep(m.hesitate_gap_ms / 1000)
             out.write("  …对方正在输入\r")
             out.flush()
             time.sleep(m.typing_ms / 1000)

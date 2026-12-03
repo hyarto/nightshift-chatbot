@@ -38,6 +38,7 @@ class HumanPlanner:
         self.sticker = {"chance": 0.0, "neutral_factor": 0.35, "pos": [], "neg": [], "tired": [], "neutral": [], **c.get("sticker", {})}
         self.away_ms = c.get("away_ms", [20000, 90000])        # how long she is gone ("@@")
         self.burst_wait_ms = float(c.get("burst_wait_ms", 1200))   # per extra message in a burst: she waits for the user to finish
+        self.hesitate = {"chance": 0.0, "weighty_factor": 3.0, "shown_ms": [1200, 3000], "gap_ms": [1500, 4000], **c.get("hesitate", {})}
         self.busy_factor = float(c.get("busy_factor", 1.6))    # slower replies while on a gig
 
     # -- text shaping
@@ -136,8 +137,23 @@ class HumanPlanner:
         msgs.append(Message("[表情包:" + self.rng.choice(pool) + "]", int(_rng_range(self.rng, self.between)), 500, "sticker"))
         return msgs
 
+    def _hesitate(self, msgs: List[Message], ctx: Dict[str, Any]) -> List[Message]:
+        """M11.5: the typing indicator appears, stops, and only later does the real message come (she picked her words).
+        More likely when the moment is weighty (the user is hurting / confiding, she is being straight with them)."""
+        h = self.hesitate
+        if h["chance"] <= 0 or any(m.kind == "recall" for m in msgs):
+            return msgs
+        p = h["chance"] * (h["weighty_factor"] if ctx.get("weighty") else 1.0)
+        ok = [m for m in msgs if m.kind in ("normal", "repair") and m.text]
+        if not ok or self.rng.random() >= p:
+            return msgs
+        m = ok[0] if self.rng.random() < 0.7 else self.rng.choice(ok)
+        m.hesitate_ms = int(_rng_range(self.rng, h["shown_ms"]))
+        m.hesitate_gap_ms = int(_rng_range(self.rng, h["gap_ms"]))
+        return msgs
+
     def plan(self, text: str, ctx: Dict[str, Any]) -> List[Message]:
-        return self._sticker(self._plan(text, ctx), ctx)
+        return self._sticker(self._hesitate(self._plan(text, ctx), ctx), ctx)
 
     def _plan(self, text: str, ctx: Dict[str, Any]) -> List[Message]:
         raw = [p.strip() for p in text.split("||") if p.strip()]

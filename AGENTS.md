@@ -227,3 +227,6 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   心情问答: `你今天开心吗` 按 `self.mood` 三档回答并 `expect: mood_why`,`为什么` 按同一档给理由。短句补洞见 m13.yaml 末尾(asleep/ask_perm/joking/just_asking/talkative/envy/gig_free/spicy/wake_early/weather_you)。
   调参: `recall_chance` 0.06→0.03(35 轮 3 次撤回太多); `累死` 移出 strong_neg(下班累死了不是重度痛苦); `listen_sad` 加 `user.sentiment: {ne: pos}`。
   **测试里比较她的原话要去标点**(planner 会拆气泡/换标点/注入错别字再更正)。当前 **472 项测试**。
+- M13.7 (r19 多天): 回溯记忆是“用户的事,她来关心”,**用户在给她建议时方向相反** → `advise_her` 那句话 `memory.mark_text_called`,否则隔天会问“房东那事有进展吗”。
+  隔天汇报: `_wake` 里若 `life.advised` 存在,80% 置 `life.advice_pending/advice_text(=took[1])/advice_told`; 规则 `m13_open_advice`(open) / `m13_append_advice`(append,`set: life.advice_pending false`,所以被挡住也不丢); 之后问该 arc → `arc_status=="advised"`(`m13_arc_q_advised` 复述汇报,不会“没跟你提过”)。
+  `conv.reopen_turn/conv.fresh_open`: 她迎接回来的用户后的第一句问好是正常的(`m13_greet_reopen`),不是重复问好; `_wake` 清 `topic_hist`。当前 **478 项测试**。

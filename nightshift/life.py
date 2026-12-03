@@ -163,6 +163,8 @@ class Life:
         hit = next((a for a in self.arcs if any(k in text for k in a.get("keys", []))), None)
         if hit is None:
             return "generic"
+        if hit["id"] == bb.get("life.advice_told"):      # she already reported what happened after the user's advice
+            return "advised"
         if hit["id"] == bb.get("life.arc"):
             return "hit"
         if hit.get("evergreen"):

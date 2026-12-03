@@ -155,6 +155,8 @@ class ChatEngine:
             st["nick"] = self._make_nick(prof)
         if st.get("nick"):
             s["user_nick"] = st["nick"]
+        if bb.get("life.advice_text") and (bb.get("life.advice_pending") or bb.get("user.arc_status") == "advised"):
+            s["advice_text"] = bb.get("life.advice_text")
         gn = st.get("game_now") or {}
         s.update({k: v for k, v in gn.items() if k.startswith("game_")})
         s.update({k: v for k, v in (st.get("anec_now") or {}).items() if k.startswith("anec_") and k != "anec_step"})
@@ -254,6 +256,13 @@ class ChatEngine:
         self.life.new_day(bb)
         bb.update({"conv.sleepy": False, "conv.sleepy_n": 0, "conv.asleep": False, "conv.slept": False,
                    "conv.asleep_pings": 0, "conv.snapped": False, "flag.ate_ans": "none"})
+        if st is not None:
+            st["topic_hist"] = []                # yesterday's questions are not "刚说过啦" today
+            aid = bb.get("life.advised")         # M13.3: the user advised her yesterday -> she reports back (80%)
+            arc = next((x for x in self.life.arcs if x["id"] == aid), None) if aid else None
+            took = (arc or {}).get("took") or []
+            if len(took) > 1 and took[1] and self.rng.random() < 0.8:
+                bb.update({"life.advice_pending": True, "life.advice_text": took[1], "life.advised": "", "life.advice_told": aid})
 
     @staticmethod
     def _quote_text(text: str) -> str:
@@ -303,6 +312,7 @@ class ChatEngine:
                 rows = self.storage.query("SELECT MAX(ts) AS ts FROM turns WHERE session_id=?", (sid,))
                 gap_h = (time.time() - rows[0]["ts"]) / 3600.0 if rows and rows[0]["ts"] else 0.0
                 bb.set("mem.returning", True)
+                bb.set("conv.reopen_turn", turn)
                 bb.set("mem.gap_h", round(gap_h, 1))
                 if gap_h >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
                     self._wake(bb, st)           # a different day: other gig, fresh phone, nothing earned yet, no longer sleepy
@@ -373,6 +383,7 @@ class ChatEngine:
         turn = int(bb.get("conv.turn", 0)) + 1
         bb.set("conv.turn", turn)
         bb.clear_ephemeral()
+        bb.set("conv.fresh_open", turn - int(bb.get("conv.reopen_turn", -99)) <= 1)   # first message after she greeted a returning user
         if bb.get("conv.asleep") and self._gap_h(sid) >= float(self.pack.persona.get("memory", {}).get("new_day_after_h", 6)):
             self._wake(bb, st)                               # she slept; it is a new day now
             bb.set("mem.yday", True)
@@ -495,6 +506,8 @@ class ChatEngine:
 
         # 2. episodic memory: remember first, then see if something is due for a callback
         self.memory.remember(sid, turn, a)
+        if "advise_her" in a.topics:             # the user is advising HER: "房东那事有进展吗" would turn it around
+            self.memory.mark_text_called(sid, a.text)
         if bb.get("conv.expect") == "story_answer":       # the user is answering "后来怎么样了": the calendar owns this topic now
             self.memory.mark_text_called(sid, a.text + " " + st.get("story_asked_text", ""))
         cb = self.memory.pick_callback(sid, turn, cold=bb.get("conv.cold_streak", 0) >= 1)

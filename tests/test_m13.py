@@ -402,3 +402,73 @@ def test_laughing_user_is_not_treated_as_sad(engine):
 def test_tired_is_not_heavy_distress(engine):
     r = say(engine, "我刚下班 累死了", **CALM)
     assert r.rule_id != "complain_strong", r.rule_id
+
+
+# ---------------------------------------------------------------- multi-day continuity (round 19)
+def _advised_then_next_day(pack, seed):
+    e = ChatEngine(pack, db_path=":memory:", seed=seed)
+    e.life.events = []
+    e.respond("m", "你好")
+    force(e, "m", **CALM, **_arc_state("rent_gap"))
+    r = e.respond("m", "我觉得你该跟房东谈谈房租的事")
+    assert r.rule_id == "m13_advise_took"
+    return e
+
+
+def test_advice_is_not_turned_around_into_a_callback_question(pack):
+    e = _advised_then_next_day(pack, 2)
+    for _ in range(3):
+        e.respond("m", "嗯")
+    e.skip_time("m", 30)
+    r = e.opening("m")
+    assert "房东那事，有进展吗" not in txt(r) and "后来怎么样了" not in txt(r), txt(r)
+
+
+def test_she_reports_back_next_day_and_stays_consistent(pack):
+    reported = 0
+    for seed in range(1, 21):
+        e = _advised_then_next_day(pack, seed)
+        e.skip_time("m", 30)
+        r = e.opening("m")
+        if "照你说" in txt(r) and "房东" in txt(r):
+            reported += 1
+            assert not e.state("m").get("life.advice_pending")          # told once, not again
+            r2 = e.respond("m", "你房租后来怎么样了")
+            assert "没跟你提过" not in txt(r2), txt(r2)                  # never contradicts what she just reported
+            if e.state("m").get("life.advice_told"):                     # the "overnight report" path
+                assert r2.rule_id == "m13_arc_q_advised", (r2.rule_id, txt(r2))
+                assert "照你说" in txt(r2) or "宽限" in txt(r2), txt(r2)
+    assert reported >= 10, reported                                      # ~80% of the days she reports back
+
+
+def test_greeting_after_she_welcomed_you_back_is_not_a_repeat(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=4)
+    e.life.events = []
+    e.respond("g", "你好")
+    for _ in range(3):
+        e.respond("g", "嗯")
+    e.skip_time("g", 30)
+    e.opening("g")
+    r = e.respond("g", "你好呀")
+    assert r.rule_id == "m13_greet_reopen", (r.rule_id, txt(r))
+    assert "打过招呼" not in txt(r)
+    r = e.respond("g", "你好呀")                       # a real repeat is still a repeat
+    assert r.rule_id != "m13_greet_reopen"
+
+
+def test_new_day_clears_the_same_question_window(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=6)
+    e.life.events = []
+    e.respond("t", "你好")
+    force(e, "t", **CALM)
+    e.respond("t", "你今天赚了多少钱")
+    e.skip_time("t", 30)
+    e.opening("t")
+    r = e.respond("t", "你今天赚了多少钱")
+    assert not txt(r).startswith(("刚说过", "不是说了嘛")), txt(r)
+
+
+@pytest.mark.parametrize("text,topic", [("你前天呢", "past_2day"), ("你昨天呢", "past_yday")])
+def test_short_past_day_questions(engine, text, topic):
+    r = say(engine, text, **CALM)
+    assert topic in r.analysis.topics, r.analysis.topics

@@ -112,13 +112,13 @@ rules:
       - "在的，我{doing}，你先说"
     expect: greet_followup
   - id: greet_repeat
-    when: { user.act: greet, conv.turn: { gt: 2 } }
+    when: { user.act: greet, conv.turn: { gt: 2 }, conv.fresh_open: false }
     say:
       - "你刚不是打过招呼了嘛"
       - "嗯？又打招呼，手滑了？"
       - "在呢在呢，怎么了"
   - id: greet_trust
-    when: { user.act: greet, conv.turn: { gt: 2 }, self.trust: { gt: 0.5 } }
+    when: { user.act: greet, conv.turn: { gt: 2 }, self.trust: { gt: 0.5 }, conv.fresh_open: false }
     say:
       - "哎，你又来啦"
       - "在呢。你一来我就想起我还没吐槽完"

@@ -411,3 +411,35 @@ rules:
     say:
       - "钱的事呗，一到月底就这样，也没什么大事"
       - "说不清，就是累，累了就容易想东想西"
+
+  # ---------------------------------------------------------------- multi-day: reporting back, greeting a returning user
+  - id: m13_open_advice
+    channel: open
+    when: { life.advice_pending: true }
+    set: { life.advice_pending: false }
+    bonus: 9.0
+    say:
+      - "你上次说的我记着呢。{advice_text}"
+      - "对了，{advice_text}"
+  - id: m13_append_advice
+    channel: append
+    when: { life.advice_pending: true }
+    set: { life.advice_pending: false }
+    bonus: 9.0
+    group: aside
+    say:
+      - "对了，{advice_text}"
+      - "你上次的建议，{advice_text}"
+  - id: m13_greet_reopen
+    when: { user.act: greet, conv.fresh_open: true, conv.turn: { gt: 2 } }
+    bonus: 3.0
+    say:
+      - "来啦"
+      - "嗯嗯，你来了"
+      - "在呢，刚歇下来"
+  - id: m13_arc_q_advised
+    when: { user.arc_status: advised }
+    bonus: 9.5
+    say:
+      - "我上次不是说了嘛，{advice_text}"
+      - "还是上次那样，{advice_text}。后面就看我自己了"

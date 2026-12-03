@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
+_PNAME = re.compile(r"(?<!我)(?:名叫|叫做|名字(?:是|叫)|叫)([\u4e00-\u9fff]{1,4}?)(?=[，。！？,.!?\s吧就了啊呀的]|$)")
+_BAD_PNAME = {"什么", "啥", "啥来着", "我", "你", "它", "他", "她", "什么来着"}
 _NEG = re.compile(r"没(?:有)?养|不养|想养|养不起|没有|不能养|以前养|养过|想要")
 
 
@@ -25,13 +27,17 @@ class Profile:
         self.city_rx = re.compile(r"我(?:在|住在|住|来自|老家|是)(" + alt(self.cities) + ")") if self.cities else None
         self.student_rx = re.compile(r"我(?:还)?(?:是|在)(?:个)?(?:大学生|研究生|学生|读(?:研|博|大学|高中|大[一二三四]))")
 
-    def extract(self, text: str) -> Dict[str, str]:
+    def extract(self, text: str, known_pet: bool = False) -> Dict[str, str]:
         out: Dict[str, str] = {}
         t = text.strip()
         if self.pet_rx and not _NEG.search(t):
             m = self.pet_rx.search(t)
             if m:
                 out["pet"] = m.group(1)
+        if ("pet" in out or known_pet) and not t.endswith(("吗", "?", "？", "呢")):
+            m = _PNAME.search(t)             # "我养了一只猫 叫团团" / "它叫团团"
+            if m and m.group(1) not in _BAD_PNAME:
+                out["pname"] = m.group(1)
         if self.job_rx:
             m = self.job_rx.search(t)
             if m:
@@ -59,7 +65,7 @@ class Profile:
         elif p.get("job"):
             bits.append(f"是{p['job']}" if p["job"] == "学生" else f"做{p['job']}")
         if p.get("pet"):
-            bits.append(f"养了{self.measure(p['pet'])}")
+            bits.append(f"养了{self.measure(p['pet'])}" + (f"，叫{p['pname']}" if p.get("pname") else ""))
         likes = p.get("likes") or []
         if likes:
             bits.append(f"喜欢{likes[-1]}")

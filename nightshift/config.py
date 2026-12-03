@@ -23,7 +23,7 @@ DEFAULT_PACK = Path(__file__).parent / "data"
 
 KNOWN_SLOTS = {
     "entity", "entity_cat", "echo_catch", "echo_adj", "callback_entity", "callback_cat",
-    "user_name", "time_vague", "time_text", "obsession", "obsession_label",
+    "user_name", "user_pname", "time_vague", "time_text", "obsession", "obsession_label",
     # life layer (life.py)
     "gig_label", "gig_pay", "doing", "earned_text", "battery_pct",
     # M9: context & profile slots (engine._slots)

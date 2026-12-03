@@ -114,6 +114,8 @@ class ChatEngine:
             facts = self.profile.facts_text(prof, bb.get("flag.user_name"))
             if facts:
                 s["user_facts"] = facts
+            if prof.get("pname"):
+                s["user_pname"] = prof["pname"]
             if prof.get("pet"):
                 s["user_pet"] = prof["pet"]
                 s["user_pet_full"] = self.profile.measure(prof["pet"])
@@ -177,6 +179,19 @@ class ChatEngine:
             self.storage.log_turn(sid, turn, "bot", "||".join(x.text for x in msgs), m.rule.id,
                                   meta={"nudge": level, "idle_s": int(idle_s)})
             return Reply(msgs, rule_id=m.rule.id, debug={"nudge": level, "idle_s": int(idle_s)})
+
+    def _said(self, msgs) -> list:
+        """What she really said, with typos she corrected right away already fixed (for \"你刚才说啥\" quotes)."""
+        out = []
+        for m in msgs:
+            if m.kind == "correction" and out and m.text.startswith("*"):
+                right = m.text[1:]
+                wrong = self.planner.typos.get(right)
+                if wrong and wrong in out[-1]:
+                    out[-1] = out[-1].replace(wrong, right, 1)
+            elif m.kind in ("normal", "away_return") and m.text:
+                out.append(m.text)
+        return out
 
     # ---------------------------------------------------------------- API
     def opening(self, sid: str) -> Reply:
@@ -257,12 +272,14 @@ class ChatEngine:
             bb.update({"user.like_kind": like["kind"], "user.like_verb": like["verb"], "user.like_stance": like["stance"],
                        "user.like_obj": like["obj"], "user.like_reason": like["reason"], "user.ood": False})
         prof = st.setdefault("profile", {})
-        learned = self.profile.extract(a.text)
+        learned = self.profile.extract(a.text, known_pet=bool(prof.get("pet")))
         for k, v in learned.items():
             prof[k] = v
             bb.set(f"flag.{k}", v)
         if a.name:
             learned["name"] = a.name
+        pn = prof.get("pname")
+        bb.set("user.pname_hit", bool(pn and pn in a.text and "pname" not in learned))   # she knows the pet's name now
         bb.set("user.learned", ",".join(sorted(learned)))      # job,city,... that this very turn revealed
         if like and like["kind"] == "share" and like["level"] != "meh":
             key = "likes" if like["verb"] == "pos" else "dislikes"
@@ -315,6 +332,9 @@ class ChatEngine:
         sad = int(bb.get("conv.sad_turns", 0))
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)
+        # venting: for a few turns after the user complains she neither walks off nor adds her own asides
+        vent = 3 if gentle else max(0, int(bb.get("conv.vent", 0)) - 1)
+        bb.set("conv.vent", vent)
 
         # 4. rule selection (main channel, then optional append channel)
         touched = []
@@ -340,7 +360,7 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn) if not sad else None   # no "来单了" in the middle of heartbreak
+            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent) else None   # no "来单了" in the middle of heartbreak
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -350,7 +370,7 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
-        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad:
+        if rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent:
             ex = [rule.group] if rule.group else []
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex)
             if am:
@@ -381,7 +401,7 @@ class ChatEngine:
             st["prev"] = {"topics": [t for t in a.topics if t not in ("zaima", "time")],
                           "entities": [[e.text, e.cat, e.weight, e.pos] for e in a.entities],
                           "valence": a.valence, "text": a.text[:40]}
-        said = [m.text for m in msgs if m.kind in ("normal", "away_return") and m.text]
+        said = self._said(msgs)
         if said:
             st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote
         st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()

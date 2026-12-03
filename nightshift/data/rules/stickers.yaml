@@ -1,0 +1,38 @@
+# The user sends a sticker / a bare emoji / a "[图片]" placeholder. Real people react to the *vibe*, not to words.
+# A say item that starts with "[表情包:xx]" (after ||) is sent as a real sticker bubble by the planner.
+rules:
+  - id: user_sticker_got
+    when: { user.topics: { contains: user_sticker } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "哈哈这个表情包我存了"
+      - "你这个表情包哪来的，太有才了"
+      - "哈哈哈哈||[表情包:笑哭]"
+      - "收到||[表情包:OK]"
+      - "你是不是发错了，我这边只显示一个小方块"
+  - id: emoji_pos
+    when: { user.topics: { contains: emoji_only }, user.sentiment: pos }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "哈哈哈 你笑什么"
+      - "看你发这个就知道你心情不错"
+      - "哈哈||[表情包:狗头]"
+      - "发生什么好事了，说来听听"
+  - id: emoji_neg
+    when: { user.topics: { contains: emoji_only }, user.sentiment: neg }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "怎么了，哭什么"
+      - "诶，是不是又碰上什么事了"
+      - "抱抱||[表情包:比心]"
+  - id: emoji_plain
+    when: { user.topics: { contains: emoji_only } }
+    bonus: 1.5
+    no_append: true
+    say:
+      - "？你就发个表情，我还得猜"
+      - "你这个表情是什么意思啊，我解读不了"
+      - "所以…是想说什么"

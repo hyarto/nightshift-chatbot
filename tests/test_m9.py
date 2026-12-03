@@ -194,3 +194,57 @@ def test_name_question_never_returns_the_word_shenme(engine):
     engine.respond("s2", "我叫小林")
     r2 = engine.respond("s2", "你还记得我叫什么吗")
     assert r2.rule_id == "recall_name_known" and "小林" in r2.text
+
+
+# ---------------------------------------------------------------- M9.5 stickers & emoji
+def test_planner_sticker_is_a_separate_bubble_by_mood(pack):
+    import random
+    from nightshift.timing import HumanPlanner
+    cfg = dict(pack.timing)
+    cfg["sticker"] = {**cfg["sticker"], "chance": 1.0}
+    p = HumanPlanner(cfg, random.Random(1))
+    happy = p.plan("今天挺顺的", {"mood": 0.6, "energy": 0.8})
+    assert happy[-1].kind == "sticker" and happy[-1].text in ["[表情包:%s]" % x for x in cfg["sticker"]["pos"]]
+    sad = p.plan("真的太难了", {"mood": -0.6, "energy": 0.8})
+    assert sad[-1].kind == "sticker" and sad[-1].text in ["[表情包:%s]" % x for x in cfg["sticker"]["neg"]]
+
+
+def test_no_sticker_after_a_question(pack):
+    import random
+    from nightshift.timing import HumanPlanner
+    cfg = dict(pack.timing)
+    cfg["sticker"] = {**cfg["sticker"], "chance": 1.0}
+    p = HumanPlanner(cfg, random.Random(1))
+    assert all(m.kind != "sticker" for m in p.plan("你呢？", {"mood": 0.9, "energy": 0.9}))
+
+
+def test_explicit_sticker_in_a_rule_is_sent_as_sticker(pack):
+    import random
+    from nightshift.timing import HumanPlanner
+    msgs = HumanPlanner(pack.timing, random.Random(1)).plan("哈哈||[表情包:狗头]", {})
+    assert [m.kind for m in msgs][-1] == "sticker" and msgs[-1].text == "[表情包:狗头]"
+
+
+def test_sticker_never_pollutes_last_said(engine):
+    force(engine, "s", **{"self.patience": 0.9, "self.mood": 0.8})
+    for _ in range(12):
+        engine.respond("s", "哈哈今天好开心")
+    assert not engine._load("s").get("last_bot", "").startswith("[表情包")
+
+
+@pytest.mark.parametrize("text,rule", [("😂", "emoji_pos"), ("😭", "emoji_neg"), ("🤔", "emoji_plain"), ("[表情包]", "user_sticker_got"), ("[图片]", "user_sticker_got")])
+def test_user_emoji_and_stickers_get_vibe_reactions(engine, text, rule):
+    r = say(engine, text, **{"self.patience": 0.9})
+    assert r.rule_id == rule, (text, r.rule_id, r.analysis.topics)
+
+
+@pytest.mark.parametrize("text", ["太好了", "真不错", "挺好的"])
+def test_positive_ack_is_not_answered_as_if_the_user_is_sad(engine, text):
+    for i in range(3):
+        r = say(engine, text, **{"self.patience": 0.9, "self.trust": 0.6})
+    assert "心情不好" not in r.text and "在忙" not in r.text
+
+
+def test_earning_money_is_good_news(engine):
+    r = say(engine, "我今天赚了好多", **{"self.patience": 0.9})
+    assert r.analysis.speech_act == "brag"

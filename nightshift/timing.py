@@ -35,6 +35,7 @@ class HumanPlanner:
         self.recall_min_len = int(c.get("recall_min_len", 6))
         self.style = {"emoji_chance": 0.0, "tilde_chance": 0.0, "stretch_chance": 0.0,
                       "emoji_pos": [], "emoji_neg": [], "emoji_tired": [], **c.get("style", {})}
+        self.sticker = {"chance": 0.0, "neutral_factor": 0.35, "pos": [], "neg": [], "tired": [], "neutral": [], **c.get("sticker", {})}
         self.away_ms = c.get("away_ms", [20000, 90000])        # how long she is gone ("@@")
         self.busy_factor = float(c.get("busy_factor", 1.6))    # slower replies while on a gig
 
@@ -109,7 +110,33 @@ class HumanPlanner:
                 return txt.rstrip("。") + self.rng.choice(pool)
         return txt
 
+    # -- sticker: a bubble of its own, picked by mood (never after a question: someone is waiting for an answer)
+    def _sticker(self, msgs: List[Message], ctx: Dict[str, Any]) -> List[Message]:
+        st = self.sticker
+        if st["chance"] <= 0 or not msgs or msgs[-1].kind not in ("normal", "away_return") or ctx.get("no_sticker"):
+            return msgs
+        last = msgs[-1].text
+        if last.endswith(("？", "?")) or any(ch in last[-2:] for ch in "😂😭🥲🙃😮😴🥹🤣😆"):
+            return msgs
+        mood, energy = float(ctx.get("mood", 0.0)), float(ctx.get("energy", 0.7))
+        pool, factor = ([], 1.0)
+        if mood > 0.15:
+            pool = st["pos"]
+        elif mood < -0.15:
+            pool = st["neg"]
+        elif energy < 0.3:
+            pool = st["tired"]
+        else:
+            pool, factor = st["neutral"], float(st["neutral_factor"])
+        if not pool or self.rng.random() >= st["chance"] * factor * min(1.0, 0.5 + abs(mood) * 1.5):
+            return msgs
+        msgs.append(Message("[表情包:" + self.rng.choice(pool) + "]", int(_rng_range(self.rng, self.between)), 500, "sticker"))
+        return msgs
+
     def plan(self, text: str, ctx: Dict[str, Any]) -> List[Message]:
+        return self._sticker(self._plan(text, ctx), ctx)
+
+    def _plan(self, text: str, ctx: Dict[str, Any]) -> List[Message]:
         raw = [p.strip() for p in text.split("||") if p.strip()]
         chunks: List[Tuple[str, str]] = []
         for part in raw:
@@ -122,7 +149,7 @@ class HumanPlanner:
                 chunks += [(a.strip(), "normal"), (b.strip(), "repair")]
             else:
                 chunks += [(c, "normal") for c in self._auto_split(part)]
-        chunks = [(t, k) for t, k in chunks if t.strip()]
+        chunks = [(t, "sticker" if t.startswith("[表情包:") else k) for t, k in chunks if t.strip()]   # rules may send one explicitly
         chunks = self._typo(chunks)
         chunks, _ = self._recall(chunks)
 
@@ -135,6 +162,10 @@ class HumanPlanner:
                 # the typing bubble appears, then vanishes: count as a short message of its own
                 delay = _rng_range(self.rng, self.think) if not msgs else _rng_range(self.rng, self.between)
                 msgs.append(Message(txt, int(delay * speed), int(_rng_range(self.rng, [900, 2200]) * speed), "recall"))
+                continue
+            if kind == "sticker":
+                delay = _rng_range(self.rng, self.think) if not msgs else _rng_range(self.rng, self.between)
+                msgs.append(Message(txt.strip(), int(delay * speed), 500, "sticker"))
                 continue
             txt = self._finish(txt, last=i == len(chunks) - 1)
             if not txt:

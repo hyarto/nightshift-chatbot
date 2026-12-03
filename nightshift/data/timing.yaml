@@ -43,3 +43,12 @@ style:
   emoji_pos: ["😂", "🤣", "😆", "🥹", "✌️"]
   emoji_neg: ["😮‍💨", "😭", "🥲", "🙃"]
   emoji_tired: ["😴", "🥱", "😮‍💨"]
+
+# stickers (表情包): a separate bubble, chosen by mood; rules can also send one explicitly with "[表情包:名字]"
+sticker:
+  chance: 0.14
+  neutral_factor: 0.35     # when she is neither happy nor sad she rarely sends one
+  pos: ["狗头", "笑哭", "比心", "打call", "摸鱼", "撒花"]
+  neg: ["裂开", "捂脸", "躺平", "哭哭", "无语", "我太难了"]
+  tired: ["晕", "猫猫趴", "困", "瘫"]
+  neutral: ["OK", "吃瓜", "狗头", "收到"]

@@ -46,26 +46,26 @@ rules:
       - "怎么了"
       - "嗯嗯"
   - id: ack_cold
-    when: { user.act: ack, conv.cold_streak: { gte: 2 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 } }
     say:
       - "你怎么就嗯了"
       - "怎么了，聊着聊着没话了"
       - "嗯是什么意思，忙吗还是不想聊了？"
   - id: ack_cold_low_patience
-    when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     say:
       - "……"
       - "嗯。"
       - "你是不是在忙"
   - id: ack_cold_pull
     group: agenda
-    when: { user.act: ack, conv.cold_streak: { gte: 3 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 3 } }
     add: { self.obsession_pulls: 1 }
     say:
       - "#pull#"
       - "那我说个事吧。#pull#"
   - id: ack_cold_trust
-    when: { user.act: ack, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
     say:
       - "你今天是不是不太想说话？没事，我陪你待着，我反正也没什么事"
       - "怎么了，心情不好？"
@@ -73,3 +73,11 @@ rules:
     when: { conv.expect: user_name, user.act: ack }
     say:
       - "不方便说就算了，我也就随口问问"
+  - id: ack_positive
+    when: { user.act: ack, user.sentiment: pos, user.laugh: false }
+    bonus: 0.6
+    say:
+      - "是吧！"
+      - "对吧，我也这么觉得"
+      - "嗯嗯，心情不错嘛"
+      - "哈哈，那就好"

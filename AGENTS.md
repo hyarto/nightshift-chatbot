@@ -105,3 +105,8 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   `flag.facts`(有无任何事实)、`user.learned`(这一轮刚透露了啥,如 "city,job")供规则用。slot: `{user_facts} {user_pet} {user_pet_full} {user_pet_wrong} {user_job} {user_city}`。
   她只复述**用户真说过的**(测试断言“只说了仓鼠就不能出现程序员”);`recall_pet_slip` 40% 概率先说错宠物再自己更正(bonus 必须高于 recall_me_known,靠 `chance` 控频)。
   坑: `我叫什么` 曾被抽成名字“什么”→ nlu 名字黑名单(什么/啥/谁)。“我叫什么吗”这种尾巴也要过滤(用 `in` 不要用 `==`)。
+- M9.5 完成: **表情包** `timing.yaml: sticker` + `HumanPlanner._sticker`: 按心情(pos/neg/tired/neutral 池)偶尔单独发一条 `Message.kind="sticker"`,文本形如 `[表情包:狗头]`;
+  问句结尾/已带 emoji 时不发。规则里写 `||[表情包:xx]` 也会被 planner 识别为 sticker。sticker **不进** `last_bot`(“你刚才说啥”不会引用表情包)。
+  用户发 `[表情包]/[图片]` 或纯 emoji → `rules/stickers.yaml` 按 vibe 反应(emoji 写进了 lexicon 的 pos/neg 词表,所以有情绪极性)。
+  顺手修: 积极的 ack(“太好了/真不错”)不再被 ack_cold_* 当作“心情不好”(那几条加了 `user.sentiment: {ne: pos}`),新增 `ack_positive`; `赚了好多` 算 brag。
+  **前端/客户端要渲染 kind=sticker**(CLI 目前只是原样打印文本)。

@@ -1,12 +1,14 @@
 """Minimal stdlib HTTP API (no extra dependency).
 
     POST /chat   {"session": "s1", "text": "你好", "debug": false}  -> {"messages": [...], "silent": false}
+    POST /chat   {"session": "s1", "texts": ["在吗", "我跟你说"]}    -> several messages in a row, answered once
     GET  /open?session=s1                                          -> character speaks first
     GET  /state?session=s1                                         -> inner state (blackboard snapshot)
     POST /idle   {"session": "s1", "idle_s": 60}                    -> she may speak first (None -> {"messages": [], "nudged": false})
     GET  /health
 
-Each message carries ``delay_ms`` + ``typing_ms`` so a client can animate a typing indicator.
+Each message carries ``delay_ms`` + ``typing_ms`` so a client can animate a typing indicator; ``hesitate_ms`` > 0 means
+"typing..." shows, stops, and ``hesitate_gap_ms`` later the real typing starts.
 """
 from __future__ import annotations
 

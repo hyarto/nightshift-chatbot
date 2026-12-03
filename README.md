@@ -1,133 +1,156 @@
-# nightshift · 夜班收银员小林
+# nightshift · hyato(兼职打工人)
 
-**零训练、零梯度、纯规则**的拟真中文对话程序。
-没有神经网络、没有语料训练 —— 只有一块黑板、几百条声明式规则、一份 XML 词典、一份 PCFG 文法和一个有脾气的角色。
+**零训练、零梯度、纯规则**的拟真中文对话程序。没有神经网络,没有语料训练 ——
+只有一块黑板、四百多条声明式规则、一份 XML 词典、一份 PCFG 文法,和一个有脾气、有生活、会记事的角色。
 
-> 角色:24 小时炸鸡汉堡店的夜班收银员「小林」(22 岁,站到早上六点,冰淇淋机永远是坏的)。
-> 引擎答不上来的东西,在世界观里统统合理化成“我就是个收银的”。
+> 角色:**hyato**,26 岁,女,没有正式工作的兼职打工人(外卖/仓库日结/地推/家教/接单剪视频…),
+> 县城出身,合租次卧一千二,爸妈催她找个稳定工作。
+> 引擎答不上来的东西,在世界观里统统合理化成“我就是个打零工的,哪懂这个”。
+> (包名仍叫 `nightshift`:它是上一个角色「夜班收银员小林」留下的,不改是为了不破坏打包/CI。)
 
 ```
-你: 嗯
-小林: 话说，你刚才提过的论文，后来怎么样了？          ← 延迟回溯(5 轮前提到的)
-你: 你觉得黎曼猜想怎么样
-小林: 这个得去问上网的人
-小林: 我手机电量只剩百分之十五，不敢查                  ← 超纲 → 叙事边界,不是“我不明白”
+你: 我明天要去面试 有点紧张
+hyato: 祝你顺利！结果出来了记得告诉我，我替你紧张
+hyato: 面试，我记下了。有结果告诉我哦                        ← 话题日历: 记下“将要发生的事”
+      …(隔了一天)…
+hyato: 来啦。对了，昨天提到的面试，结果呢                     ← 隔天主动问进展,只问一次
+你: 你今天赚了多少 / 你今天赚了多少 / 你到底赚了多少啊
+hyato: 还没怎么开张呢，基本是零 / 你刚说过了啊 / 第三遍了啊哈哈，你是在测我记性吗
 你: 你是机器人吗
-小林: 我要是机器人早就不用上夜班了吧
+hyato: 有这么明显吗哈哈。你认真问的话，我也认真回你           ← 随口问: 打趣,但不声称自己是真人
+你: 说实话 你是不是程序
+hyato: 说实话，我是个程序。hyato 这个人和她的日子都是编出来的，不过我接你的话不是糊弄
 ```
 
-## 五套思路 → 落点
+## 关于“像真人”与诚实
+
+这是一个**角色扮演 / 图灵测试式的工程实验**。拟真的目标是“聊起来舒服、有人味”,不是骗人:
+
+- 第一次随口问“你是机器人吗” → 打趣,**但不会说自己是真人**。
+- 第二次追问,或带“说实话 / 认真的 / 别装了”这类字眼 → **如实说明**是程序在扮演 hyato,之后保持一致,不再改口;此时她不会插“我妈来电话了”之类的生活桥段,语气放软。
+- `data/persona.yaml` 里 `initial.cfg.disclose: true` 则第一次就直说。
+- 零工、房租、室友这些是**人设**,不是拿来欺骗用户的素材。
+
+## 五套核心思路 → 落点
 
 | # | 思路 | 实现 | 可配置数据 |
 |---|------|------|-----------|
 | 1 | **黑板 + 规则特异性打分**(Left 4 Dead Response Rules) | `blackboard.py` `rules.py` | `data/rules/*.yaml` |
 | 2 | **私有议程**,把“听不懂”伪装成“有性格” | `agenda.py` + `fallback.yaml` | `data/persona.yaml` |
-| 3 | **浅层语用抽取 + 延迟回溯记忆** | `nlu.py` `memory.py` | `data/lexicon.xml` `rules/callbacks.yaml` + SQLite |
+| 3 | **浅层语用抽取 + 延迟回溯记忆** | `nlu.py` `memory.py` | `data/lexicon.xml` + SQLite |
 | 4 | **PCFG + 不完美节奏 + 词汇共振** | `grammar.py` `timing.py` | `data/grammar.yaml` `data/timing.yaml` |
 | 5 | **叙事边界封装** | 整个数据包 | `persona.yaml` + 所有规则文案 |
 
 ### 管线
 ```
-text ─▶ Analyzer(nlu)            言语行为 / 情绪 / 实体槽位 / 口头禅 / OOD
-     ─▶ Blackboard              user.* mem.* self.* time.* conv.* flag.*
-     ─▶ EpisodicMemory(SQLite)  记下实体+情绪,择机生成 mem.callback_*
-     ─▶ Agenda                  patience/trust/mood/energy 动力学 + 虚拟时钟 + 执念轮换
-     ─▶ RuleEngine.select       main 通道取最具体的一条;append 通道可再追加一条(回溯/拽话题)
-     ─▶ Grammar.realize         PCFG 展开 + 近期重复惩罚 + {slot} 词汇共振
-     ─▶ HumanPlanner.plan       拆条 / 改口 / 错字更正 / 打字延迟
-     ─▶ [Message(text, delay_ms, typing_ms, kind)]
+text ─▶ Analyzer(nlu)             言语行为 / 情绪 / 话题 / 实体 / OOD
+     ─▶ profile / taste / stories  用户画像、稳定口味、话题日历(将要发生的事)
+     ─▶ Blackboard               user.* mem.* self.* life.* time.* conv.* flag.*
+     ─▶ EpisodicMemory(SQLite)   记下实体+情绪,择机回溯
+     ─▶ Agenda + Life            patience/trust/mood/energy · 今日零工/电量/饥饿/收入/随机生活事件
+     ─▶ RuleEngine.select        main(主回复) · interrupt(生活打断) · append(追加一句)
+     ─▶ Grammar.realize          PCFG 展开 + 近期重复惩罚 + {slot} 词汇共振
+     ─▶ HumanPlanner.plan        拆条 / 改口 / 错字 / 撤回 / 表情包 / 犹豫 / 打字延迟
+     ─▶ [Message(text, delay_ms, typing_ms, kind, hesitate_ms, hesitate_gap_ms)]
 ```
-各层只通过 `nightshift/interfaces.py` 的 dataclass / Protocol 通信,可单独替换。引擎本身**不 sleep**,延迟交给客户端渲染。
+各层之间只通过 `nightshift/interfaces.py` 的 dataclass / Protocol 通信,可替换。引擎本身**不 sleep**,延迟交给客户端渲染。
+
+## 拟真机制一览
+
+| 机制 | 表现 | 入口 |
+|---|---|---|
+| **生活层** | 今日零工/电量/饥饿/收入;来单、没电、肚子饿 → “等我下”,隔一阵自己回来 | `life.py` `data/life.yaml` |
+| **撤回 / 表情包 / 口吻** | 偶尔撤回一条、按心情发表情包、累了不打句号、开心拖长音 | `timing.py` |
+| **犹豫**(M11) | “正在输入…”出现又停下,过一会儿才真发;沉重时刻(用户难过/倾诉/她在说实话)更常见 | `Message.hesitate_ms` |
+| **主动搭话** | 用户沉默 → 在吗 → 睡着了吗 → 去忙了;用户说“去洗澡”则不催,回来先说“回来啦” | `engine.nudge` |
+| **记得你** | 名字/宠物(含宠物名)/职业/城市/爱好;诚实地说“你没说过”;偶尔记错再自己更正 | `profile.py` |
+| **稳定的口味** | 对**任意**事物的喜好按哈希稳定:同一个东西永远同一个态度 | `taste.py` |
+| **话题日历**(M11) | 记住“明天面试/周末表白/下周看房/我妈要来”,**隔天**主动问进展(只问一次),按你的回答好/坏/一般接话 | `stories.py` |
+| **追问察觉**(M11) | 同一件事被问第 2 次: “刚说过啦，…”;第 3 次: 小小抗议;吃饭等事实前后口径一致 | `user.topic_repeat` |
+| **恋爱倾诉**(M11) | 听你说喜欢的人:追问、替你高兴、不当情感导师;期间不插无关回溯 | `rules/r7.yaml` `conv.crush` |
+| **情绪陪伴** | 你难过时不起身、不插话、不发表情包;难过过一阵后主动问“好点没” | `conv.vent` `conv.care_pending` |
+| **失态与修复** | 饿/没电时语气冲,缓过来补一句“刚才不是冲你” | `conv.snapped` |
+| **作息** | 深夜低电量 → 犯困 → 晚安 → 睡着(已读不回/迷糊回);连发消息会吵醒她 | `rules/human2.yaml` |
+| **连发合并** | 你连发几条 → 当一句话理解、只回一次、首气泡多等一会儿 | `engine.respond_burst` |
+| **关系推进** | 陌生人 → 熟人 → 亲近,称呼与坦白程度随信任度变化 | `conv.stage` |
+| **诚实升级**(M11) | 见上文“关于像真人与诚实” | `rules/persona_qa.yaml` |
 
 ## 快速开始
 
 ```bash
-pip install -e .[dev]               # 依赖只有 pyyaml(+pytest)
-python -m nightshift                # 终端聊天(真实打字延迟)
-python -m nightshift --fast --debug # 无延迟,显示命中的规则和内部状态
-python -m nightshift.server         # HTTP API, 默认 127.0.0.1:8765
-python -m pytest -q
+pip install -e .[dev]                 # 依赖只有 pyyaml(+pytest)
+python -m nightshift                  # 终端聊天(真实打字延迟、犹豫、暂离)
+python -m nightshift --fast --debug   # 无延迟,显示命中的规则和内部状态
+python -m nightshift --fast --seed 7 --db :memory: --script tests/scripts/review_r9_romance.txt   # 回放脚本
+python -m nightshift.server           # HTTP API, 默认 127.0.0.1:8765
+python -m pytest -q                   # 345 项测试
 ```
+
+终端里的特殊输入(脚本里同样可用):`/idle 60` = 你沉默了 60 秒,看她会不会主动开口;`/burst 在吗 | 我跟你说 | 我被骂了` = 连发三条。
 
 ```python
 from nightshift.engine import ChatEngine
 bot = ChatEngine(db_path="chat.sqlite", seed=1)
-for m in bot.opening("alice").messages: print(m.text)
+for m in bot.opening("alice").messages: print(m.text)          # 她先开口(老会话会回访旧话题/问“面试怎么样了”)
 reply = bot.respond("alice", "今天老板又让我加班，好烦")
 for m in reply.messages:
-    print(m.delay_ms, m.typing_ms, m.kind, m.text)   # 客户端据此播放“正在输入…”
+    print(m.delay_ms, m.typing_ms, m.kind, m.hesitate_ms, m.text)   # 客户端据此播放“正在输入…”
 ```
 
-HTTP:
+### HTTP
 ```
-POST /chat   {"session":"s1","text":"你好","debug":false}
-GET  /open?session=s1        角色先开口
-GET  /state?session=s1       内部状态(黑板快照)
+POST /chat   {"session":"s1","text":"你好","debug":false}         → {"messages":[...],"silent":false}
+POST /chat   {"session":"s1","texts":["在吗","我跟你说","我被骂了"]}   连发合并
+GET  /open?session=s1                                              角色先开口
+GET  /state?session=s1                                             内部状态(黑板快照)
+POST /idle   {"session":"s1","idle_s":60}                          用户沉默后她可能主动搭话
+GET  /health
 ```
+`Message.kind`:`normal | repair | correction | away_return | recall | sticker`。客户端建议渲染:
+`away_return`(“离开了一会儿”)、`recall`(“撤回了一条消息”)、`sticker`(`[表情包:狗头]`)、`silent: true`(已读不回);
+`hesitate_ms > 0`:先显示 `hesitate_ms` 毫秒“正在输入”,停掉,再过 `hesitate_gap_ms` 毫秒重新开始输入(不认识这个字段的客户端会自然退化为普通打字)。
 
 ## 数据驱动:改行为不用改 Python
 
 | 文件 | 内容 |
 |------|------|
-| `data/persona.yaml` | 初始状态、状态边界、**状态动力学**(`dynamics`)、执念列表、虚拟时钟、记忆策略 |
-| `data/lexicon.xml` | 言语行为 / 话题 / 实体(含回溯权重)/ 情绪词 / 讽刺 / 口头禅 / 形容词模式 |
-| `data/grammar.yaml` | PCFG 符号。`#sym#` 嵌套,`{slot}` 取值(缺值则整条备选项失效),`\|\|` 分气泡,`~~` 半句改口 |
-| `data/timing.yaml` | 打字速度、思考停顿、拆条、改口停顿、错字表 |
-| `data/rules/*.yaml` | 回复规则 |
-| `data/schema.sql` | SQLite 表结构 |
+| `data/persona.yaml` | 初始状态、状态动力学、执念、虚拟时钟、**口味(taste)**、**画像词表(profile)**、**追问察觉(repeat)**、**话题日历(stories)**、关系阶段 |
+| `data/lexicon.xml` | 言语行为 / 话题 / 实体 / 情绪词 / 讽刺 / 口头禅(`<act>/<topic>` 是正则,`<sentiment>` 是纯子串) |
+| `data/grammar.yaml` | PCFG 符号。`#sym#` 嵌套,`{slot}` 取值(缺值则整条备选项失效),`\|\|` 分气泡,`~~` 半句改口,`@@` 离开再回来 |
+| `data/timing.yaml` | 打字速度、停顿、拆条、撤回、表情包、**犹豫**、错字表 |
+| `data/life.yaml` | 今日零工、随机生活事件、活动时间表 |
+| `data/rules/*.yaml` | 回复规则(按主题分文件;新增一个文件即自动加载) |
 
-整个目录就是一个**数据包**,`python -m nightshift --pack my_pack/` 即可换角色(深海电台接线员、古董终端……)。载入时会静态校验:每个 `#符号#` 是否存在、`{slot}` 是否合法、规则字段是否拼错。
+整个目录就是一个**数据包**,`python -m nightshift --pack my_pack/` 即可换角色。载入时会静态校验:每个 `#符号#` 是否存在、`{slot}` 是否登记、规则字段是否拼错。
 
 ### 写一条规则
 ```yaml
-- id: complain_boss
+- id: confess_q_say
   when:                                   # Criteria: 全部成立才算候选
-    user.act: complain
-    user.topics: { contains: boss }
+    user.topics: { contains: confess_q }
     self.patience: { gt: 0.3 }
-  say:                                    # 多个模板,随机 + 近期重复惩罚
-    - "老板这种生物，哪都一样。我们王经理也是"
-    - "又是老板啊…#reaction_neg# #tail_gripe#"
+  bonus: 4.0                              # specificity = 条件权重和 + bonus,最高者胜
+  expect: self_view                       # 下一轮的期待(“你觉得呢”的作答)
   cooldown: 3                             # 冷却(轮)
-  add: { self.trust: 0.03 }               # 副作用
-  expect: ...                             # 下一轮的期待(“后来怎么样了”的作答)
-  channel: main                           # main | append | open
+  say:
+    - "我不好替你拿主意。我自己的话，会想：说了可能尴尬一阵，不说可能遗憾很久"
+  channel: main                           # main | append | open | interrupt
 ```
-**特异性** = 各条件权重之和(`eq`=1.0, `in`=0.9, 区间=0.8, `ne`=0.3 …)+ `bonus`。冷却中的规则不参与;同分按 `priority`,再随机(种子可复现)。
+同分按 `priority`,再随机(种子可复现)。**状态路由类规则要加 `bonus`**,否则会被“条件更多的默认规则”压住。
 
-### 超纲输入怎么办(思路 2 的关键)
-`user.ood: true` 时**永远不输出“我不明白”**,而是交给角色状态机:
+### 超纲输入怎么办
+`user.ood: true` 时**永远不输出“我不明白”**,而是交给角色状态机:耐心低 → 敷衍并拽回自己的执念;信任高 → 反问;心情差 → 嫌烦甚至已读不回;
+心情好 → 调侃;个人/假设类问题 → “这个我还真没认真想过,你先说”;其它 → 世界观内的耸肩。
 
-| 状态 | 表现 |
-|------|------|
-| 耐心低 | 敷衍一句 + 把话题拽回自己的执念(冰淇淋机/王经理/泡面…) |
-| 信任高 | 反问:“诶,你怎么突然说这个?” |
-| 心情差 | 嫌烦,甚至**已读不回** |
-| 心情好 | 调侃:“你这人思路有点野啊。” |
-| 其它 | 世界观内的耸肩:“这我真不懂,我就是个收银的” |
-| 非疑问句 | 倾听式追问:“然后呢?” |
+## 质量工具与工作流
 
-## 关于“像真人”的说明
-
-这是一个**角色扮演 / 图灵测试式的工程实验**。默认角色在被问“你是机器人吗”时会*按人设*幽默否认;
-若要在真实产品里使用,请把 `persona.yaml` 的 `initial.cfg.disclose` 设为 `true` —— 此时角色会如实说明自己是程序。
+```bash
+python -m nightshift.tools coverage    # 回放语料,列出从未触发的规则(找被压住的死规则)
+python -m nightshift.tools repeats     # 口头禅过拟合检测(近距离重复率)
+```
+**审阅工作流**:写一份脚本放进 `tests/scripts/review_*.txt` → `python -m nightshift --fast --seed N --script f.txt` 真跑 →
+读输出找“答非所问/前后矛盾/语境错位” → 先改 YAML/XML、不够再改 Python → 把句子加进回归测试 → commit + push。
+已完成 12 轮审阅(热络/失恋/刁难/长对话/深夜/冷淡/话痨/日常人生/恋爱倾诉/机器人试探/追问同一件事/日常长对话)。
 
 ## 项目约定
-见 [AGENTS.md](AGENTS.md)(架构约定 / 已知坑 / 决策记录)与 [TODO.md](TODO.md)(进度)。
-
-
-## 拟真机制一览(M8–M10)
-| 机制 | 表现 | 入口 |
-|---|---|---|
-| 生活层 | 今日零工/电量/饥饿/收入,随机事件打断“等我下”再回来 | `life.py` `data/life.yaml` |
-| 撤回 / 表情包 / 口吻 | 偶尔撤回一条、按心情发表情包、累了不打句号 | `timing.py` |
-| 主动搭话 | 用户沉默 → 在吗 → 睡着了吗 → 去忙了;用户说“去洗澡”则不催 | `engine.nudge` |
-| 记得你 | 名字/宠物(含宠物名)/职业/城市/爱好,诚实地说“你没说过” | `profile.py` |
-| 稳定的口味 | 对任意事物的喜好按哈希稳定 | `taste.py` |
-| 情绪陪伴 | 用户倾诉时不起身不插话;难过过一阵后主动问“好点没” | `conv.vent` `conv.care_pending` |
-| 失态与修复 | 饿/没电时语气冲,缓过来补一句“刚才不是冲你” | `conv.snapped` |
-| 作息 | 深夜低电量 → 犯困 → 晚安 → 睡着(已读不回/迷糊回);连发会吵醒 | `rules/human2.yaml` |
-| 连发合并 | `respond_burst` / CLI `/burst a \| b` / HTTP `{texts:[..]}` | `engine.respond_burst` |
-
-质量工具: `python -m nightshift.tools coverage`(死规则) · `python -m nightshift.tools repeats`(口头禅重复) ·
-审阅脚本 `tests/scripts/review_*.txt`(`python -m nightshift --fast --seed N --script f.txt` 回放)。
+见 [AGENTS.md](AGENTS.md)(架构约定 / 已知坑 / 决策记录 / 跨对话记忆)与 [TODO.md](TODO.md)(进度与想法池)。

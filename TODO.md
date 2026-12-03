@@ -133,8 +133,16 @@
 - [x] M12.4 **她自己的连续剧** `arcs`: 房租缺口/甲方改稿/正式工面试等多阶段小故事,会推进、会被用户追问“后来呢”
 - [x] M12.5 (改做) 修 M11.5 存量 bug: 引擎从未把 `weighty` 传给 planner,“沉重时刻更常犹豫”其实没生效; 连续剧新进展改为 `life.arc_pending` 持久待说(append 被 expect 挡住时不丢)
 - [x] M12.6 第 15/16 轮审阅(`review_r15_relate` / `review_r16_days` 多天长对话)(`review_r15_relate`): **自我披露对等**(用户聊到的话题碰到她的连续剧 → 吐槽走主通道 `m12_relate_vent`、中性话题走 append `m12_relate_chat`); `listen_sad` 不再吞掉有具体话题的新消息; 用户手机没电(`user_battery`)不再答成她自己的电量; `你呢` 经 `persona.reflex_map` 把“我要面试”换成她的版本。继续: 深夜/多天长对话审阅
-- [ ] M12.7 README 全面更新 + AGENTS 沉淀
+- [x] M12.7 README 更新(机制表/新增 arc 教程/`/age` `/set`/数字) + AGENTS 沉淀 + pyproject 描述去掉过期的“夜班收银员”
 
 工作流不变: 真跑 → 读 → 修 → 回归测试 → commit → push(每块都推)。
 - [x] M12.6b 第 16 轮(多天): 连续剧文本自成一体 + `evergreen`(房租永远可聊)、`news_q`/`vent_ask` 用连续剧回答、辞退(`fired_user`→也触发关心)、面试过去式(`interview_done`)、`你怎么还不睡`、
   **用户主动报告结果 → 故事日历结案**(`StoryBook.close_if_reported`, 覆盖残留 expect, 之后不再问“面试怎么样了”)、CLI 脚本新增 `/age H` `/set 键 值`(`engine.skip_time/set_state`)
+
+## 想法池(M12 之后)
+- [ ] 连续剧可由用户影响: 用户给了建议(“你去跟房东商量下”)→ 下一阶段文本分支(采纳/没采纳)
+- [ ] 她的“一天”有星期几: `time.weekday`,周末/工作日零工不同,`上周末`日记和真实虚拟日期挂钩
+- [ ] `引用回复`(Message.quote): 连发多条时她引用其中某一条来回答
+- [ ] 展示页/客户端渲染 `hesitate_ms` / sticker / away_return / recall / 已读不回(仍未做)
+- [ ] 第 17 轮审阅: 连续 3 天以上的老会话、arc 全部演完后的循环是否显得重复(目前阶段文本只有 ~20 条)
+- [ ] coverage 里仍有一批从未触发的旧规则(emotion.yaml 的 brag_* / complain_* / topic_cat 等)需要补语料或清理

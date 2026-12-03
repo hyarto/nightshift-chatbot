@@ -248,3 +248,57 @@ def test_positive_ack_is_not_answered_as_if_the_user_is_sad(engine, text):
 def test_earning_money_is_good_news(engine):
     r = say(engine, "我今天赚了好多", **{"self.patience": 0.9})
     assert r.analysis.speech_act == "brag"
+
+
+# ---------------------------------------------------------------- M9.6 empathy & relationship
+def test_distress_beats_topic_chatter(engine):
+    r = say(engine, "我老板又骂我了 我真的快崩溃了", **{"self.patience": 0.9})
+    assert r.rule_id == "complain_strong_boss"
+    assert "甲方" not in r.text
+
+
+def test_gentle_mode_no_stickers_or_emoji_when_user_is_down(pack):
+    sad = 0
+    for seed in range(30):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **{"self.patience": 0.9, "self.mood": -0.7})
+        r = e.respond("s", "今天好累啊 真的好难受")
+        assert all(m.kind != "sticker" for m in r.messages)
+        assert not any(ch in r.text for ch in "😂🤣😆🥹✌️🙃😭")
+        sad += 1
+    assert sad == 30
+
+
+def test_stage_follows_trust(engine):
+    assert engine._stage(0.1) == "stranger" and engine._stage(0.4) == "acquaintance" and engine._stage(0.8) == "close"
+
+
+def test_closeness_milestone_not_before_the_chat_has_lasted(engine):
+    force(engine, "s", **{"self.patience": 0.9, "self.trust": 0.8})
+    early = [engine.respond("s", t).text for t in ["你人真好", "今天挺开心的", "我喜欢猫"]]
+    assert not any("很少跟人聊这么久" in t for t in early)
+
+
+def test_closeness_milestone_fires_once_later(pack):
+    seen = 0
+    for seed in range(5):
+        e = ChatEngine(pack, db_path=":memory:", seed=seed)
+        e.life.events = []
+        force(e, "s", **{"self.patience": 0.95, "self.trust": 0.8})
+        texts = [e.respond("s", t).text for t in ["今天天气不错", "我喜欢爬山", "我最近在学做饭", "我喜欢吃面", "周末打算去逛街",
+                                                  "我养了一只猫", "你平时听歌吗", "我今天心情很好", "我在看一部剧", "我喜欢周杰伦",
+                                                  "最近有点忙", "不过还好", "你周末干嘛", "我想去海边", "我也喜欢海"]]
+        hits = sum("聊这么久" in t or "网友" in t for t in texts)
+        assert hits <= 1
+        seen += hits
+    assert seen >= 1
+
+
+def test_nickname_is_used_sometimes_but_not_robotically(pack):
+    e = ChatEngine(pack, db_path=":memory:", seed=3)
+    e.life.events = []
+    force(e, "s", **{"self.patience": 0.95, "self.trust": 0.7, "flag.user_name": "小林"})
+    texts = [e.respond("s", t).text for t in ["今天天气不错", "我喜欢爬山", "我最近在学做饭", "你平时听歌吗", "我养了一只猫"] * 8]
+    used = sum("小林" in t for t in texts)
+    assert 2 <= used <= 18, used

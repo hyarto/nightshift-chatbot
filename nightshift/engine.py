@@ -75,6 +75,24 @@ class ChatEngine:
         st = self.storage.load_session(sid)
         return st["bb"] if st else {}
 
+    stages = ("stranger", "acquaintance", "close")
+
+    def _stage(self, trust: float) -> str:
+        lo, hi = self.pack.persona.get("relationship", {}).get("stages", [0.35, 0.6])
+        return self.stages[0] if trust < lo else self.stages[1] if trust < hi else self.stages[2]
+
+    def _nickname(self, bb: Blackboard, st: Dict[str, Any], turn: int, text: str) -> str:
+        """Once she is comfortable with you she occasionally calls you by name (never robotically often)."""
+        cfg = {"min_trust": 0.45, "chance": 0.15, "cooldown": 8, **self.pack.persona.get("nickname", {})}
+        name = bb.get("flag.user_name")
+        if (not name or float(bb.get("self.trust", 0.0)) < cfg["min_trust"] or "@@" in text or name in text
+                or turn - int(st.get("nick_last", -99)) <= cfg["cooldown"] or self.rng.random() >= cfg["chance"]):
+            return text
+        st["nick_last"] = turn
+        if text.endswith(("？", "?")):
+            return f"{name}，{text}"
+        return f"{name}，{text}" if self.rng.random() < 0.6 else text.rstrip("。！，") + f"，{name}"
+
     # ---------------------------------------------------------------- slots
     def _slots(self, bb: Blackboard, a: Analysis, st: Dict[str, Any], turn: int) -> Dict[str, str]:
         s: Dict[str, str] = {}
@@ -280,6 +298,11 @@ class ChatEngine:
         # 3. private agenda: patience / trust / mood, clock, obsession
         self.agenda.step(bb)
         self.life.step(bb, turn)
+        stage = self._stage(float(bb.get("self.trust", 0.0)))
+        bb.set("conv.stage_up", bool(bb.get("conv.stage") and stage != bb.get("conv.stage") and
+                                     self.stages.index(stage) > self.stages.index(bb.get("conv.stage"))))
+        bb.set("conv.stage", stage)
+        gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack")
 
         # 4. rule selection (main channel, then optional append channel)
         touched = []
@@ -297,6 +320,8 @@ class ChatEngine:
             used_cb |= rule.callback
             if not rule.silent:
                 parts.append(self.grammar.realize(rule.id, rule.say, slots, turn))
+                if parts[0] and rule.expect is None and not rule.no_append:
+                    parts[0] = self._nickname(bb, st, turn, parts[0])
         if not parts or not parts[0]:
             if not (rule and rule.silent):
                 parts = [self.rng.choice(self.safety)]
@@ -334,7 +359,7 @@ class ChatEngine:
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
             "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
-            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0)})
+            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle})
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
 
         # 5. persist

@@ -110,3 +110,9 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   用户发 `[表情包]/[图片]` 或纯 emoji → `rules/stickers.yaml` 按 vibe 反应(emoji 写进了 lexicon 的 pos/neg 词表,所以有情绪极性)。
   顺手修: 积极的 ack(“太好了/真不错”)不再被 ack_cold_* 当作“心情不好”(那几条加了 `user.sentiment: {ne: pos}`),新增 `ack_positive`; `赚了好多` 算 brag。
   **前端/客户端要渲染 kind=sticker**(CLI 目前只是原样打印文本)。
+- M9.6 完成: **情绪感染 + 关系推进**。
+  - `gentle` 模式: 用户情绪为 neg(complain/share/chitchat/ack)时,planner 不发表情包、不加 emoji/～(ctx["gentle"])。
+  - `engine._stage(trust)` → `conv.stage` = stranger/acquaintance/close(阈值 `persona.relationship.stages` [0.35,0.6]);`conv.stage_up` 为升级当轮标记。
+  - `rules/relationship.yaml`: 到达阶段 **且** 聊够轮数(6/14)才说“聊得自在/很少聊这么久”(once);用户难过时不说。教训: 信任度靠夸奖会一下子蹿高,里程碑台词必须再加 `conv.turn` 门槛。
+  - 称呼: `engine._nickname`,trust≥0.45 且知道名字时 15% 概率、8 轮冷却在回复里叫名字(`persona.nickname`);设了 expect / no_append 的规则不叫,避免打断问答。
+  - 真正的痛苦(`valence<=-2`)优先级高于话题类吐槽: `complain_strong*` bonus 1.5(之前被 `complain_boss` 的老板梗压住,用户说“快崩溃了”她却在讲甲方)。

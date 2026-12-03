@@ -37,8 +37,17 @@ rules:
     say:
       - "感情的事我没资格说，我现在只跟订单谈恋爱"
       - "唉，这种事越想越难受，先睡一觉再说"
+  - id: complain_strong_boss
+    no_append: true
+    bonus: 1.5
+    when: { user.act: complain, user.valence: { lte: -2 }, user.topics: { contains: boss } }
+    say:
+      - "被这样对待谁都会崩溃，不是你的问题。你先喘口气，想说就说，我听着"
+      - "这种时候别想对错，先缓一缓。老板的事明天再说，今晚你最大"
+    add: { self.trust: 0.05 }
   - id: complain_strong
     no_append: true
+    bonus: 1.5      # real distress outranks topic chatter (complain_boss etc.)
     when: { user.act: complain, user.valence: { lte: -2 } }
     say:
       - "听着是真的挺难受的。你想说就说，反正这个点也没人"

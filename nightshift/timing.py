@@ -91,6 +91,8 @@ class HumanPlanner:
     # -- voice: mood / energy / closeness change punctuation, stretching and emoji
     def _style(self, txt: str, ctx: Dict[str, Any]) -> str:
         st = self.style
+        if ctx.get("gentle"):          # the user is down: no jokes in the voice, no emoji, no tilde
+            return txt.rstrip("～~") if txt.endswith(("～", "~")) else txt
         mood, trust = float(ctx.get("mood", 0.0)), float(ctx.get("trust", 0.0))
         energy = float(ctx.get("energy", 0.7))
         if not any(st[k] for k in ("emoji_chance", "tilde_chance", "stretch_chance")):
@@ -113,7 +115,7 @@ class HumanPlanner:
     # -- sticker: a bubble of its own, picked by mood (never after a question: someone is waiting for an answer)
     def _sticker(self, msgs: List[Message], ctx: Dict[str, Any]) -> List[Message]:
         st = self.sticker
-        if st["chance"] <= 0 or not msgs or msgs[-1].kind not in ("normal", "away_return") or ctx.get("no_sticker"):
+        if st["chance"] <= 0 or not msgs or msgs[-1].kind not in ("normal", "away_return") or ctx.get("no_sticker") or ctx.get("gentle"):
             return msgs
         last = msgs[-1].text
         if last.endswith(("？", "?")) or any(ch in last[-2:] for ch in "😂😭🥲🙃😮😴🥹🤣😆"):

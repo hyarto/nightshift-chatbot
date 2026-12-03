@@ -1,0 +1,20 @@
+# Relationship milestones: said once, as an aside, when she has reached a stage AND the chat has lasted long enough
+# (trust can jump early through compliments, but "我很少跟人聊这么久" after 3 messages would be a lie).
+# Not while the user is upset. Rules can also use conv.stage = stranger | acquaintance | close.
+rules:
+  - id: stage_up_acquaintance
+    channel: append
+    when: { conv.stage: acquaintance, conv.turn: { gte: 6 }, user.sentiment: { ne: neg }, user.act: { nin: [bye, insult, probe_bot, complain] } }
+    once: true
+    bonus: 3
+    say:
+      - "诶，跟你聊天还挺自在的，我平时不太跟陌生人说这么多"
+      - "奇怪，我话好像比平时多了，可能是你比较好聊"
+  - id: stage_up_close
+    channel: append
+    when: { conv.stage: close, conv.turn: { gte: 14 }, user.sentiment: { ne: neg }, user.act: { nin: [bye, insult, probe_bot, complain] } }
+    once: true
+    bonus: 3
+    say:
+      - "说真的，我很少跟人聊这么久，别告诉别人我这么肉麻"
+      - "感觉你已经算是我的…网友了吧。哈哈，不许笑"

@@ -208,3 +208,11 @@ profile:
   measure_tiao: [鱼]
   jobs: [程序员, 设计师, 老师, 护士, 医生, 会计, 销售, 运营, 产品经理, 律师, 厨师, 司机, 公务员, 工程师, 文员, 前端, 后端, 测试, 摄影师, 记者, 教师, 店员, 服务员, 快递员, 外卖员]
   cities: [北京, 上海, 广州, 深圳, 杭州, 成都, 武汉, 西安, 南京, 重庆, 天津, 苏州, 长沙, 郑州, 青岛, 厦门, 合肥, 济南, 沈阳, 大连, 昆明, 福州, 哈尔滨, 宁波, 无锡, 东莞, 佛山, 珠海, 贵阳, 南宁, 太原, 石家庄, 兰州, 海口, 三亚, 南昌, 温州]
+
+# relationship stages by trust (stranger < lo <= acquaintance < hi <= close) and how often she says your name
+relationship:
+  stages: [0.35, 0.6]
+nickname:
+  min_trust: 0.45
+  chance: 0.15
+  cooldown: 8

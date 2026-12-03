@@ -207,3 +207,14 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   `GH_TOKEN=xxx /tmp/push.sh`(脚本在 /tmp,不在仓库: `git -c credential.helper= -c http.extraHeader=\"Authorization: Basic base64(x-access-token:TOKEN)\" push origin HEAD`);
   克隆同理用 extraHeader,`.git/config` 不含令牌。依赖: `pip install --user --break-system-packages pyyaml pytest`。基线 `python3 -m pytest -q` = 407 项。
 - 计划见 TODO.md M13。
+- M13.2 **星期** (`agenda.py`): `time.weekday`(0=周一; 新会话取**真实**今天) / `time.weekend` / `time.tomorrow_weekend`; 虚拟时钟跨午夜 +1(`Agenda._tick`),新的一天(`Life.new_day`)+1。
+  槽位 `{weekday_text} {tomorrow_text}`。用户说“今天是不是周五了/明天周几”→ `agenda.weekday_claim` 算出 `user.wd_which`(today|tomorrow|other) 和 `user.wd_claim`(yes|no|none),规则按这两个键答,**对就说对、错就纠正**。
+  gigs 可写 `weekend_x/weekday_x` 权重倍数(地推/家教偏周末,仓库偏工作日);日记条目带 `wd`。`你周末干嘛` 的 `weekend_q` 要排除“上周末”(past_weekend)。
+- M13.3 **用户建议改变她的故事**: 词典 `advise_her`(你该/建议你/我觉得你该… 排除 `要不要…我/一起`) → `Life.advice_target`: 若建议命中某条 arc 的 `keys` 且它是当前 arc 或 evergreen → `life.advised=arc_id`;
+  该 arc 下次**推进阶段**时用 `took[i]`(life.yaml 每个 arc 必须有与 stages 等长的 `took` 列表,第 0 项 null,文本自成一体且含“你”)并清掉 `life.advised`; `你谈了吗` 在 advised 时答“还没呢”。
+  **坑**: 判断“有没有值”用 `exists: true/false`,不要用 `ne: ""`(键不存在时 ne 恒真)。
+- M13.4 **二选一小游戏** `games.py` + `persona.yaml: games`: 开始(`game_invite`)→ 每轮用户回答 → 她按手写的 pick/why 回应并出下一题,`max_rounds`(5)后收尾; 状态 `st["game"]`,规则看 `user.game_step`(start|next|end|stop|none) 与 `conv.expect: game_choice`。
+  用户中途问真问题(is_question 且长度>4)不会被游戏吞掉。题目里**不要写逗号**(planner 会把一道题拆成两个气泡,测试拦着)。
+- 猜谜: `m12_guess_wrong` 现在 `expect: guess_reveal`,用户报答案走 `m13_guess_reveal`(以前答案被泛规则接走并追加无关连续剧)。
+- **坑(这轮踩的)**: 词典 `<topic name>` 重名会**静默覆盖**(我新加的 `want_pet` 覆盖了 M11 的同名话题)→ 新增 topic 前 `grep -c 'topic name="xxx"'`,测试 `test_topic_names_are_unique` 现在会拦。
+- 当前: **446 项测试**。

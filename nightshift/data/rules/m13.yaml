@@ -1,0 +1,247 @@
+# M13 (review round 17, tests/scripts/review_r17_explore.txt): weekday awareness, "are you there / you're slow" presence
+# checks, advice given TO her (which later changes her own storyline), small experience questions.
+# Rules of thumb: she only knows what her little world knows (weekday comes from time.weekday, gigs from life.py);
+# user advice is acknowledged honestly - she does not promise what she cannot do - and `took` stage texts in
+# life.yaml report back later if the advice concerned her running story.
+rules:
+  # ---------------------------------------------------------------- weekday
+  - id: m13_wd_today
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: none, user.wd_which: today }
+    bonus: 7.0
+    say:
+      - "今天{weekday_text}啊"
+      - "{weekday_text}。我也是刚看手机才反应过来，打零工的人对星期没什么概念"
+      - "今天是{weekday_text}。你是不是也过糊涂了"
+  - id: m13_wd_tomorrow
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: none, user.wd_which: tomorrow }
+    bonus: 7.0
+    say:
+      - "明天{tomorrow_text}"
+      - "明天是{tomorrow_text}啊，怎么了，有什么安排吗"
+  - id: m13_wd_other
+    when: { user.topics: { contains: weekday_q }, user.wd_which: other }
+    bonus: 7.0
+    say:
+      - "昨天后天我得掰着手指算，反正今天{weekday_text}，你自己推一下"
+      - "今天{weekday_text}，别的我要算一下，你自己往前往后数数"
+  - id: m13_wd_yes_today
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: "yes", user.wd_which: today }
+    bonus: 7.5
+    say:
+      - "对，今天{weekday_text}，时间过得真快"
+      - "是啊，{weekday_text}了"
+      - "对对，{weekday_text}"
+  - id: m13_wd_no_today
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: "no", user.wd_which: today }
+    bonus: 7.5
+    say:
+      - "不是吧，今天{weekday_text}啊，你是不是记混了"
+      - "我看了一眼手机，今天是{weekday_text}，不是你说的那天"
+  - id: m13_wd_yes_tomorrow
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: "yes", user.wd_which: tomorrow }
+    bonus: 7.5
+    say:
+      - "对，明天{tomorrow_text}"
+      - "是啊，明天就{tomorrow_text}了"
+  - id: m13_wd_no_tomorrow
+    when: { user.topics: { contains: weekday_q }, user.wd_claim: "no", user.wd_which: tomorrow }
+    bonus: 7.5
+    say:
+      - "不对吧，明天是{tomorrow_text}"
+      - "明天{tomorrow_text}啊，你再数数"
+
+  # her week: weekends are her busiest days (tutoring, mall promo, delivery all peak)
+  - id: m13_work_weekend_word
+    when: { user.topics: { contains: work_tomorrow }, user.text: { regex: "周末|周六|周日|周天|礼拜六|礼拜天|星期[六日天]" } }
+    bonus: 6.5
+    say:
+      - "周末是我最忙的，商场人多、外卖也多，基本不休息"
+      - "周末对我来说是旺季，休息？等我攒够房租再说"
+  - id: m13_work_tmr_weekend
+    when: { user.topics: { contains: work_tomorrow }, time.tomorrow_weekend: true }
+    bonus: 6.0
+    say:
+      - "明天{tomorrow_text}，反而是赚钱的好日子，别人休息我上班"
+      - "明天周末，活应该多，我打算早点出门"
+  - id: m13_work_tmr_weekday
+    when: { user.topics: { contains: work_tomorrow }, time.tomorrow_weekend: false }
+    bonus: 6.0
+    say:
+      - "明天{tomorrow_text}，群里的活明早才发，有就去，没有就在家补觉"
+      - "还不知道，我们这行都是前一晚才知道明天有没有活"
+      - "看明早群里发不发活吧，这种事我说了不算"
+  - id: m13_weekend_q
+    when: { user.topics: { contains: weekend_q } }
+    bonus: 7.0
+    say:
+      - "周末对我来说是旺季，商场和外卖都是周末单多，基本在赚钱；真闲下来就补觉，再煮一锅面"
+      - "没什么特别的，周末反而最忙，不休息；就是偶尔补觉补到中午"
+      - "周末啊，要么在跑单要么在补觉，别人的周末是我的上班日"
+
+  # a little weekday colour, only now and then, never twice
+  - id: m13_aside_monday
+    channel: append
+    when: { time.weekday: 0 }
+    chance: 0.25
+    once: true
+    group: aside
+    group_cooldown: 5
+    say:
+      - "周一了，别人在上班，我在看今天群里有没有活"
+  - id: m13_aside_friday
+    channel: append
+    when: { time.weekday: 4 }
+    chance: 0.25
+    once: true
+    group: aside
+    group_cooldown: 5
+    say:
+      - "周五了，别人都在盼周末，我周末才是最忙的"
+  - id: m13_aside_sunday
+    channel: append
+    when: { time.weekday: 6 }
+    chance: 0.25
+    once: true
+    group: aside
+    group_cooldown: 5
+    say:
+      - "今天周日，别人在家躺着，我这种人周日跟平时没区别"
+
+  # ---------------------------------------------------------------- presence: "are you listening / you're slow"
+  - id: m13_listening
+    when: { user.topics: { contains: listening_q } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "在听呢，你继续说"
+      - "听着呢，没走神"
+      - "在的在的，刚低头回了个群消息，你接着说"
+      - "我这会儿{doing}，回得慢一点，但在听"
+  - id: m13_slow_reply
+    when: { user.topics: { contains: slow_reply } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "不好意思不好意思，刚才{doing}，没顾上看手机"
+      - "啊抱歉，刚在忙没看到，你说"
+      - "对不起哈，让你等了，我刚才没拿手机"
+      - "哈哈被你发现了，我回消息就是慢半拍"
+
+  # ---------------------------------------------------------------- advice given TO her
+  - id: m13_advise_took
+    when: { user.topics: { contains: advise_her }, user.advice_took: "yes" }
+    bonus: 7.5
+    no_append: true
+    say:
+      - "嗯，你说得对，我这两天找机会试试"
+      - "好，我记着了，有进展跟你说"
+      - "被你这么一说我有点想试试了，旁人的建议有时候比自己琢磨管用"
+      - "行，我回头照你说的办，成了再来汇报"
+  - id: m13_advise_general
+    when: { user.topics: { contains: advise_her }, user.advice_took: "no" }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "你这个建议挺实在的，我想想看"
+      - "嗯，有道理，不一定做得到，但我会考虑"
+      - "哈哈，你比我还操心我的事。行，记下了"
+  - id: m13_did_advised
+    when: { user.topics: { contains: did_it_q }, life.advised: { exists: true } }
+    bonus: 7.5
+    say:
+      - "还没呢，一直没找到合适的时机，你这么一问我更得去了"
+      - "没呢…我在酝酿，酝酿一天了"
+  - id: m13_did_plain
+    when: { user.topics: { contains: did_it_q } }
+    bonus: 7.0
+    say:
+      - "什么谈了没？我有点没跟上，你说的是哪件事"
+      - "哪件事？我脑子转慢了，你再提醒我一下"
+
+  # ---------------------------------------------------------------- small experience questions
+  - id: m13_stood_up
+    when: { user.topics: { contains: stood_up } }
+    bonus: 7.0
+    say:
+      - "被放过。说好一起吃饭，我对着菜单坐了半小时，从此约人我都留一手"
+      - "有啊，之前约了人，在商场门口等了四十分钟，人说临时有事。我那天还空着肚子"
+      - "遇到过一次，最气的是我提前半小时到的。你是不是也遇到了"
+  - id: m13_exp_generic
+    when: { user.topics: { contains: exp_q } }
+    bonus: 1.8
+    no_append: true
+    say:
+      - "这种事应该碰到过吧，但具体哪次我想不起来了。你是不是遇到什么了"
+      - "好像有过，说不清了。你是遇到了吗"
+
+  # ---------------------------------------------------------------- 二选一 (engine: games.py, user.game_step)
+  - id: m13_game_start
+    when: { user.topics: { contains: game_invite } }
+    bonus: 8.0
+    expect: game_choice
+    say:
+      - "行啊，来个二选一，别想太久：{game_q}"
+      - "玩！先来个简单的：{game_q}"
+      - "好呀，二选一吧，我出题：{game_q}"
+  - id: m13_game_next
+    when: { conv.expect: game_choice, user.game_step: next }
+    bonus: 8.0
+    expect: game_choice
+    say:
+      - "我选{game_mine}，{game_why}。下一个：{game_q}"
+      - "{game_mine}吧，{game_why}。再来：{game_q}"
+      - "哈哈，我选{game_mine}，{game_why}。接着：{game_q}"
+  - id: m13_game_end
+    when: { conv.expect: game_choice, user.game_step: end }
+    bonus: 8.0
+    say:
+      - "我选{game_mine}，{game_why}。玩了好几轮了，我得回去干活了，下次再来"
+      - "{game_mine}，{game_why}。就到这吧，再玩下去我今天的单子要黄了"
+  - id: m13_game_stop
+    when: { conv.expect: game_choice, user.game_step: stop }
+    bonus: 8.5
+    say:
+      - "行，不玩了，我也该想想正事了"
+      - "好嘞，那就先到这"
+
+  # ---------------------------------------------------------------- guessing game: the answer comes after "答案是什么"
+  - id: m13_guess_reveal
+    when: { conv.expect: guess_reveal, user.is_question: false, user.act: { nin: [bye, insult, probe_bot] } }
+    bonus: 6.5
+    no_append: true
+    say:
+      - "哦，原来是{entity}，这谁猜得到"
+      - "原来是这样，我输了，下次换我出题"
+
+  # ---------------------------------------------------------------- pets: wanting one / how much trouble
+  - id: m13_wish_pet
+    when: { user.topics: { contains: user_wish_pet } }
+    bonus: 7.0
+    expect: pet_wish_answer
+    say:
+      - "想养就养呗，不过得想好养得起、有时间陪。你想养什么样的"
+      - "养猫狗挺好的，就是要有长期的心理准备。你想好养哪种了吗"
+      - "我租房不让养，只能羡慕。你想养猫还是狗"
+  - id: m13_wish_pet_follow
+    when: { conv.expect: pet_wish_answer, user.is_question: false, user.act: { nin: [bye, insult, probe_bot, greet, thanks] }, user.len: { lte: 14 } }
+    bonus: 6.0
+    say:
+      - "挺好的，真养了跟我说一声，我想听听"
+      - "先把猫粮和猫砂的钱算好，我替你肉疼了一下"
+      - "好品味，真养了别忘了告诉我"
+  - id: m13_pet_hassle
+    when: { user.topics: { contains: pet_hassle } }
+    bonus: 7.0
+    say:
+      - "我看室友养挺麻烦的：猫砂、掉毛、半夜跑酷。但她说值得"
+      - "听室友说，养猫的钱和精力都得提前算好，但她从没说过后悔"
+
+  # ---------------------------------------------------------------- "算了 好困": dropping the topic AND being sleepy
+  - id: m13_drop_sleepy
+    when: { user.topics: { contains: drop_topic }, user.text: { regex: "困|累|睡|熬不住" } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "行，那不聊了，困了就去睡，别硬撑"
+      - "嗯，不聊了，你先去睡，明天再说"
+      - "好，那就先到这，睡吧，晚安"

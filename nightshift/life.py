@@ -54,14 +54,16 @@ class Life:
         self.arc_cfg = {"min_gap_turns": 8, "chance": 0.3, "day_chance": 0.7, **self.cfg.get("arc_rates", {})}
 
     # ------------------------------------------------------------------ init
-    def _pick_gig(self) -> Dict[str, Any]:
-        weights = [float(g.get("weight", 1)) for g in self.gigs]
+    def _pick_gig(self, weekday: Optional[int] = None) -> Dict[str, Any]:
+        """Weighted draw; gigs may declare ``weekend_x`` / ``weekday_x`` multipliers (tutoring and mall promo are\n        weekend work, the warehouse is a weekday job)."""
+        key = None if weekday is None else ("weekend_x" if weekday % 7 >= 5 else "weekday_x")
+        weights = [float(g.get("weight", 1)) * (float(g.get(key, 1)) if key else 1.0) for g in self.gigs]
         return self.rng.choices(self.gigs, weights=weights, k=1)[0]
 
-    def initial_state(self) -> Dict[str, Any]:
+    def initial_state(self, weekday: Optional[int] = None) -> Dict[str, Any]:
         if not self.enabled:
             return {}
-        g = self._pick_gig()
+        g = self._pick_gig(weekday)
         lo, hi = self.cfg.get("battery_start", [35, 90])
         return {
             "life.gig": g["id"], "life.on_gig": False, "life.earned": 0.0,
@@ -121,7 +123,14 @@ class Life:
         done = list(bb.get("life.arc_done") or [])
         if arc is not None and 0 <= i + 1 < len(arc["stages"]):
             bb.set("life.arc_i", i + 1)
+            # M13.3: the user advised her about this very story -> this stage goes the way they suggested (once)
+            took = arc.get("took") or []
+            branch = bool(bb.get("life.advised") == arc["id"] and i + 1 < len(took) and took[i + 1])
+            bb.set("life.arc_took", branch)
+            if branch:
+                bb.set("life.advised", "")
         else:
+            bb.set("life.arc_took", False)
             if arc is not None and arc["id"] not in done:
                 done.append(arc["id"])
                 bb.set("life.arc_done", done)
@@ -165,10 +174,21 @@ class Life:
         arc = self.arc(bb)
         return bool(arc and set(arc.get("relate", [])) & set(topics) and self.arc_text(bb))
 
+    def advice_target(self, bb: Blackboard, text: str) -> bool:
+        """\"你该跟房东谈谈\": if the advice is about her running story (or the evergreen rent one) she keeps it in mind and\n        the next stage of that story follows the advice (see ``took`` in life.yaml). True = she took it on board."""
+        hit = next((a for a in self.arcs if any(k in text for k in a.get("keys", []))), None)
+        if hit is None or not (hit["id"] == bb.get("life.arc") or hit.get("evergreen")) or not hit.get("took"):
+            return False
+        bb.set("life.advised", hit["id"])
+        return True
+
     def arc_text(self, bb: Blackboard) -> str:
         arc, i = self.arc(bb), int(bb.get("life.arc_i", -1))
         if arc is None or not (0 <= i < len(arc["stages"])):
             return ""
+        took = arc.get("took") or []
+        if bb.get("life.arc_took") and i < len(took) and took[i]:
+            return took[i]
         st = arc["stages"][i]
         return st if isinstance(st, str) else st.get("say", "")
 
@@ -197,38 +217,47 @@ class Life:
         g = self.gig(bb) if self.enabled else None
         if g is None:
             return None
-        return {"gig": g["id"], "earned": int(float(bb.get("life.earned", 0.0) or 0.0))}
+        out = {"gig": g["id"], "earned": int(float(bb.get("life.earned", 0.0) or 0.0))}
+        if bb.get("time.weekday") is not None:
+            out["wd"] = int(bb.get("time.weekday"))
+        return out
 
     def new_day(self, bb: Blackboard) -> None:
         """She comes back after many hours: a different day, a different gig, a fresh phone."""
         if self.enabled:
             day = int(bb.get("life.day", 0)) + 1
-            bb.update({k: v for k, v in self.initial_state().items() if k not in self._KEEP})
+            wd = (int(bb.get("time.weekday", 0) if bb.get("time.weekday") is not None else 0) + 1) % 7
+            bb.update({"time.weekday": wd, "time.weekend": wd >= 5, "time.tomorrow_weekend": (wd + 1) % 7 >= 5})
+            bb.update({k: v for k, v in self.initial_state(wd).items() if k not in self._KEEP})
             bb.set("life.day", day)
             if self.arcs and self.rng.random() < float(self.arc_cfg["day_chance"]):   # a night went by: her story moved on
                 self._arc_advance(bb, int(bb.get("conv.turn", 0)))
 
     # ------------------------------------------------------------------ diary
-    def past_entry(self, diary: Dict[str, Any], day: int, offset: int) -> Optional[Dict[str, Any]]:
+    def past_entry(self, diary: Dict[str, Any], day: int, offset: int,
+                   weekday: Optional[int] = None) -> Optional[Dict[str, Any]]:
         """What she did ``offset`` days ago. Real days come from the diary; days before the first chat are\n        invented once and then kept (so she never contradicts herself)."""
         if not self.enabled or offset < 1:
             return None
         key = str(day - offset)
         if key not in diary:
-            diary[key] = self._invent_day()
+            diary[key] = self._invent_day(None if weekday is None else (weekday - offset) % 7)
         return diary[key]
 
-    def _invent_day(self) -> Dict[str, Any]:
-        g = self._pick_gig()
+    def _invent_day(self, weekday: Optional[int] = None) -> Dict[str, Any]:
+        g = self._pick_gig(weekday)
         rate = g.get("rate")
         earned = int(self.rng.uniform(*rate) * self.rng.uniform(4, 8)) if rate else 0
-        return {"gig": g["id"], "earned": earned}
+        out = {"gig": g["id"], "earned": earned}
+        if weekday is not None:
+            out["wd"] = weekday
+        return out
 
     def weekend_entry(self, diary: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         if not self.enabled:
             return None
         if "weekend" not in diary:
-            diary["weekend"] = self._invent_day()
+            diary["weekend"] = self._invent_day(self.rng.choice((5, 6)))
         return diary["weekend"]
 
     def past_slots(self, entry: Optional[Dict[str, Any]], prefix: str) -> Dict[str, str]:

@@ -7,6 +7,7 @@ Everything numeric is declared in persona.yaml (``initial``, ``bounds``,
 from __future__ import annotations
 
 import datetime as _dt
+import re
 import random
 from typing import Any, Dict, List, Optional
 
@@ -80,6 +81,26 @@ def period_of(hour: int, periods: Any = None) -> str:
     return name
 
 
+WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+_CLAIM = re.compile(r"(今天|今儿|明天|后天|昨天)?[^周星礼]{0,3}(?:周|星期|礼拜)([一二三四五六日天])")
+_OFFSET = {"今天": 0, "今儿": 0, "明天": 1, "后天": 2, "昨天": -1}
+
+
+def weekday_claim(text: str, weekday: int) -> Dict[str, Any]:
+    """The user states / asks about a weekday (\"今天是不是周五了\", \"明天周几\"): compare with the real one.
+
+    Returns ``{"which": today|tomorrow|other, "claim": yes|no|none}``; ``claim`` is ``none`` when no day was named."""
+    m = _CLAIM.search(text)
+    word = (m.group(1) if m else None) or next((w for w in _OFFSET if w in text), "今天")
+    off = _OFFSET.get(word, 0)
+    which = "tomorrow" if off == 1 else "today" if off == 0 else "other"
+    if not m:
+        return {"which": which, "claim": "none"}
+    named = "一二三四五六日天".index(m.group(2))
+    named = 6 if m.group(2) == "天" else named
+    return {"which": which, "claim": "yes" if (weekday + off) % 7 == named else "no"}
+
+
 class Agenda:
     def __init__(self, persona: Dict[str, Any], rng: Optional[random.Random] = None,
                  realtime: bool = False) -> None:
@@ -110,6 +131,9 @@ class Agenda:
         st["time.minutes"] = float(self._wall_minutes() if self.realtime else self.rng.randint(tm(lo), tm(hi)))
         st["conv.turn"] = 0
         st["conv.cold_streak"] = 0
+        st["time.weekday"] = _dt.datetime.now().weekday()      # M13: her "today" is the user's real weekday
+        st["time.weekend"] = st["time.weekday"] >= 5
+        st["time.tomorrow_weekend"] = (st["time.weekday"] + 1) % 7 >= 5
         return st
 
     # -- per-turn update
@@ -131,23 +155,39 @@ class Agenda:
         now = _dt.datetime.now()
         return float(now.hour * 60 + now.minute)
 
+    def _tick(self, bb: Blackboard, minutes: float) -> None:
+        """Move the virtual clock; passing midnight turns the page of the weekday."""
+        total = bb.get("time.minutes", 0.0) + minutes
+        if total >= 1440:
+            self.set_weekday(bb, (self.weekday(bb) + int(total // 1440)) % 7)
+        bb.set("time.minutes", total % 1440)
+
+    def weekday(self, bb: Blackboard) -> int:
+        wd = bb.get("time.weekday")
+        return int(wd) if wd is not None else _dt.datetime.now().weekday()
+
+    def set_weekday(self, bb: Blackboard, wd: int) -> None:
+        bb.update({"time.weekday": wd % 7, "time.weekend": wd % 7 >= 5, "time.tomorrow_weekend": (wd + 1) % 7 >= 5})
+
     def _advance_clock(self, bb: Blackboard) -> None:
         """Virtual clock (a few minutes per user turn) or, with ``realtime``, the wall clock."""
         if self.realtime:
             bb.set("time.minutes", self._wall_minutes())
+            self.set_weekday(bb, _dt.datetime.now().weekday())
         else:
             lo, hi = self.clock.get("minutes_per_turn", [2, 6])
-            bb.set("time.minutes", (bb.get("time.minutes", 0.0) + self.rng.randint(lo, hi)) % 1440)
+            self._tick(bb, self.rng.randint(lo, hi))
         m = bb.get("time.minutes", 0.0)
         hour = int(m // 60) % 24
         bb.set("time.hour", hour)
         bb.set("time.period", period_of(hour, self.clock.get("periods")))
         bb.set("time.is_night", hour >= 23 or hour < 5)
+        self.set_weekday(bb, self.weekday(bb))
 
     def skip(self, bb: Blackboard, minutes: float) -> None:
         """Let time pass while nobody talks (virtual clock only; the wall clock needs no help)."""
         if not self.realtime:
-            bb.set("time.minutes", (bb.get("time.minutes", 0.0) + minutes) % 1440)
+            self._tick(bb, minutes)
         m = bb.get("time.minutes", 0.0) if not self.realtime else self._wall_minutes()
         bb.set("time.minutes", m)
         hour = int(m // 60) % 24
@@ -167,7 +207,9 @@ class Agenda:
     # -- slot helpers
     def time_slots(self, bb: Blackboard) -> Dict[str, str]:
         m = bb.get("time.minutes", 0.0)
-        return {"time_text": clock_text(m), "time_vague": clock_vague(m)}
+        wd = self.weekday(bb)
+        return {"time_text": clock_text(m), "time_vague": clock_vague(m),
+                "weekday_text": WEEKDAYS[wd], "tomorrow_text": WEEKDAYS[(wd + 1) % 7]}
 
     def obsession_slots(self, bb: Blackboard) -> Dict[str, str]:
         o = bb.get("self.obsession")

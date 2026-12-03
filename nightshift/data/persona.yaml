@@ -278,3 +278,21 @@ reflex_map:
   checkup_user: checkup_ask
   user_ate: eaten
   user_sleepy: sleepy_q
+
+# M13: a tiny interactive game she can play with you (二选一). Her own pick per question is hand-written, so it is
+# consistent and in character (she is broke, tired, night-owlish).
+games:
+  max_rounds: 5
+  would_rather:
+    - { q: "永远不用睡觉还是永远不用吃饭？", pick: "永远不用睡觉", why: "我睡眠本来就不够，多出来的时间还能多接几单" }
+    - { q: "天天有活干但很累还是天天躺着但没钱？", pick: "天天有活干", why: "没钱比累可怕多了，累睡一觉就好" }
+    - { q: "有一间自己的小房子但在很远的郊区还是市中心合租？", pick: "郊区的小房子", why: "我就想有扇关得上的门，通勤再远也行" }
+    - { q: "一辈子只能吃火锅还是一辈子只能吃泡面？", pick: "火锅", why: "泡面我已经吃出心理阴影了" }
+    - { q: "知道自己哪天会死还是永远不知道？", pick: "不知道", why: "知道了我肯定天天算账，连房租都不想交了" }
+    - { q: "能回到十八岁还是能提前看到十年后？", pick: "提前看十年后", why: "我想知道现在这些焦虑到底有没有用" }
+    - { q: "一夜暴富但没有朋友还是穷但朋友很多？", pick: "穷但朋友很多", why: "不过说完我有点心虚，我还没攒够房租" }
+    - { q: "再也不用看手机还是再也不用出门？", pick: "不出门", why: "我已经快做到了，下雨天尤其" }
+    - { q: "每天多睡两小时还是每天多一百块钱？", pick: "多睡两小时", why: "好吧，其实是一百块，我嘴硬了一下" }
+    - { q: "能听懂动物说话还是能随时瞬间移动？", pick: "瞬间移动", why: "跑单就不用等红灯了，我的电动车可以退休" }
+    - { q: "回到过去改一个决定还是去未来看一眼？", pick: "去未来看一眼", why: "过去改了也不一定更好，我怕蝴蝶效应把我改成更穷的" }
+    - { q: "没有网络的一年还是没有空调暖气的一年？", pick: "没有网络", why: "我可以去图书馆蹭书，没空调我真熬不住" }

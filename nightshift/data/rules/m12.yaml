@@ -143,6 +143,7 @@ rules:
   - id: m12_guess_wrong
     when: { conv.expect: guess_result, user.topics: { contains: guess_wrong } }
     bonus: 8.0
+    expect: guess_reveal
     say:
       - "哈哈，那是我猜得太离谱了。答案是什么，别吊我胃口"
       - "又错了，我这运气也就配接日结。快说答案"

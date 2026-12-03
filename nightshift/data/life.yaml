@@ -25,6 +25,8 @@ gigs:
       rush_eve: ["在跑晚高峰的单子", "在小区门口等人下楼拿外卖", "在商家那边排队取餐"]
       evening: ["在跑最后几单", "在路边歇口气"]
   - id: warehouse
+    weekday_x: 1.6
+    weekend_x: 0.5
     label: 去仓库做分拣
     weight: 2
     active: [morning, noon, afternoon]
@@ -35,6 +37,8 @@ gigs:
       noon: ["在仓库休息区啃面包", "在仓库午休趴着"]
       afternoon: ["在仓库扫码打包", "在打包区偷偷看手机"]
   - id: promo
+    weekday_x: 0.6
+    weekend_x: 2.2
     label: 在商场做地推
     weight: 2
     active: [noon, afternoon, rush_eve]
@@ -45,6 +49,8 @@ gigs:
       afternoon: ["在商场门口举易拉宝", "在商场门口发传单"]
       rush_eve: ["在商场门口熬最后一小时", "在拉人关注公众号"]
   - id: tutor
+    weekday_x: 0.7
+    weekend_x: 2.5
     label: 去上家教
     weight: 1
     active: [rush_eve, evening]
@@ -131,6 +137,10 @@ arcs:
       - 这个月房租还差三百多，房东已经在群里催了
       - 房租还差的那部分凑到一半了，这几天多接几单应该能补上
       - 房租交上了，房东回了个“收到”，我盯着那俩字看了半天
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "房租这事我照你说的去跟房东聊了，他同意宽限几天，我松了一大口气"
+      - "房租交上了，多亏之前听你的跟房东聊过，宽限那几天刚好够我凑齐"
   - id: client_revise
     keys: [甲方, 改稿, 过稿, 片子]
     relate: [boss, work_stress, gig_tired]
@@ -138,6 +148,10 @@ arcs:
       - 有个甲方让我改第三版了，说想要“更有感觉”，我也不知道什么叫更有感觉
       - 那个甲方的第四版我改完发过去了，他已读没回，我在等审判
       - 那个改了四版的片子终于过稿了，尾款说下周结，我先不信
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "那个甲方我照你说的直接打电话问清了要什么感觉，第四版一次就对上了"
+      - "那个片子过稿了，照你说的打电话问需求这招真管用，尾款说下周结"
   - id: formal_job
     keys: [正式工, 正式岗, 简历, 面试, 社保]
     relate: [interview_user, quit_user, parents_pressure, work_stress]
@@ -146,6 +160,11 @@ arcs:
       - 我妈逼我投的那个正式岗约我面试了，周五，我在想穿什么才不像来兼职的
       - 那个正式岗面试完了，说回去等通知，一般这话就是凉了
       - 那个正式岗一直没消息，我已经默认没戏了，不过也有点松了口气
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "那个正式岗约我面试了，周五，我照你说的把简历重新改了一遍，居然有回音"
+      - "那个正式岗面试完了，我照你说的没太紧张，面完说回去等通知"
+      - "那个正式岗一直没消息，不过我按你说的没干等着，又投了两家"
   - id: phone_screen
     keys: [手机, 屏幕, 电池]
     relate: [battery]
@@ -153,6 +172,10 @@ arcs:
       - 手机屏幕又裂了一道，不影响用，就是扎手
       - 手机屏幕裂了那天我顺便问了换电池，要一百八，我先拖着
       - 手机电池换完了，现在能撑一整天，我有点感动
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "手机屏幕我照你说的去问了换屏，师傅说一百来块，比我想的便宜"
+      - "手机屏幕换好了，照你说的顺手把电池也检测了一下，现在顺多了"
   - id: roommate_noise
     keys: [室友]
     relate: [live_alone, sleep, sleep_sched, home]
@@ -160,6 +183,10 @@ arcs:
       - 室友最近半夜在客厅打电话，我睡眠有点受影响
       - 室友半夜打电话那事我跟她说了，她挺不好意思的，说以后戴耳机
       - 室友现在真的小声了，合租有时候也挺温暖的
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "室友半夜打电话那事我照你说的好好跟她聊了，她特别不好意思，说以后戴耳机"
+      - "室友现在真的小声了，当时听你的好好说，果然比吵架强"
   - id: mom_visit
     keys: [我妈, 妈妈要来, 我妈要来]
     relate: [family, family_conflict, mom_relation, miss_home, parents_pressure]
@@ -167,3 +194,7 @@ arcs:
       - 我妈说下个月要来看我，我得想办法把出租屋收拾得像样一点
       - 我妈要来的事我开始偷偷收拾房间了，主要是怕她看到泡面箱
       - 我妈买好票了，我现在又期待又紧张
+    took:   # M13.3: the stage text when the user advised her about this story
+      - ~
+      - "我妈要来这事，我照你说的先跟她说好别带太多东西，她居然答应了"
+      - "我妈买好票了，我照你说的把房间收拾了一遍，有点期待"

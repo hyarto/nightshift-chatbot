@@ -17,7 +17,7 @@ def reply(engine, text, sid="s", **state):
     ("你们这行是不是很累", "gig_tired"),
     ("会不会很不稳定", "income_q"),
     ("你爸妈怎么看", "parents_pressure"),
-    ("你周末一般干嘛", "ask_hobby"),
+    ("你周末一般干嘛", "m13_weekend_q"),      # M13: more specific than ask_hobby
     ("你妈催你找工作吗", "parents_pressure"),
     ("你住哪个小区", "ask_address"),
     ("你有对象吗", "tease_"),

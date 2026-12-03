@@ -15,9 +15,10 @@ import time
 from typing import Any, Dict, Optional, Union
 from pathlib import Path
 
-from .agenda import Agenda
+from .agenda import Agenda, weekday_claim
 from .blackboard import Blackboard
 from .config import DataPack, load_pack
+from .games import Games
 from .grammar import Grammar
 from .interfaces import Analysis, Entity, Reply
 from .life import Life
@@ -59,6 +60,7 @@ class ChatEngine:
         self.profile = Profile(p.persona.get("profile"))
         self.memory = EpisodicMemory(self.storage, p.persona.get("memory"))
         self.stories = StoryBook(p.persona.get("stories"))
+        self.games = Games(p.persona.get("games"), self.rng)
         self.entrain_ttl = int(p.persona.get("entrain", {}).get("catch_ttl", 6))
         self.safety = p.persona.get("safety_say", ["嗯。"])
         self.idle_cfg = {"after_s": [40, 150, 420], "minutes_per_nudge": 1, **p.persona.get("idle", {})}
@@ -68,7 +70,8 @@ class ChatEngine:
     def _load(self, sid: str) -> Dict[str, Any]:
         st = self.storage.load_session(sid)
         if st is None:
-            st = {"bb": {**self.agenda.initial_state(), **self.life.initial_state()}, "grammar": {}, "expect": None,
+            ag = self.agenda.initial_state()
+            st = {"bb": {**ag, **self.life.initial_state(ag.get("time.weekday"))}, "grammar": {}, "expect": None,
                   "entrain": {}, "last_text": "", "opened": False}
         return st
 
@@ -140,15 +143,17 @@ class ChatEngine:
         # M12: diary ("你昨天干嘛了"), her own storyline, and the nickname she gave you
         diary, day = st.setdefault("diary", {}), int(bb.get("life.day", 0))
         if "past_yday" in a.topics or bb.get("mem.yday"):
-            s.update(self.life.past_slots(self.life.past_entry(diary, day, 1), "yday"))
+            s.update(self.life.past_slots(self.life.past_entry(diary, day, 1, self.agenda.weekday(bb)), "yday"))
         if "past_2day" in a.topics:
-            s.update(self.life.past_slots(self.life.past_entry(diary, day, 2), "d2"))
+            s.update(self.life.past_slots(self.life.past_entry(diary, day, 2, self.agenda.weekday(bb)), "d2"))
         if "past_weekend" in a.topics:
             s.update(self.life.past_slots(self.life.weekend_entry(diary), "wk"))
         if "nickname_req" in a.topics and not st.get("nick"):
             st["nick"] = self._make_nick(prof)
         if st.get("nick"):
             s["user_nick"] = st["nick"]
+        gn = st.get("game_now") or {}
+        s.update({k: v for k, v in gn.items() if k.startswith("game_")})
         s.update(self.agenda.time_slots(bb))
         s.update(self.life.slots(bb))
         s.update(self.agenda.obsession_slots(bb))
@@ -392,6 +397,11 @@ class ChatEngine:
         bb.set("mem.story_kind", due["kind"] if due else "none")
         if "arc_q" in a.topics:                 # M12: \"房租后来怎么样了\" -> which of her stories is meant?
             bb.set("user.arc_status", self.life.arc_status(bb, a.text))
+        if "weekday_q" in a.topics:             # M13: "今天周几 / 是不是周五了 / 明天周几"
+            wc = weekday_claim(a.text, self.agenda.weekday(bb))
+            bb.update({"user.wd_which": wc["which"], "user.wd_claim": wc["claim"]})
+        if "advise_her" in a.topics:            # M13.3: \"你该跟房东谈谈\" -> she may take it on board (her story follows later)
+            bb.set("user.advice_took", "yes" if self.life.advice_target(bb, a.text) else "no")
         skill = None if (a.flags.get("reflex") or like) else self.taste.skill(a.text)
         if skill:                       # "你会唱歌吗": consistent per object (taste.py), note carried in like_reason
             bb.update({"user.skill_level": skill["level"], "user.like_obj": skill["obj"], "user.like_reason": skill["note"],
@@ -422,6 +432,17 @@ class ChatEngine:
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
         bb.set("conv.expect", st.get("expect") or "none")
         st["expect"] = None
+        # M13 二选一: she proposes / continues / ends the little game (rules/m13.yaml consume user.game_step)
+        st["game_now"], step = {}, "none"
+        if self.games.enabled and "game_invite" in a.topics:
+            st["game_now"] = self.games.start(st)
+        elif bb.get("conv.expect") == "game_choice":
+            if "game_stop" in a.topics:
+                self.games.stop(st)
+                step = "stop"
+            elif (not a.is_question or a.length <= 4) and a.speech_act not in ("bye", "greet", "insult", "probe_bot"):
+                st["game_now"] = self.games.answer(st)
+        bb.set("user.game_step", st["game_now"].get("step", step) if st["game_now"] else step)
         rep = None if story else self.stories.close_if_reported(st, a.text)      # M12: they told her the result unasked
         if rep:                                       # (overrides a stale expectation such as callback_answer: they changed the subject)
             st["story_now"] = {"label": rep["label"], "kind": rep["kind"]}

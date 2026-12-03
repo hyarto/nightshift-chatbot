@@ -30,6 +30,8 @@ KNOWN_SLOTS = {
     "story_label", "story_ago", "last_said", "like_obj", "like_reason", "pref_reason", "prev_topic_text", "user_pet", "user_job", "user_city", "user_like", "user_pet_word", "user_facts", "user_pet_wrong", "user_pet_full",
     # M12: arcs / diary / nickname
     "arc_text", "yday_gig", "yday_earned", "d2_gig", "d2_earned", "wk_gig", "wk_earned", "user_nick",
+    # M13: weekday
+    "weekday_text", "tomorrow_text", "game_q", "game_mine", "game_why",
 }
 
 

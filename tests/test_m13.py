@@ -1,0 +1,264 @@
+"""M13: review round 17 regressions - weekday awareness, presence checks, advice to her (-> her storyline),
+二选一 game, guess reveal, pets, "算了 好困"."""
+import re
+
+import pytest
+
+from conftest import force, BANNED
+from nightshift.agenda import WEEKDAYS, weekday_claim
+
+CALM = {"self.patience": 0.9, "self.mood": 0.0, "self.trust": 0.3}
+
+
+def say(engine, text, sid="s", **state):
+    if state:
+        force(engine, sid, **state)
+    return engine.respond(sid, text)
+
+
+def txt(r):
+    return " ".join(m.text for m in r.messages)
+
+
+def test_topic_names_are_unique():
+    """A duplicate <topic name> silently overwrites the earlier one (happened with want_pet): forbid it."""
+    from pathlib import Path
+    import nightshift
+    xml = (Path(nightshift.__file__).parent / "data" / "lexicon.xml").read_text(encoding="utf-8")
+    names = re.findall(r'<topic name="([^"]+)"', xml)
+    dup = {n for n in names if names.count(n) > 1}
+    assert not dup, dup
+
+
+# ---------------------------------------------------------------- weekday
+@pytest.mark.parametrize("text,which,claim", [
+    ("今天周几来着", "today", "none"),
+    ("今天是不是周五了", "today", "yes"),
+    ("明天周几", "tomorrow", "none"),
+    ("明天是周六吗", "tomorrow", "yes"),
+    ("今天是周一吧", "today", "no"),
+    ("明天是礼拜天吗", "tomorrow", "no"),
+    ("后天周几", "other", "none"),
+])
+def test_weekday_claim_parsing(text, which, claim):
+    r = weekday_claim(text, 4)               # today = Friday
+    assert (r["which"], r["claim"]) == (which, claim)
+
+
+def test_weekday_answer_names_the_real_day(engine):
+    for wd in range(7):
+        sid = f"wd{wd}"
+        say(engine, "你好", sid, **CALM)
+        r = say(engine, "今天周几来着", sid, **{"time.weekday": wd, "time.weekend": wd >= 5})
+        assert r.rule_id == "m13_wd_today", (wd, r.rule_id)
+        assert WEEKDAYS[wd] in txt(r), (wd, txt(r))
+    r = say(engine, "明天周几", "wd2", **{"time.weekday": 2})
+    assert r.rule_id == "m13_wd_tomorrow" and "周四" in txt(r), txt(r)
+
+
+def test_weekday_yes_and_no(engine):
+    say(engine, "你好", "w", **CALM)
+    wd = 2                                        # Wednesday
+    r = say(engine, "今天是不是周五了", "w", **{"time.weekday": wd})
+    assert r.rule_id == "m13_wd_no_today" and "周三" in txt(r), txt(r)
+    r = say(engine, "今天是不是周三了", "w", **{"time.weekday": wd})
+    assert r.rule_id == "m13_wd_yes_today", (r.rule_id, txt(r))
+    r = say(engine, "明天是周四吗", "w", **{"time.weekday": wd})
+    assert r.rule_id == "m13_wd_yes_tomorrow", (r.rule_id, txt(r))
+
+
+def test_work_tomorrow_depends_on_weekend(engine):
+    say(engine, "你好", "w", **CALM)
+    r = say(engine, "那你明天要上班吗", "w", **{"time.weekday": 4, "time.tomorrow_weekend": True})
+    assert r.rule_id == "m13_work_tmr_weekend", r.rule_id
+    r = say(engine, "那你明天要上班吗", "w", **{"time.weekday": 1, "time.tomorrow_weekend": False})
+    assert r.rule_id == "m13_work_tmr_weekday", r.rule_id
+    r = say(engine, "你周末要上班吗", "w", **{"time.weekday": 1, "time.tomorrow_weekend": False})
+    assert r.rule_id == "m13_work_weekend_word", r.rule_id
+
+
+def test_weekday_advances_with_midnight_and_new_day(engine):
+    say(engine, "你好", "d", **CALM, **{"time.weekday": 2, "time.minutes": 1430.0})
+    for _ in range(6):                            # a few turns carry the virtual clock past midnight
+        engine.respond("d", "嗯")
+    assert engine.state("d")["time.weekday"] == 3
+    engine.skip_time("d", 30)                      # the user comes back much later: it is the next day
+    engine.opening("d")
+    bb = engine.state("d")
+    assert bb["time.weekday"] == 4
+    assert bb["time.weekend"] is False and bb["time.tomorrow_weekend"] is True      # Friday: tomorrow is Saturday
+    force(engine, "d", **{"time.weekday": 5})
+    engine.skip_time("d", 30)
+    engine.opening("d")
+    bb = engine.state("d")
+    assert bb["time.weekday"] == 6 and bb["time.weekend"] is True
+
+
+def test_diary_records_weekday_and_gigs_follow_weekend(engine):
+    say(engine, "你好", "g", **CALM, **{"time.weekday": 5})
+    engine.skip_time("g", 30)
+    engine.opening("g")
+    diary = engine._load("g")["diary"]
+    assert diary["0"]["wd"] == 5                   # the day that ended was a Saturday
+    import random
+    from nightshift.life import Life
+    life = Life(engine.pack.life, random.Random(1))
+    weekend = sum(life._pick_gig(5)["id"] in ("promo", "tutor") for _ in range(400))
+    weekday = sum(life._pick_gig(2)["id"] in ("promo", "tutor") for _ in range(400))
+    assert weekend > weekday * 1.5, (weekend, weekday)
+
+
+# ---------------------------------------------------------------- presence & small topics
+@pytest.mark.parametrize("text,rule", [
+    ("你在听吗", "m13_listening"),
+    ("你有没有在听", "m13_listening"),
+    ("哈哈你好慢", "m13_slow_reply"),
+    ("你怎么才回我", "m13_slow_reply"),
+    ("你有没有被人放过鸽子", "m13_stood_up"),
+    ("你有没有遇到过奇葩客户", "m13_exp_generic"),
+    ("我想养只猫", "m13_wish_pet"),
+    ("你觉得养猫麻烦吗", "m13_pet_hassle"),
+    ("算了 好困", "m13_drop_sleepy"),
+    ("你周末一般干嘛", "m13_weekend_q"),
+])
+def test_round17_routing(engine, text, rule):
+    r = say(engine, text, **CALM)
+    assert r.rule_id == rule, (text, r.rule_id, txt(r))
+
+
+def test_are_you_busy_is_about_what_she_is_doing(engine):
+    r = say(engine, "你是不是在忙", **CALM)
+    assert "doing_now" in r.analysis.topics and not r.analysis.ood, (r.rule_id, r.analysis.topics)
+
+
+def test_slow_reply_is_not_treated_as_a_joke(engine):
+    r = say(engine, "哈哈你好慢", **CALM)
+    assert r.rule_id != "laugh_reply" and "一笑" not in txt(r)
+
+
+def test_wish_pet_followup_does_not_become_you_have_a_cat(engine):
+    say(engine, "我想养只猫", **CALM)
+    r = engine.respond("s", "橘猫吧")
+    assert r.rule_id == "m13_wish_pet_follow", (r.rule_id, txt(r))
+    assert "你家有猫" not in txt(r)
+
+
+def test_existing_want_pet_topic_survives(engine):
+    r = say(engine, "你想不想养一只", **CALM)
+    assert r.rule_id == "want_pet_say", r.rule_id          # (a duplicate topic once overwrote it)
+
+
+# ---------------------------------------------------------------- advice to her -> her storyline
+def _arc_state(arc, i=0):
+    return {"life.arc": arc, "life.arc_i": i, "life.arc_turn": 0, "life.arc_pending": False}
+
+
+def test_advice_about_rent_is_taken_and_changes_story(engine):
+    from nightshift.blackboard import Blackboard
+    say(engine, "你好", "a", **CALM, **_arc_state("rent_gap"))
+    r = say(engine, "我觉得你该跟房东谈谈", "a")
+    assert r.rule_id == "m13_advise_took", (r.rule_id, txt(r))
+    assert engine.state("a")["life.advised"] == "rent_gap"
+    b = Blackboard(dict(engine.state("a")))
+    engine.life._arc_advance(b, 30)                       # the story moves on: this stage follows the advice
+    text = engine.life.arc_text(b)
+    assert b.get("life.arc_took") is True
+    assert "你" in text and "房东" in text, text
+    assert b.get("life.advised") == ""                    # used up
+
+
+def test_advice_without_story_is_acknowledged_but_not_stored(engine):
+    r = say(engine, "我觉得你该多喝点水", **CALM)
+    assert r.rule_id == "m13_advise_general", (r.rule_id, txt(r))
+    assert not engine.state("s").get("life.advised")
+
+
+def test_unadvised_story_has_plain_text(engine):
+    from nightshift.blackboard import Blackboard
+    say(engine, "你好", "a", **CALM, **_arc_state("client_revise"))
+    b = Blackboard(dict(engine.state("a")))
+    engine.life._arc_advance(b, 30)
+    assert b.get("life.arc_took") is False
+    assert "照你说" not in engine.life.arc_text(b)
+
+
+def test_did_you_do_it_question(engine):
+    say(engine, "你好", "a", **CALM, **_arc_state("rent_gap"))
+    say(engine, "你该跟房东商量一下", "a")
+    r = say(engine, "你谈了吗", "a")
+    assert r.rule_id == "m13_did_advised", (r.rule_id, txt(r))
+    r2 = say(engine, "你谈了吗", "b", **CALM)
+    assert r2.rule_id == "m13_did_plain", r2.rule_id
+
+
+def test_every_arc_has_a_took_branch_per_stage():
+    from nightshift.config import load_pack
+    for arc in load_pack().life["arcs"]:
+        took = arc.get("took")
+        assert took and len(took) == len(arc["stages"]), arc["id"]
+        assert took[0] is None
+        assert all(t and "你" in t for t in took[1:]), arc["id"]        # she reports back what *they* suggested
+
+
+# ---------------------------------------------------------------- the 二选一 game
+def test_game_flow_start_answer_end(engine):
+    r = say(engine, "我们来玩个游戏吧", **CALM)
+    assert r.rule_id == "m13_game_start", (r.rule_id, txt(r))
+    assert "？" in txt(r)
+    seen = []
+    for _ in range(engine.games.max_rounds):
+        r = engine.respond("s", "第一个吧")
+        seen.append(r.rule_id)
+        assert "我选" in txt(r) or "吧" in txt(r), txt(r)
+    assert seen[:-1] == ["m13_game_next"] * (engine.games.max_rounds - 1), seen
+    assert seen[-1] == "m13_game_end", seen
+    assert engine.respond("s", "第一个吧").rule_id != "m13_game_next"       # the game is over
+
+
+def test_game_never_repeats_a_question_in_one_session(engine):
+    r = say(engine, "来玩个游戏", **CALM)
+    qs = [m.group(1) for m in [re.search(r"[：:]([^：:]+？)", txt(r))] if m]
+    for _ in range(engine.games.max_rounds - 1):
+        r = engine.respond("s", "第二个")
+        m = re.search(r"[：:]([^：:]+？)", txt(r))
+        if m:
+            qs.append(m.group(1))
+    assert len(qs) >= 3 and len(qs) == len(set(qs)), qs
+
+
+def test_game_stop_and_real_question_not_eaten(engine):
+    say(engine, "来玩个游戏吧", **CALM)
+    r = engine.respond("s", "不玩了")
+    assert r.rule_id == "m13_game_stop", r.rule_id
+    say(engine, "来玩个游戏吧", "t", **CALM)
+    r = engine.respond("t", "你现在几点了")                 # a real question: she answers it, the game does not eat it
+    assert r.rule_id != "m13_game_next"
+
+
+def test_game_questions_have_no_comma(engine):
+    for it in engine.games.items:
+        assert "，" not in it["q"], it                        # the planner would split a question into two bubbles
+
+
+def test_asking_about_her_gaming_is_not_a_game_invite(engine):
+    r = say(engine, "你玩游戏吗", **CALM)
+    assert r.rule_id != "m13_game_start"
+
+
+# ---------------------------------------------------------------- guessing: the answer after "答案是什么"
+def test_guess_reveal_is_not_ignored(engine):
+    say(engine, "你猜我今天吃了什么", **CALM)
+    r = engine.respond("s", "猜错了")
+    assert r.rule_id == "m12_guess_wrong"
+    r = engine.respond("s", "是火锅")
+    assert r.rule_id == "m13_guess_reveal", (r.rule_id, txt(r))
+    assert r.append_id is None                               # no random storyline news right after
+
+
+# ---------------------------------------------------------------- quality gates
+def test_new_rules_have_no_ai_voice(pack):
+    for r in pack.rules:
+        if r.source != "m13.yaml":
+            continue
+        for line in r.say:
+            assert not any(b in line for b in BANNED), (r.id, line)

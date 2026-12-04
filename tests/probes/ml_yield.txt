@@ -1,0 +1,40 @@
+# ML must not take over bare acknowledgements / praise / presence pings.  Run: python3 -m nightshift.tools probe tests/probes/ml_yield.txt
+# Format: "== title" block; plain lines = user turns replayed first; ">> x" = a probe on a fresh engine after the context.
+== 她说自己累了
+你好
+你今天累吗
+>> 是吗
+>> 可能吧
+>> 不知道
+>> 在
+>> 回来了
+>> 你真好
+>> 你人真好
+>> 你真善良
+>> 你好棒
+>> 好吧
+>> 也是
+>> 我在
+== 她讲了今天的活
+你好
+你今天都干嘛了
+>> 是吗
+>> 可能吧
+>> 不知道
+>> 在
+>> 回来了
+>> 你真好
+>> 有你真好
+>> 你真温柔
+>> 你真厉害
+== 她讲了房租
+你好
+你最近怎么样
+房租是不是很贵
+>> 是吗
+>> 可能吧
+>> 不知道
+>> 在
+>> 回来了
+>> 你真好
+>> 你真贴心

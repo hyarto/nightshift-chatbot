@@ -1,0 +1,164 @@
+# M19: the rules the ML layer YIELDS to. Bare answers / hedges ("是吗 / 可能吧 / 不知道"), presence pings ("在 / 回来了") and
+# praise of her as a person ("你真好"). The classifier labels these back / presence / praise (markers, never injected as follow-ups);
+# these rules give them a human reply instead of "真的啦没骗你" / "就那样吧，也说不太清".
+rules:
+  # ------------------------------------------------------------ 是吗 / 是嘛: mild "oh really", not a challenge
+  - id: m19_bare_isit
+    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(是吗|是嘛|是么)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 1.4
+    no_append: true
+    say:
+      - "是啊，不然呢哈哈"
+      - "真的，没骗你"
+      - "嗯，就是这样"
+      - "是的呀"
+      - "嗯，是真的"
+  # ------------------------------------------------------------ 可能吧 / 也许吧: the user hedges; she doesn't push
+  - id: m19_bare_hedge
+    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(可能|也许|或许|大概|应该|说不定|差不多|算是|看情况)(是)?[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 1.4
+    no_append: true
+    say:
+      - "哈哈你也不确定啊"
+      - "也是，这种事说不准"
+      - "嗯，反正就那么回事"
+      - "行，那就先这样"
+      - "说得也是，想多了也没用"
+  # ------------------------------------------------------------ 不知道 / 不清楚: after her question it's an honest answer; otherwise a shared shrug
+  - id: m19_dont_know_answer
+    when: { user.act: ack, conv.she_asked: { ne: none }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(我)?(也)?(不知道|不清楚|不确定|说不好|不一定|难说|不晓得)[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "没事，不知道也正常，我也就随口问问"
+      - "哈哈那就算了，不用想太多"
+      - "不知道就不知道吧，想到了再说"
+      - "嗯，我也说不准，这事谁都说不准"
+  - id: m19_dont_know
+    when: { user.act: ack, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(我)?(也)?(不知道|不清楚|不确定|说不好|不一定|难说|不晓得)[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 1.4
+    no_append: true
+    say:
+      - "也是，这事本来就不好说"
+      - "哈哈我也不知道，随便聊聊"
+      - "嗯，不知道就不知道，不急"
+      - "我也说不好，大家都在摸索吧"
+
+  # ------------------------------------------------------------ 在 / 我在: answers her ping, or just says "I'm here"
+  - id: m19_here_after_ping
+    when: { user.topics: { contains: presence_here }, conv.pinged_prev: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "在啊在啊，我还以为你睡着了"
+      - "哎你可算回了，我刚还在想你是不是去忙了"
+      - "在就好，我自言自语半天了"
+      - "诶你在啊，我刚想去忙了"
+  - id: m19_here_plain
+    when: { user.topics: { contains: presence_here } }
+    bonus: 2.0
+    say:
+      - "嗯？我也在，怎么啦"
+      - "在呢，你说"
+      - "我一直在啊，怎么，想说什么"
+      - "在的在的"
+
+  # ------------------------------------------------------------ 回来了 / 刚忙完 / 刚到家 / 刚看到
+  - id: m19_back_after_brb
+    when: { user.topics: { contains: presence_back }, conv.away_prev: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "嗯，弄完啦？那接着聊"
+      - "好，那我们刚才说到哪了来着"
+      - "回来就好，不急，慢慢说"
+  - id: m19_back_home
+    when: { user.topics: { contains: presence_back }, user.text: { regex: "到家" } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "到家就好，先坐下歇会儿"
+      - "辛苦了，先把鞋脱了缓缓，吃饭了没"
+      - "到家了呀，路上还顺利吗"
+  - id: m19_back_saw_late
+    when: { user.topics: { contains: presence_back }, user.text: { regex: "看到|看见|抱歉|不好意思|对不起|刚才|刚在|刚去" } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "没事没事，我也刚在忙，不急"
+      - "哈哈不用道歉，谁还没个忙的时候"
+      - "没关系，你忙你的，我又不会跑"
+  - id: m19_back_woke
+    when: { user.topics: { contains: presence_back }, user.text: { regex: "醒|起来" } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "醒啦？睡得怎么样"
+      - "起来啦，今天有什么安排吗"
+  - id: m19_back_busy_done
+    when: { user.topics: { contains: presence_back }, user.text: { regex: "忙完" } }
+    bonus: 2.5
+    no_append: true
+    say:
+      - "辛苦了，忙完先歇会儿"
+      - "忙完啦，今天忙什么了，累不累"
+      - "终于忙完了，快喘口气"
+  - id: m19_back_plain
+    when: { user.topics: { contains: presence_back } }
+    bonus: 2.0
+    say:
+      - "回来啦，刚才是去忙了吗"
+      - "哟，回来了，欢迎欢迎"
+      - "嗯，回来就好，刚才怎么了"
+
+  # ------------------------------------------------------------ praise of HER as a person ("你真好 / 你真善良 / 有你真好")
+  - id: m19_praise_repeat
+    when: { user.act: compliment, conv.praise_n: { gte: 2 } }
+    bonus: 5.0
+    add: { conv.praise_n: 1 }
+    cooldown: 4
+    say:
+      - "你今天怎么老夸我，是不是有什么事要我帮忙"
+      - "再夸我要飘了啊，我这人经不起夸"
+      - "停停停，再夸下去我不好意思聊了"
+  - id: m19_praise_low_mood
+    when: { user.act: compliment, self.mood: { lt: -0.15 } }
+    bonus: 3.0
+    add: { conv.praise_n: 1 }
+    say:
+      - "谢谢，今天有点丧，你这么说我还挺受用的"
+      - "哎，你这句来得正好，我今天心情不太行"
+      - "真的吗…谢谢你啊，今天正好需要听这个"
+  - id: m19_praise_close
+    when: { user.act: compliment, conv.stage: close }
+    bonus: 3.0
+    add: { conv.praise_n: 1 }
+    say:
+      - "你也是啊，跟你聊天我挺放松的"
+      - "哪有，是你人好，才觉得我好"
+      - "你这么说我会当真的哦，我这个人很容易当真"
+  - id: m19_praise_stranger
+    when: { user.act: compliment, conv.stage: stranger }
+    bonus: 2.0
+    add: { conv.praise_n: 1 }
+    say:
+      - "哈哈这才聊几句，你怎么就知道了"
+      - "谢谢，不过我可能没你想的那么好"
+      - "你这么夸我，我都不好意思了，还不熟呢"
+  - id: m19_praise_count
+    when: { user.act: compliment }
+    bonus: 0.2
+    add: { conv.praise_n: 1 }
+    say:
+      - "你突然夸我干嘛，是不是想让我请客"
+      - "哈哈谢谢，今天第一个夸我的人，没有平台给我好评"
+      - "行了行了，别夸了，我脸红"
+      - "哪有，我就是想到什么说什么"
+  - id: m19_thanks_praise
+    when: { user.act: thanks, user.text: { regex: "你.{0,3}(真好|好棒|善良|温柔|贴心|细心|体贴|好暖|最好|太好了)" } }
+    bonus: 2.0
+    add: { conv.praise_n: 1 }
+    say:
+      - "不客气，别夸了，我真的会不好意思"
+      - "客气啥，顺手的事，你也别老夸我"
+      - "哈哈小事小事，你这么说我挺开心的"

@@ -13,6 +13,14 @@
     python -m nightshift.tools why SCRIPT TURN RULE_ID
         Why did RULE_ID not win on that turn? (failing criteria, cooldown, group gating)
 
+    python -m nightshift.tools probe FILE [--seeds 1,2] [--only-ml]
+        Probe sentences against a context (FILE: `== title` starts a block; plain lines = context turns replayed first;
+        `>> text` = one probe, each run on a fresh engine after the context). Prints [rule] ML-reading -> reply.
+        Anything where `ml=` shows a label and the reply is a generic follow-up is a takeover suspect.
+
+    python -m nightshift.tools mlcheck TEXT [TEXT...]
+        Class probabilities of the utterance-function classifier (ml.py) for the given sentences.
+
     python -m nightshift.tools repeats [--pack DIR] [--turns N] [--sessions K]
         Long conversations (N turns each, K seeds): which exact bubbles / rules come back too often?
         (the \"口头禅过拟合\" detector; nightshift/tests use repeat_stats() with thresholds)
@@ -170,6 +178,59 @@ def lint_cmd(paths, seeds, pack=None, verbose: bool = True, fail_over=None) -> i
     return 0
 
 
+def parse_probe_file(path: str):
+    blocks, cur = [], None
+    for raw in open(path, encoding="utf-8").read().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("=="):
+            cur = {"title": line[2:].strip(), "ctx": [], "probes": []}
+            blocks.append(cur)
+        elif cur is None:
+            continue
+        elif line.startswith(">>"):
+            cur["probes"].append(line[2:].strip())
+        else:
+            cur["ctx"].append(line)
+    return blocks
+
+
+def probe_cmd(path: str, seeds, pack=None, only_ml: bool = False) -> int:
+    from .config import load_pack
+    pk = load_pack(pack) if isinstance(pack, str) or pack is None else pack
+    for blk in parse_probe_file(path):
+        print(f"\n== {blk['title']}")
+        for q in blk["probes"]:
+            for sd in seeds:
+                e = ChatEngine(pk, db_path=":memory:", seed=sd)
+                e.life.events = []
+                last = None
+                for c in blk["ctx"]:
+                    last = e.respond("p", c)
+                if last is not None and q == blk["probes"][0] and sd == seeds[0]:
+                    print("  (她上一句: " + " / ".join(m.text for m in last.messages if m.kind != "sticker")[:60] + ")")
+                r = e.respond("p", q)
+                lab, pr = getattr(e, "_ml", ("none", 0.0))
+                a = r.analysis
+                if only_ml and lab == "none":
+                    continue
+                inj = bool(a and any(t.startswith("fu_") or t == "followup_q" for t in a.topics)) and lab != "none"
+                reply = " / ".join(m.text for m in r.messages if m.kind not in ("sticker",)) or ("(已读不回)" if r.silent else "")
+                print(f"  [{sd}] 「{q}」 [{r.rule_id}] ml={lab}:{pr:.2f}{' TAKEOVER' if inj else ''} -> {reply}")
+    return 0
+
+
+def mlcheck_cmd(texts) -> int:
+    from . import ml
+    clf = ml.shared()
+    for t in texts:
+        lab, p, probs = clf.predict(t)
+        top = sorted(probs.items(), key=lambda kv: -kv[1])[:3]
+        print(f"「{t}」 -> {lab} {p:.2f}   " + "  ".join(f"{k}:{v:.2f}" for k, v in top))
+    return 0
+
+
 def why_cmd(path: str, turn: int, rule_id: str, seed: int, pack=None) -> int:
     from . import trace as T
     eng, recs = run_script(path, seed, pack)
@@ -197,7 +258,15 @@ def main(argv=None) -> int:
     li.add_argument("--quiet", action="store_true"); li.add_argument("--fail-over", type=int, default=None)
     w = sub.add_parser("why", help="why did rule X not fire on turn N of a script?")
     w.add_argument("script"); w.add_argument("turn", type=int); w.add_argument("rule"); w.add_argument("--seed", type=int, default=5); w.add_argument("--pack")
+    pr = sub.add_parser("probe", help="probe sentences against a replayed context (ML takeover check)")
+    pr.add_argument("file"); pr.add_argument("--seeds", default="5"); pr.add_argument("--pack"); pr.add_argument("--only-ml", action="store_true")
+    mc = sub.add_parser("mlcheck", help="utterance-function classifier probabilities")
+    mc.add_argument("texts", nargs="+")
     a = ap.parse_args(argv)
+    if a.cmd == "probe":
+        return probe_cmd(a.file, [int(x) for x in a.seeds.split(",")], a.pack, a.only_ml)
+    if a.cmd == "mlcheck":
+        return mlcheck_cmd(a.texts)
     if a.cmd == "trace":
         return trace_cmd(a.script, a.seed, a.level, a.jsonl, a.pack, a.flagged)
     if a.cmd == "lint":

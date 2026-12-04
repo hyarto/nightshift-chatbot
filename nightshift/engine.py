@@ -56,7 +56,9 @@ _WHAT_HAPPENED = re.compile(r"怎么回事|咋回事|啥情况|什么情况|怎�
 _ML_MIN_P = {"selfq": 0.62, "valid": 0.6, "react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
 _ML_MAXLEN = {"selfq": 14, "valid": 9, "ellip": 9, "agree": 10}      # long ones are content questions ("你觉得它是不是想出去玩"): the regular rules own them
 _ML_NEEDS = {"selfq": re.compile(r"哪|怎么|什么|干嘛|怎样|咋|呢|吗|能做")}    # a self-question needs a question word (\"可是我不想\" is not one)
-_ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice")
+_ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice", "compliment")     # M19: praise is never an "implicit question"
+# M19: whole-utterance bare answers / hedges / presence pings: the ML layer yields to the rules (users saw 是吗/可能吧 -> "真的啦没骗你", 在 -> "就那样吧")
+_BARE_YIELD = re.compile(r"^(嗯+|哦+|噢+|啊+|额+|呃+|唔+)?[,，]?(是吗|是嘛|是么|可能吧|也许吧|或许吧|大概吧|可能|也许|或许|应该吧|说不定|不知道|不清楚|不确定|说不好|不一定|难说|在|我在|在的|在呢|还在|在听|没走|回来了|我回来了|回来啦|我回来啦|来了|刚忙完|忙完了|刚到家|好吧|行吧|也是|有的|没有|有啊|随便|无所谓|还行|还好|一般|就那样)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$")
 _SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
 
@@ -423,6 +425,8 @@ class ChatEngine:
             return "none", 0.0, False
         if _REFLEX.match(a.text.strip()) or _LEAD_REFLEX.match(a.text.strip()):
             return "none", 0.0, False
+        if _BARE_YIELD.match(a.text.strip()):
+            return "back", 1.0, False
         label, p, _ = ml.shared().predict(a.text)
         self._ml = (label, p)
         t = self.taste        # preference / skill / experience / habit questions have their own exact answers
@@ -577,6 +581,7 @@ class ChatEngine:
         bb.set("conv.gone_prev", bool(bb.get("conv.gone", False)))   # she walked off because the user was silent
         bb.set("conv.gone", False)
         bb.set("conv.away_prev", bool(bb.get("conv.user_away")) and "user_brb" not in a.topics)   # the user is back from "去洗个澡"
+        bb.set("conv.pinged_prev", int(bb.get("conv.nudges", 0)) > 0)      # M19: she pinged (在吗?) and this is the user's first message since
         bb.set("conv.nudges", 0)
         bb.set("conv.recalled_prev", bool(bb.get("conv.recalled", False)))   # did she delete a message last turn?
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))

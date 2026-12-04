@@ -1,0 +1,88 @@
+"""M19: the ML layer yields. Bare answers / hedges / presence pings / praise of her must not be taken over by the
+utterance-function classifier (users saw 是吗/可能吧 -> "真的啦没骗你", 在 -> "就那样吧", 你真好 -> "习惯了，不然还能怎么办")."""
+import pytest
+
+from nightshift import ml
+from nightshift.config import load_pack
+from nightshift.engine import ChatEngine
+
+CONTEXTS = [
+    ["你好", "你今天累吗"],
+    ["你好", "你今天都干嘛了"],
+    ["你好", "你最近怎么样", "房租是不是很贵"],
+]
+BARE = ["是吗", "是嘛", "可能吧", "也许吧", "不知道", "不清楚", "说不好", "在", "我在", "回来了", "我回来了", "刚忙完", "嗯 是吗"]
+PRAISE = ["你真好", "你人真好", "你真善良", "你真温柔", "你真贴心", "有你真好", "你好棒", "遇到你真好"]
+BAD_REPLIES = ("没骗你", "具体怎么回事", "没太跟上", "也没什么特别的原因", "还真没认真想过", "说不太清", "习惯了，不然还能怎么办", "难以置信", "不太确定")
+
+
+def _after(ctx, probe, seed=3):
+    e = ChatEngine(load_pack(), db_path=":memory:", seed=seed)
+    e.life.events = []
+    for c in ctx:
+        e.respond("s", c)
+    r = e.respond("s", probe)
+    return e, r
+
+
+@pytest.mark.parametrize("probe", BARE + PRAISE)
+@pytest.mark.parametrize("ctx", CONTEXTS)
+def test_ml_does_not_take_over(ctx, probe):
+    for seed in (1, 2, 3):
+        e, r = _after(ctx, probe, seed)
+        tops = r.analysis.topics
+        assert not any(t.startswith("fu_") or t == "followup_q" for t in tops), (probe, tops, r.rule_id)
+        assert not r.rule_id.startswith("m18_") and (not r.rule_id.startswith("th_") or r.rule_id.startswith("th_ans_")), (probe, r.rule_id)   # answering HER question (th_ans_*) is fine
+
+
+@pytest.mark.parametrize("probe", ["是吗", "可能吧", "不知道", "在", "回来了", "你真好", "你真善良"])
+def test_no_confrontational_reply(probe):
+    for seed in (1, 2, 3, 4):
+        _, r = _after(CONTEXTS[1], probe, seed)
+        assert not any(b in r.text for b in BAD_REPLIES), (probe, r.text)
+
+
+@pytest.mark.parametrize("text,label", [("是吗", "back"), ("可能吧", "back"), ("不知道", "back"), ("在", "presence"), ("回来了", "presence"),
+                                        ("你真好", "praise"), ("你真善良", "praise"), ("你人真好", "praise"), ("那岂不是很辛苦", "react"),
+                                        ("怎么就歇菜了", "why"), ("你真厉害", "react")])
+def test_classifier_labels(text, label):
+    assert ml.shared().predict(text)[0] == label
+
+
+def test_marker_labels_never_injected():
+    from nightshift.engine import _ML_TOPIC
+    for lab in ("back", "presence", "praise", "tell", "other"):
+        assert lab not in _ML_TOPIC
+
+
+def test_real_followups_still_work():
+    # the yield must not kill genuine implicit follow-ups
+    for probe, kind in [("那岂不是很辛苦", "react"), ("怎么就歇菜了", "why")]:
+        _, r = _after(["你好", "你在干嘛", "刚送完一单"], probe)
+        assert r.analysis.flags.get("implicit") or r.analysis.topics, (probe, r.rule_id)
+
+
+def test_presence_after_ping(engine):
+    engine.opening("s")
+    engine.respond("s", "你好")
+    r = engine.nudge("s", 400)
+    assert r is not None
+    r2 = engine.respond("s", "在")
+    assert r2.rule_id == "m19_here_after_ping", r2.rule_id
+
+
+def test_praise_gets_cheekier_when_repeated(engine):
+    ids = [engine.respond("s", t).rule_id for t in ("你真好", "你人真好", "你真善良", "你真温柔")]
+    assert ids[2] == "m19_praise_repeat", ids
+
+
+def test_thanks_plus_praise(engine):
+    r = engine.respond("s", "谢谢你 你真好")
+    assert r.rule_id == "m19_thanks_praise", r.rule_id
+
+
+def test_back_after_brb(engine):
+    engine.respond("s", "你好")
+    engine.respond("s", "我去洗个澡 一会儿回来")
+    r = engine.respond("s", "回来了")
+    assert r.interrupt_id == "user_back_greet" or r.rule_id == "m19_back_after_brb"

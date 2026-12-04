@@ -132,3 +132,29 @@ def test_somewhat_asks_the_other_half(engine, probe):
     engine.respond("s", "你今天都干嘛了")
     r = engine.respond("s", probe)
     assert r.rule_id in ("m19_bare_somewhat", "th_ans_vague") or r.rule_id.startswith("th_ans"), r.rule_id
+
+
+# ---------------------------------------------------------------- M19c: backchannel continuation only for real backchannels; venting is not coldness
+def test_understanding_is_not_an_invitation_to_continue(engine):
+    engine.respond("s", "你好")
+    engine.respond("s", "你每天都跑外卖吗")
+    for t in ("我明白了", "你说得对", "不知道"):
+        r = engine.respond("s", t)
+        assert r.rule_id != "th_follow_hit", (t, r.rule_id)
+
+
+def test_bare_backchannel_never_gets_a_dead_end_line():
+    for seed in range(12):
+        e = ChatEngine(load_pack(), db_path=":memory:", seed=seed)
+        e.life.events = []
+        e.respond("s", "你每天都跑外卖吗")
+        r = e.respond("s", "哦")
+        assert not r.text.startswith(("没有然后", "没什么然后")), r.text
+
+
+def test_short_answers_while_venting_are_not_cold(engine):
+    engine.respond("s", "你好")
+    engine.respond("s", "我今天被领导骂了")
+    for t in ("嗯", "有点"):
+        r = engine.respond("s", t)
+        assert r.rule_id not in ("ack_cold", "ack_cold_trust", "ack_cold_low_patience", "ack_cold_pull"), (t, r.rule_id)

@@ -46,13 +46,13 @@ rules:
       - "怎么了"
       - "嗯嗯"
   - id: ack_cold
-    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 2 } }
     say:
       - "怎么话变少了"
       - "怎么了，聊着聊着没话了"
       - "怎么了，是在忙还是不想聊了？"
   - id: ack_cold_low_patience
-    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     cooldown: 3
     say:
       - "……"
@@ -64,13 +64,13 @@ rules:
       - "好吧，那我先不吵你"
   - id: ack_cold_pull
     group: agenda
-    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 3 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 3 } }
     add: { self.obsession_pulls: 1 }
     say:
       - "#pull#"
       - "那我说个事吧。#pull#"
   - id: ack_cold_trust
-    when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 2 }, self.trust: { gt: 0.5 } }
     say:
       - "你今天是不是不太想说话？没事，我陪你待着，我反正也没什么事"
       - "怎么了，心情不好？"

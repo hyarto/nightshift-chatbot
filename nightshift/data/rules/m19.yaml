@@ -217,3 +217,14 @@ rules:
       - "哈哈好"
       - "行，不急"
       - "你呢，今天有什么安排吗"
+
+  # ------------------------------------------------------------ the user is venting / telling something heavy and only says "嗯 / 有点 / 是吗": that is not coldness
+  - id: m19_ack_vent
+    when: { user.act: ack, conv.vent: { gt: 0 }, conv.sad_turns: { lte: 0 }, conv.expect: none }
+    bonus: 2.2
+    no_append: true
+    say:
+      - "嗯，你慢慢说，我在听"
+      - "不急，想说多少说多少"
+      - "嗯，我在呢"
+      - "没事，你说，我听着"

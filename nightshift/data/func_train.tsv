@@ -7,6 +7,7 @@
 #         agree = solidarity (谁不是呢, 可不是嘛, 就是说啊)
 #         ellip = elliptic wh-question about her last statement (哪家, 多久了, 在哪, 几点)
 #         valid = asks HER to side with / validate the user's own story (气不气人, 换你你气不气, 你应该能理解吧, 他是不是故意的)
+#         selfq = the user thinking aloud about their own problem (可是走了去哪呢, 那以后怎么办呢)
 #         tell  = user narrates their own situation
 #         back  = back-channel / acknowledgement
 #         other = explicit-content question or topic change (handled by regular rules)
@@ -607,3 +608,51 @@ valid	你会骂他吗
 valid	你会批评他吗
 valid	换作是你
 valid	换成是你呢
+doubt	你说至于吗
+doubt	你说有必要吗
+doubt	你说有这么夸张吗
+doubt	你不会是在哄我吧
+doubt	你是不是在敷衍我
+doubt	你是不是在安慰我
+doubt	你是不是在哄我
+doubt	你在哄我吧
+doubt	你不会是安慰我吧
+doubt	你不是在敷衍我吧
+valid	你说过分不过分
+valid	你说离谱不离谱
+valid	你说他过不过分
+valid	你说这人烦不烦
+check	我猜你肯定没怎么好好吃饭
+check	我猜你肯定很累
+check	我猜你还没睡
+check	我看你就是没吃
+check	我看你肯定又熬夜了
+check	不对吗
+check	我说错了吗
+check	我猜错了吗
+check	我说得不对吗
+check	你是不是也经常吃这个
+check	你是不是也经常熬夜
+check	你是不是也这样
+check	你不会当真了吧
+check	你不会当真吧
+check	你是不是当真了
+selfq	可是走了去哪呢
+selfq	那去哪呢
+selfq	去哪好呢
+selfq	以后怎么办呢
+selfq	走了又能怎样
+selfq	下一步怎么走
+selfq	可是不走又能怎样
+selfq	然后我该怎么办
+selfq	这样下去怎么办
+selfq	我还能去哪
+selfq	我还能干嘛
+selfq	能去哪呢
+selfq	那以后呢
+selfq	可我能做什么呢
+selfq	离开了又怎么样呢
+selfq	现在怎么办呢
+selfq	我到底该怎么办
+selfq	那我现在怎么办
+selfq	可是我能去哪

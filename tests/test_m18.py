@@ -116,3 +116,34 @@ def test_ml_yields_to_exact_rules():
     e = ChatEngine(seed=42)
     e.life.events = []
     assert e.respond("s", "你会弹吉他吗").rule_id.startswith("skill_")
+
+
+# ------------------------------------------------------------------ r37 / r38 (venting + hopping, real-style)
+@pytest.mark.parametrize("ctx,probe,prefix", [
+    (["今天真的烦死了", "被老板当众骂了一顿", "就因为一个小数点"], "你说至于吗", "m18_doubt_excess"),
+    (["被老板当众骂了一顿", "你说我是不是该走了"], "可是走了去哪呢", "m18_selfq"),
+    (["我有点想哭"], "你会不会觉得我很没用", "m18_judge_me_sad"),
+    (["今天真的烦死了", "我有点想哭"], "你不会是在哄我吧", "m18_doubt_comfort"),
+    (["我吃的泡面"], "你是不是也经常吃这个", "m18_check_habit"),
+    (["哈哈开玩笑的"], "你别生气啊", "m18_dont_mind"),
+    (["那我请你喝奶茶"], "你想喝什么", "m18_ask_drink"),
+    (["算了我不会真请的"], "你不会当真了吧", "m18_check_took_serious"),
+    (["我猜你肯定没怎么好好吃饭"], "不对吗", "m18_check_wrong"),
+    ([], "没朋友吗", "m18_no_friends"),
+])
+def test_r37_r38_turns(ctx, probe, prefix):
+    for seed in (1, 4, 6):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        e.opening("s")
+        for c in ctx:
+            e.respond("s", c)
+        r = e.respond("s", probe)
+        assert r.rule_id.startswith(prefix), (seed, probe, r.rule_id)
+
+
+def test_self_question_needs_a_question_word():
+    e = ChatEngine(seed=3)
+    e.life.events = []
+    e.opening("s")
+    assert e.respond("s", "可是我不想").rule_id != "m18_selfq"

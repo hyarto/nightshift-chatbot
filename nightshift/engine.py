@@ -44,17 +44,18 @@ _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
 _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
             "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try",
-            "fu_how": "how", "fu_feel": "feel", "fu_check": "check", "fu_doubt": "doubt", "fu_agree": "agree", "fu_ellip": "ellip", "fu_valid": "valid"}
+            "fu_how": "how", "fu_feel": "feel", "fu_check": "check", "fu_doubt": "doubt", "fu_agree": "agree", "fu_ellip": "ellip", "fu_valid": "valid", "fu_selfq": "selfq"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
 
 
 # M18: ML-suggested utterance function -> the follow-up topic the thread machinery already understands
-_ML_TOPIC = {"valid": "fu_valid", "react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check", "doubt": "fu_doubt", "agree": "fu_agree", "ellip": "fu_ellip"}
+_ML_TOPIC = {"selfq": "fu_selfq", "valid": "fu_valid", "react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check", "doubt": "fu_doubt", "agree": "fu_agree", "ellip": "fu_ellip"}
 _WHAT_HAPPENED = re.compile(r"怎么回事|咋回事|啥情况|什么情况|怎么了|咋了|怎么啦|咋啦|发生(了)?什么|出(了)?(什么|啥)事|怎么个情况|怎么说")
-_ML_MIN_P = {"valid": 0.6, "react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
-_ML_MAXLEN = {"valid": 9, "ellip": 9, "agree": 10}      # long ones are content questions ("你觉得它是不是想出去玩"): the regular rules own them
+_ML_MIN_P = {"selfq": 0.62, "valid": 0.6, "react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
+_ML_MAXLEN = {"selfq": 14, "valid": 9, "ellip": 9, "agree": 10}      # long ones are content questions ("你觉得它是不是想出去玩"): the regular rules own them
+_ML_NEEDS = {"selfq": re.compile(r"哪|怎么|什么|干嘛|怎样|咋|呢|吗|能做")}    # a self-question needs a question word (\"可是我不想\" is not one)
 _ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice")
 _SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
@@ -428,7 +429,8 @@ class ChatEngine:
         if t.analyse(a.text, a.speech_act) or t.skill(a.text) or t.experience(a.text) or t.habit(a.text) or t.have(a.text):
             self._ml = ("none", 0.0)
             return label, p, False
-        if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label] or a.length > _ML_MAXLEN.get(label, 18):
+        if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label] or a.length > _ML_MAXLEN.get(label, 18) \
+                or (label in _ML_NEEDS and not _ML_NEEDS[label].search(a.text)):
             return label, p, False
         if label == "react":
             # "好辛苦啊" right after the user told THEIR OWN story is about themselves, not a comment on her
@@ -441,7 +443,7 @@ class ChatEngine:
         a.topics.append(_ML_TOPIC[label])
         a.flags["lex_ood"] = a.ood                   # the lexicon alone could not place it (th_yn_elliptic still wants that)
         a.ood = False
-        if label in ("why", "more", "check", "doubt", "ellip", "valid"):
+        if label in ("why", "more", "check", "doubt", "ellip", "valid", "selfq"):
             a.is_question = True
             if a.speech_act in ("ood", "chitchat", "ack", "share"):
                 a.speech_act = "question"
@@ -752,14 +754,14 @@ class ChatEngine:
         if match and match.rule.id == "catchall" and not implicit:
             # M18 safety net: a lexicon topic matched but no rule can answer it ("是认真的吗" = anec_more) -> let a confident ML reading take over
             lab, lp = self._ml
-            if (lab in _ML_TOPIC and lp >= _ML_MIN_P[lab] + 0.1 and a.length <= _ML_MAXLEN.get(lab, 18) and a.speech_act not in _ML_SKIP_ACTS
+            if (lab in _ML_TOPIC and lp >= _ML_MIN_P[lab] + 0.1 and a.length <= _ML_MAXLEN.get(lab, 18) and (lab not in _ML_NEEDS or _ML_NEEDS[lab].search(a.text)) and a.speech_act not in _ML_SKIP_ACTS
                     and not a.flags.get("reflex") and not (lab == "react" and a.text.startswith("我"))):
                 if lab == "why" and _WHAT_HAPPENED.search(a.text):
                     lab = "more"
                 tp = _ML_TOPIC[lab]
                 a.topics.append(tp)
                 a.ood = False
-                if lab in ("why", "more", "check", "doubt", "ellip"):
+                if lab in ("why", "more", "check", "doubt", "ellip", "valid", "selfq"):
                     a.is_question = True
                 bb.update({"user.topics": list(a.topics), "user.ood": False, "user.is_question": a.is_question,
                            "user.fu": _FU_KIND.get(tp, "none"), "user.implicit": True, "user.func": lab})
@@ -866,7 +868,7 @@ class ChatEngine:
         msgs = [] if silent else self.planner.plan("||".join(p for p in parts if p), {
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
             "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
-            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest),
+            "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest) or vent > 0,
             "weighty": bool(hurting or sad or honest or crush),
             "no_sticker": bool(listening or trouble or vent or sad or hurting)})   # M17: no 狗头 while they confide something heavy        # M11.5: hesitation is likelier when it matters
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))

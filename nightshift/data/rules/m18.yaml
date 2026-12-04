@@ -119,13 +119,30 @@ rules:
       - "还好吧，没你想的那么惨"
       - "有一点，不过还撑得住"
   - id: m18_check_feeling
-    when: { user.fu: check, user.implicit: true, user.text: { regex: "生气|不开心|哭|不想|躲|骗|开玩笑|认真|烦" } }
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "生气|不开心|哭|不想|躲|烦" } }
     bonus: 4.0
     no_append: true
     say:
       - "没有啦，没生气，你想多了"
-      - "真的，骗你干嘛，我又没那个精力"
       - "没躲你，就是刚才忙，没看手机"
+      - "真没有，我心眼没那么小"
+  - id: m18_check_took_serious
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "当真|在意|介意|计较" } }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "没当真，我知道你是随口说的"
+      - "放心，我没往心里去"
+      - "哈哈没有，我又不是小孩"
+  - id: m18_check_habit
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "经常|总是|老是|平时|每天|天天|也(是|吃|爱|喜欢|这样)" } }
+    bonus: 4.6
+    no_append: true
+    say:
+      - "经常啊，便宜又省事，穷人的快乐"
+      - "也吃，不过吃多了胃会难受"
+      - "一周三四顿吧，哈哈不健康但没办法"
+      - "差不多，有时候忙起来根本顾不上"
   - id: m18_check_work
     when: { user.fu: check, user.implicit: true, user.text: { regex: "外卖|固定|自由职业|失业|辞|保险|社保|五险|收入|缺钱|换工作|接单|被辞" } }
     bonus: 4.0
@@ -352,3 +369,75 @@ rules:
       - "嗯，我觉得你说得对"
       - "确实，换谁都会这么想"
       - "我听着也是这样"
+
+  # ------------------------------------------------------------ "你不会是在哄我吧": is she just comforting? (user is usually down)
+  - id: m18_doubt_comfort
+    when: { user.fu: { in: [doubt, check] }, user.implicit: true, user.text: { regex: "哄|敷衍|安慰|客套|场面话" } }
+    bonus: 4.8
+    no_append: true
+    say:
+      - "没哄你，我这人嘴笨，不会说场面话"
+      - "真不是敷衍，我是真觉得你没那么糟"
+      - "哄你干嘛，我自己都顾不过来呢，说的是真话"
+
+  # ------------------------------------------------------------ user thinking aloud about their own problem: "可是走了去哪呢"
+  - id: m18_selfq
+    when: { user.fu: selfq, user.implicit: true }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "这个我也说不好，要不先看看市面上有什么，不急着一下子决定"
+      - "去哪确实是最难的，先别急着走，骑驴找马稳一点"
+      - "我也不知道，但你能问出来，说明你心里已经在盘算了"
+      - "走之前先想清楚自己要什么，不然换个地方可能还是这样"
+
+  # ------------------------------------------------------------ a vulnerable moment: "你会不会觉得我很没用" is not for the acquaintance-banter lines
+  - id: m18_judge_me_sad
+    when: { user.topics: { contains: judge_me }, conv.vent: { gt: 0 } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "不会啊，一点都不会。被骂成那样还撑着上班的人，哪里没用"
+      - "没有，真的没有。你只是今天太累了，才会这么想自己"
+      - "怎么会，我觉得你挺能扛的，换我早崩了"
+
+  # ------------------------------------------------------------ small talk that the lexicon never listed
+  - id: m18_no_friends
+    when: { user.text: { regex: "^(那)?你?(是不是|真的)?没(有)?(朋友|人陪|人一起)(吗|么|啊|吧)?[?？]*$" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "有啊，最好的朋友是大学室友小雨，就是在外地，平时靠微信聊"
+      - "朋友有几个，就是大家都忙，约一次不容易"
+  - id: m18_ask_drink
+    when: { user.text: { regex: "你想(喝|吃)(什么|点什么|点啥|啥)" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "我随便，有的喝就行，真要选的话三分糖的茉莉奶绿"
+      - "不挑，便宜的就好，哈哈，要选就柠檬茶吧"
+  - id: m18_dont_mind
+    when: { user.text: { regex: "别(生气|介意|难过|在意|误会|当真)" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "没生气啦，你想多了"
+      - "我哪有那么小气，放心"
+      - "没事没事，真没事"
+
+  - id: m18_check_wrong
+    when: { user.text: { regex: "^(我(说|猜)(错|得不对)了?(吗|么)|不对吗|不是吗|错了吗|我猜错了吗)[?？ ]*$" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "对，被你说中了"
+      - "也不是不对啦，就是没你说的那么夸张"
+      - "没错，你猜得挺准"
+  - id: m18_relief
+    when: { user.text: { regex: "那就好|放心了|松(了)?口气|那我就放心" }, user.is_question: false }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "嗯，那就好，今晚别想太多了"
+      - "对，睡一觉就缓过来了"
+      - "有我在听着呢，不开心再来说"

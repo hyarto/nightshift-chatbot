@@ -91,6 +91,8 @@ class Grammar:
             if text:
                 used = [t for t in self.history.get(f"{key}#{i}", []) if turn - t <= self.window]
                 w = w * (self.penalty ** len(used))
+                if any(turn - t <= 3 for t in used):
+                    w *= 0.05                    # M19: the very same line within the last 3 turns is almost never picked (a person never repeats a rant verbatim)
             weights.append(max(w, 1e-6))
         idx, (text, _, _) = self.rng.choices(elig, weights=weights, k=1)[0]
         if text:

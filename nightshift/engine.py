@@ -830,9 +830,9 @@ class ChatEngine:
         if tr is not None and rule:
             gate = [n for n, v in (("silent", rule.silent), ("rule.no_append", rule.no_append), ("rule.expect", bool(rule.expect)),
                                    ("interrupted", bool(interrupt_id)), ("sad", sad), ("vent", vent), ("crush", crush),
-                                   ("honest", honest), ("ood+focus", rule.id.startswith("ood_") and focus)) if v]
+                                   ("honest", honest), ("cold_off", int(bb.get("conv.cold_streak", 0)) >= 6), ("ood+focus", rule.id.startswith("ood_") and focus)) if v]
             tr["append"] = {"closed_by": gate}
-        if (rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest
+        if (rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest and int(bb.get("conv.cold_streak", 0)) < 6      # M19: a partner who has said 嗯/哦 six times in a row is not pelted with more topics
                 and not (rule.id.startswith("ood_") and focus)):
             ex = [rule.group] if rule.group else []
             content = bool(a.topics or a.entities)

@@ -158,3 +158,30 @@ def test_short_answers_while_venting_are_not_cold(engine):
     for t in ("嗯", "有点"):
         r = engine.respond("s", t)
         assert r.rule_id not in ("ack_cold", "ack_cold_trust", "ack_cold_low_patience", "ack_cold_pull"), (t, r.rule_id)
+
+
+# ---------------------------------------------------------------- M19d: cold partner -> she backs off instead of pelting them with topics
+def test_cold_partner_gets_backoff_not_pelted():
+    e = ChatEngine(load_pack(), db_path=":memory:", seed=6)
+    e.life.events = []
+    e.respond("s", "你好")
+    ids, texts = [], []
+    for t in ["嗯", "哦", "还行", "没有", "一般", "不知道", "随便", "有啊", "哦", "嗯嗯"]:
+        r = e.respond("s", t)
+        ids.append(r.rule_id)
+        texts.append(r)
+    assert "m19_cold_backoff" in ids, ids
+    after = texts[ids.index("m19_cold_backoff") + 1:]
+    assert all(not r.append_id for r in after), [r.append_id for r in after]
+
+
+def test_same_rant_not_repeated_within_3_turns():
+    from nightshift.grammar import Grammar
+    g = Grammar({"x": ["甲", "乙", "丙", "丁"]}, rng=__import__("random").Random(1))
+    prev = None
+    bad = 0
+    for turn in range(1, 200):
+        out = g.realize("r", ["#x#"], {}, turn)
+        bad += out == prev
+        prev = out
+    assert bad <= 8, bad      # worst case: a 4-line symbol used EVERY turn

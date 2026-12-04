@@ -51,6 +51,12 @@ rules:
       - "怎么话变少了"
       - "怎么了，聊着聊着没话了"
       - "怎么了，是在忙还是不想聊了？"
+      - "是我说的东西太无聊了吗"
+      - "你是不是在忙别的"
+      - "哈哈你今天很省字啊"
+      - "没事，你不想说也行，我自言自语也可以"
+      - "嗯，我感觉你有点心不在焉，没事吧"
+      - "累了的话你先歇着，不用硬聊"
   - id: ack_cold_low_patience
     when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
     cooldown: 3
@@ -64,7 +70,7 @@ rules:
       - "好吧，那我先不吵你"
   - id: ack_cold_pull
     group: agenda
-    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 3 } }
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 3, lte: 5 } }
     add: { self.obsession_pulls: 1 }
     say:
       - "#pull#"
@@ -86,3 +92,15 @@ rules:
       - "对吧，我也这么觉得"
       - "嗯嗯，心情不错嘛"
       - "哈哈，那就好"
+
+  # M19: a person doesn't keep pushing at a partner who only says 嗯/哦/随便 for ages: she backs off (and notices when they come back)
+  - id: m19_cold_backoff
+    when: { user.act: ack, user.sentiment: { ne: pos }, conv.vent: { lte: 0 }, conv.cold_streak: { gte: 6 } }
+    bonus: 4.0
+    cooldown: 30
+    no_append: true
+    set: { conv.gone: true }
+    say:
+      - "行，那我先去忙我的了，你想聊了再叫我"
+      - "好像你今天没什么想聊的，那我先干活去，晚点再说"
+      - "那我先去弄点吃的，你有话再来找我"

@@ -277,3 +277,13 @@ rules:
       - "没了没了，就这些，真没后续"
       - "就这样啦，没什么后续，我这人的故事都比较短"
       - "后来就那样，没什么特别的，你呢"
+
+  # M17: a question about the user's own situation, in the middle of a thread, that no rule knows ("那我要不要再投别家")
+  - id: th_ood_self_q
+    when: { user.ood: true, user.is_question: true, conv.focus: true, user.text: { regex: "我" } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "这个我没法替你拿主意，不过你问出来，是不是心里已经有点倾向了"
+      - "我不敢替你定，但你先想想最坏的结果你扛不扛得住，扛得住就试试"
+      - "说实话我也拿不准，你自己更偏向哪边"

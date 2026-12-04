@@ -229,3 +229,59 @@ def test_different_questions_on_the_same_subject_are_not_flagged_as_repeats(engi
     engine.respond("r", "你爸妈做什么的")
     r = engine.respond("r", "他们知道你现在干什么吗")
     assert "刚答过" not in _t(r) and "怎么又问" not in _t(r)
+
+
+# ------------------------------------------------------------------ r33 / r34
+@pytest.mark.parametrize("lines,rule", [
+    (["今天跑了十几个小时"], "m17_long_hours"),
+    (["就是那种夜班"], "m17_night_shift"),
+    (["吃了个饭团"], "m17_user_ate"),
+    (["哈哈你也太省了"], "m17_tease_thrifty"),
+    (["我周末要去看我外婆"], "m17_visit_family"),
+    (["她住院了"], "m17_hospital"),
+    (["你外婆还在吗"], "m17_grandma_alive"),
+    (["行 我听你的 再等两天"], "m17_take_advice"),
+    (["他最后说回去等通知"], "m17_wait_notice"),
+    (["还是再等等"], "m17_decision_wait"),
+    (["那你喜欢什么动物"], "m17_fav_animal"),
+])
+def test_r33_r34_reactions(engine, lines, rule):
+    assert _chain(engine, lines).rule_id == rule
+
+
+def test_dui_le_question_is_answered_by_a_pet_rule(engine):
+    assert _chain(engine, ["对了你养猫吗"]).rule_id in ("ask_cat", "ask_pet")
+
+
+def test_dui_le_question_is_not_an_acknowledgement(engine):
+    r = _chain(engine, ["我今天面试了", "感觉不太好", "对了你养猫吗"])
+    assert not r.rule_id.startswith("cb_") and "面试" not in _t(r)
+
+
+def test_laugh_with_content_is_not_answered_with_what_are_you_laughing_at(engine):
+    assert "你笑啥" not in _t(_chain(engine, ["哈哈你也太省了"]))
+
+
+def test_no_sticker_while_user_confides_something_heavy():
+    for seed in range(12):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        for l in ["我周末要去看我外婆", "她住院了", "不严重 就是老毛病"]:
+            r = e.respond("s", l)
+        assert all(m.kind != "sticker" for m in r.messages), seed
+
+
+def test_hospital_news_stays_quiet_no_asides_after(engine):
+    for l in ["我周末要去看我外婆", "她住院了", "不严重 就是老毛病", "谢谢你关心"]:
+        r = engine.respond("h", l)
+    assert not (r.append_id or "").startswith(("m12_arc", "pull", "hungry", "m14_just"))
+
+
+def test_in_thread_question_about_own_situation_is_not_clarified_away(engine):
+    r = _chain(engine, ["我今天面试了", "他最后说回去等通知", "那我要不要再投别家"])
+    assert r.rule_id not in ("th_ood_clarify",) and "没太跟上" not in _t(r)
+
+
+def test_ni_ne_prefix_without_ni_means_you_eat_what(engine):
+    r = _chain(engine, ["你晚饭吃了吗", "吃了个饭团", "你呢 吃的什么"])
+    assert r.rule_id == "ask_ate_what"

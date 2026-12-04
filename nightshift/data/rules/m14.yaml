@@ -67,9 +67,9 @@ rules:
     bonus: 3.6
     no_append: true
     say:
-      - "想就跟他说呀，别憋着"
-      - "见不到的时候最磨人了，你有跟他说过你想他吗"
-      - "想他是正常的，别觉得自己矫情"
+      - "想就跟对方说呀，别憋着"
+      - "见不到的时候最磨人了，那种想念你有跟对方说过吗"
+      - "想念一个人是正常的，别觉得自己矫情"
   - id: m14_cue_partner_busy
     when: { user.topics: { contains: cue_partner_busy }, user.is_question: false }
     bonus: 4.0

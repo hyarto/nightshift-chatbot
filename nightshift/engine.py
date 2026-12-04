@@ -417,7 +417,10 @@ class ChatEngine:
 
         # 1. shallow pragmatic analysis -> blackboard
         m_lead = _LEAD_REFLEX.match(text.strip())
-        a = self.analyzer.analyze(m_lead.group(1) if m_lead else text)       # M17: "你呢你有存款吗" is the question after 你呢
+        lead = m_lead.group(1) if m_lead else text
+        if m_lead and "你" not in lead:
+            lead = "你" + lead                    # "你呢 吃的什么" = 你吃的什么
+        a = self.analyzer.analyze(lead)          # M17: "你呢你有存款吗" is the question after 你呢
         prev = st.get("prev")
         # M14: what the previous (topical) turn was about, and how long ago - rules like "你推荐一个" need that context
         bb.update({"conv.has_prev": bool(prev and prev.get("text")),
@@ -773,7 +776,8 @@ class ChatEngine:
             "user_len": a.length, "energy": bb.get("self.energy", 0.7),
             "patience": bb.get("self.patience", 0.7), "busy": bb.get("life.on_gig", False),
             "mood": bb.get("self.mood", 0.0), "trust": bb.get("self.trust", 0.0), "gentle": gentle or bool(honest),
-            "weighty": bool(hurting or sad or honest or crush)})        # M11.5: hesitation is likelier when it matters
+            "weighty": bool(hurting or sad or honest or crush),
+            "no_sticker": bool(listening or trouble or vent or sad or hurting)})   # M17: no 狗头 while they confide something heavy        # M11.5: hesitation is likelier when it matters
         bb.set("conv.recalled", any(m.kind == "recall" for m in msgs))
         if interrupt_id and msgs and not silent and a.text and (a.is_question or a.length >= 6):
             self._attach_quote(msgs, a.text)             # she left for a moment: the answer quotes what she was asked

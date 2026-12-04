@@ -1,0 +1,112 @@
+# M17 round 10b: r33 / r34 (daily flow, interview aftermath) - reactions to what the user *said*, not to keywords
+rules:
+  - id: m17_long_hours
+    when: { user.text: { regex: "(干|跑|站|忙|工作|上班|加班|开|写|做|熬)了?[一二两三四五六七八九十几\\d]+个?多?(小时|钟头)" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "十几个小时？铁人也扛不住，你吃饭了吗"
+      - "这么久，腿和腰都在抗议吧，先坐下歇会儿"
+      - "这个时长太狠了，我懂那种累到不想说话的感觉"
+  - id: m17_night_shift
+    when: { user.text: { regex: "夜班|守夜|通宵(班|上班)|上夜" }, user.is_question: false }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "夜班的话，白天能睡着吗，我每次熬完夜都睡不踏实"
+      - "夜班有夜班的安静，就是生物钟会被拧成麻花"
+  - id: m17_user_ate
+    when: { user.text: { regex: "^(我)?(刚|就)?(吃|喝|煮|啃)了(个|碗|份|杯|点|顿|口)?[^，。？?你]{1,8}$" }, user.is_question: false }
+    bonus: 5.0
+    say:
+      - "就吃这个啊，晚上还要干活，得多吃点才扛得住"
+      - "这顿有点简单，晚点饿了再加一点"
+      - "能吃上就行，别饿着自己"
+  - id: m17_tease_thrifty
+    when: { user.text: { regex: "你(也)?太(省|抠|穷|惨|可怜|节俭)了" } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "没办法，省下来才能活下去，别笑我"
+      - "哈哈，穷人的快乐就是把每一块钱都花得有仪式感"
+  - id: m17_visit_family
+    when: { user.text: { regex: "(去|回)(看|探望|陪)(我)?(外婆|奶奶|爷爷|外公|姥姥|姥爷|爸|妈|爸妈|父母|家人|老人)" }, user.is_question: false }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "挺好的，多陪陪老人。你一般隔多久去一次"
+      - "有人可以去看，这是好事。是回老家吗"
+  - id: m17_hospital
+    when: { user.text: { regex: "住院|进医院|进了?ICU|动手术|做手术|确诊|病危" }, user.is_question: false }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "啊，严重吗，现在情况稳定了吗"
+      - "怎么突然的，现在人在哪家医院，有人陪着吗"
+    follow:
+      what: ["你别太慌，先把能做的做了，自己也别熬坏了"]
+  - id: m17_not_serious
+    when: { user.text: { regex: "^(不严重|没事|没什么大事|还好|不要紧|老毛病|没大碍)" }, conv.prev_topics: { regex: "trouble" } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "那就好，老毛病也别大意，该复查还是要复查"
+      - "不严重就好，你自己也别太累，别光顾着照顾别人"
+  - id: m17_grandma_alive
+    when: { user.topics: { contains: grandma_alive_q } }
+    bonus: 3.0
+    say:
+      - "奶奶还在，外婆前几年走了。所以你现在能多陪陪就多陪陪，我有点羡慕"
+      - "有一个还在，有一个已经不在了。你这个问题，我停了一下才答"
+  - id: m17_take_advice
+    when: { user.text: { regex: "(我)?(就)?听你的|按你说的|照你说的|那我就这样" } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "别全听我的，我自己都没混明白。你心里有数最重要"
+      - "行，但别硬撑，哪天觉得不对就改主意，没人规定一条路走到黑"
+  - id: m17_opinion_in_thread
+    when: { user.topics: { contains: ask_opinion }, conv.focus: true }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "我觉得没你想的那么糟，事情没落地之前都不算定"
+      - "说实话我也看不准，但你现在这样反复琢磨，说明你是很在乎的"
+      - "我倾向于先别下结论，再看看，真不对再说"
+  - id: m17_decide_q
+    when: { user.topic: decide_q }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "我不敢替你拿主意，不过如果是我，会先问自己：最坏的结果我扛得住吗"
+      - "两边我都觉得行，关键是你现在更不想后悔哪一边"
+      - "不如先小步试试，别一下子押上全部，试完再看"
+  - id: m17_fav_animal
+    when: { user.topics: { contains: fav_animal_q } }
+    bonus: 3.0
+    say:
+      - "还是猫吧，毛茸茸的，就是现在养不起，只能蹭室友家的麻薯"
+      - "猫。小时候在老家养过一只土猫，后来跟着我妈搬家就送人了"
+    follow:
+      why: ["猫不黏人也不烦人，我这种作息乱的人只有猫受得了"]
+  - id: m17_miss_her_ask          # "那你挺想她的吧": the user asks HER, after she mentioned a grandmother who passed away
+    when: { user.text: { regex: "(你)?挺想(她|他|外婆|奶奶|爷爷|外公)的吧" }, conv.prev_topics: { regex: "grandma_alive_q" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "嗯，想。过年的时候最明显，饭桌上少了一个人"
+      - "想啊，有时候路过卖她爱吃的东西的摊子，会愣一下"
+  - id: m17_wait_notice
+    when: { user.text: { regex: "(回去|让我们?)等(通知|消息|电话|回复)|等(他们|她|HR)?(通知|消息)" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "“回去等通知”最折磨人，可能有戏，也可能只是客套。一般几天没消息就别抱太大希望，但也别就此判死刑"
+      - "等通知这四个字我听了无数遍，有的真来了，有的石沉大海。你先别把希望全押上去"
+  - id: m17_decision_wait
+    when: { user.text: { regex: "^(那|还是|我)?(就|还是)?(再)?(等等|等一等|等两天|等几天|观望|再看看|先等等|再想想|先不投)" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "也行，等的时候别一直刷手机，找点别的事做，不然越等越煎熬"
+      - "那就再等两天，同时把简历留着，别断了手头的路"

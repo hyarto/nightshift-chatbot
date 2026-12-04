@@ -211,7 +211,7 @@ rules:
   # ---------------- pragmatics of tone
   - id: laugh_reply
     bonus: 1.5
-    when: { user.laugh: true, user.act: ack }
+    when: { user.laugh: true, user.act: ack, user.text: { regex: "^([哈嘿呵嘻hH]+|233+|笑死我?了?|xswl|lol|哈哈+)[!！。~～ ]*$" } }
     say:
       - "笑什么"
       - "你笑啥，我说什么了吗"

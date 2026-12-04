@@ -277,6 +277,9 @@ rules:
       - "没了没了，就这些，真没后续"
       - "就这样啦，没什么后续，我这人的故事都比较短"
       - "后来就那样，没什么特别的，你呢"
+      - "也没别的了，今天{gig_label}，进账{earned_text}，就这样，平平淡淡"
+      - "然后就接着干呗，干完回去煮点东西，一天就过去了"
+      - "没什么然后，反正每天都差不多，你那边呢"
 
   # M17: a question about the user's own situation, in the middle of a thread, that no rule knows ("那我要不要再投别家")
   - id: th_ood_self_q

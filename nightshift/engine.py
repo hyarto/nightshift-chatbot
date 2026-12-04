@@ -58,7 +58,7 @@ _ML_MAXLEN = {"selfq": 14, "valid": 9, "ellip": 9, "agree": 10}      # long ones
 _ML_NEEDS = {"selfq": re.compile(r"哪|怎么|什么|干嘛|怎样|咋|呢|吗|能做")}    # a self-question needs a question word (\"可是我不想\" is not one)
 _ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice", "compliment")     # M19: praise is never an "implicit question"
 # M19: whole-utterance bare answers / hedges / presence pings: the ML layer yields to the rules (users saw 是吗/可能吧 -> "真的啦没骗你", 在 -> "就那样吧")
-_BARE_YIELD = re.compile(r"^(嗯+|哦+|噢+|啊+|额+|呃+|唔+)?[,，]?(是吗|是嘛|是么|可能吧|也许吧|或许吧|大概吧|可能|也许|或许|应该吧|说不定|不知道|不清楚|不确定|说不好|不一定|难说|在|我在|在的|在呢|还在|在听|没走|回来了|我回来了|回来啦|我回来啦|来了|刚忙完|忙完了|刚到家|好吧|行吧|也是|有的|没有|有啊|随便|无所谓|还行|还好|一般|就那样)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$")
+_BARE_YIELD = re.compile(r"^(嗯+|哦+|噢+|啊+|额+|呃+|唔+)?[,，]?(是吗|是嘛|是么|可能吧|也许吧|或许吧|大概吧|可能|也许|或许|应该吧|说不定|不知道|不清楚|不确定|说不好|不一定|难说|在|我在|在的|在呢|还在|在听|没走|回来了|我回来了|回来啦|我回来啦|来了|刚忙完|忙完了|刚到家|好吧|行吧|也是|有的|没有|有啊|随便|无所谓|还行|还好|一般|就那样|有点|有一点|有可能|你说得对|你说的对|说得对|我明白了|我懂了|明白了|我知道了|稍等|等一下|等我一下|加油|那倒是)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$")
 _SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
 

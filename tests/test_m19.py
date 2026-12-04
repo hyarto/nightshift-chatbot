@@ -86,3 +86,49 @@ def test_back_after_brb(engine):
     engine.respond("s", "我去洗个澡 一会儿回来")
     r = engine.respond("s", "回来了")
     assert r.interrupt_id == "user_back_greet" or r.rule_id == "m19_back_after_brb"
+
+
+# ---------------------------------------------------------------- M19b: a bare acknowledgement after she said something
+ACKS = ["对", "哈哈确实", "哦这样", "好吧", "也对", "我明白了", "你说得对", "嗯嗯好", "那倒是", "我懂了"]
+
+
+@pytest.mark.parametrize("probe", ACKS)
+def test_bare_ack_is_not_a_ping(probe):
+    for seed in (1, 2, 3, 4, 5):
+        _, r = _after(["你好", "你今天都干嘛了"], probe, seed)
+        assert r.rule_id.startswith(("m19_ack", "th_follow_hit", "th_more")), (probe, r.rule_id)
+        assert r.text.strip() not in ("嗯？", "怎么了"), (probe, r.text)
+
+
+def test_ack_first_turn_still_gets_a_ping_reply(engine):
+    r = engine.respond("s", "嗯")
+    assert r.rule_id == "ack_first"
+
+
+@pytest.mark.parametrize("probe", ["稍等", "等我一下", "等一下"])
+def test_wait_a_sec(engine, probe):
+    engine.respond("s", "你好")
+    r = engine.respond("s", probe)
+    assert r.rule_id == "m19_wait_a_sec", r.rule_id
+    assert engine.state("s")["conv.user_away"] is True
+
+
+def test_greeting_regex_not_greedy(engine):
+    r = engine.respond("s", "你好有意思")
+    assert r.rule_id != "greet_repeat" and r.analysis.speech_act == "compliment"
+    assert engine.respond("t", "你好呀").analysis.speech_act == "greet"
+    assert engine.respond("u", "你好，我是阿强").analysis.speech_act == "greet"
+
+
+def test_you_are_right_is_not_valid_class():
+    for seed in (1, 2):
+        _, r = _after(["你好", "你今天都干嘛了"], "你说得对", seed)
+        assert not r.rule_id.startswith("m18_valid"), r.rule_id
+
+
+@pytest.mark.parametrize("probe", ["有点", "有一点"])
+def test_somewhat_asks_the_other_half(engine, probe):
+    engine.respond("s", "你好")
+    engine.respond("s", "你今天都干嘛了")
+    r = engine.respond("s", probe)
+    assert r.rule_id in ("m19_bare_somewhat", "th_ans_vague") or r.rule_id.startswith("th_ans"), r.rule_id

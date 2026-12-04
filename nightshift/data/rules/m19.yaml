@@ -4,7 +4,7 @@
 rules:
   # ------------------------------------------------------------ 是吗 / 是嘛: mild "oh really", not a challenge
   - id: m19_bare_isit
-    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(是吗|是嘛|是么)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(是吗|是嘛|是么|真的|真的呀|真的啊|真的假的)[吧呢啊哦哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
     bonus: 1.4
     no_append: true
     say:
@@ -15,7 +15,7 @@ rules:
       - "嗯，是真的"
   # ------------------------------------------------------------ 可能吧 / 也许吧: the user hedges; she doesn't push
   - id: m19_bare_hedge
-    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(可能|也许|或许|大概|应该|说不定|差不多|算是|看情况)(是)?[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    when: { user.act: ack, conv.expect: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(可能|也许|或许|大概|应该|说不定|差不多|算是|看情况|有可能)(是)?[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
     bonus: 1.4
     no_append: true
     say:
@@ -24,6 +24,15 @@ rules:
       - "嗯，反正就那么回事"
       - "行，那就先这样"
       - "说得也是，想多了也没用"
+  # ------------------------------------------------------------ 有点 / 有一点 / 有可能 with no question behind it: she asks the missing half
+  - id: m19_bare_somewhat
+    when: { user.act: ack, conv.expect: none, conv.she_asked: none, conv.cold_streak: { lt: 2 }, user.text: { regex: "^(嗯+|哦+)?[,，]?(有点|有一点|有点吧)[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 1.6
+    no_append: true
+    say:
+      - "有点什么？说说看"
+      - "有点…是有点怎么了"
+      - "有点啥呀，说完整嘛"
   # ------------------------------------------------------------ 不知道 / 不清楚: after her question it's an honest answer; otherwise a shared shrug
   - id: m19_dont_know_answer
     when: { user.act: ack, conv.she_asked: { ne: none }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(我)?(也)?(不知道|不清楚|不确定|说不好|不一定|难说|不晓得)[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
@@ -162,3 +171,49 @@ rules:
       - "不客气，别夸了，我真的会不好意思"
       - "客气啥，顺手的事，你也别老夸我"
       - "哈哈小事小事，你这么说我挺开心的"
+
+  # ------------------------------------------------------------ wait a sec (稍等 / 等我一下): the user steps away briefly
+  - id: m19_wait_a_sec
+    when: { user.topics: { contains: user_brb }, user.text: { regex: "^(嗯+|好+|那|不好意思)?[,，]?(稍等|等我|等一下|等一等|等下|等会|我去去就来|马上|我先去一下)" } }
+    bonus: 8.0
+    no_append: true
+    set: { conv.user_away: true }
+    say:
+      - "嗯，你先忙，我不急"
+      - "好，我等你"
+      - "行，你去，我刷会儿手机"
+
+  # ------------------------------------------------------------ a bare acknowledgement AFTER SHE SAID SOMETHING: a person doesn't answer "嗯？"
+  # to "对 / 哦这样 / 好吧" (that's what you say to a ping). She nods back, lets it rest, or hands the ball over.
+  - id: m19_ack_agree
+    when: { user.act: ack, conv.expect: none, conv.she_asked: none, conv.cold_streak: { lt: 2 }, conv.turn: { gte: 2 }, user.sentiment: { ne: neg }, user.text: { regex: "确实|对|也是|有道理|没错|是啊|是的|那倒是|说得对|说的对" } }
+    bonus: 1.2
+    no_append: true
+    say:
+      - "对吧"
+      - "就是说啊"
+      - "哈哈英雄所见略同"
+      - "是吧，我也这么想"
+      - "嗯嗯，所以说嘛"
+      - "对吧，你今天呢，顺利吗"
+  - id: m19_ack_got_it
+    when: { user.act: ack, conv.expect: none, conv.she_asked: none, conv.cold_streak: { lt: 2 }, conv.turn: { gte: 2 }, user.sentiment: { ne: neg }, user.text: { regex: "明白|懂|了解|知道|晓得|原来|这样|哦哦|噢|哦" } }
+    bonus: 1.2
+    no_append: true
+    say:
+      - "嗯，就是这么回事"
+      - "哈哈对，就这样"
+      - "嗯嗯，大概就这样"
+      - "对，没别的了"
+      - "嗯，那你今天呢，怎么样"
+  - id: m19_ack_ok
+    when: { user.act: ack, conv.expect: none, conv.she_asked: none, conv.cold_streak: { lt: 2 }, conv.turn: { gte: 2 }, user.sentiment: { ne: neg }, user.text: { regex: "^(嗯+|哦+|噢+)?[,，]?(好的?|好吧|好哒|好嘞|好呀|好啊|好哦|行吧?|可以|ok|OK|嗯好|那好|那行|那就好)[吧呢啊哦嘛哈嘿呵嗯的了啦呀哒，,。.!！~… ]*$" } }
+    bonus: 0.8
+    no_append: true
+    say:
+      - "嗯～"
+      - "好，那就这样"
+      - "嗯嗯"
+      - "哈哈好"
+      - "行，不急"
+      - "你呢，今天有什么安排吗"

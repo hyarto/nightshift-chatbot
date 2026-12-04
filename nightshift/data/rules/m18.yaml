@@ -48,7 +48,7 @@ rules:
       - "也还好，比上班打卡的那种可能还自在一点"
       - "惨倒不至于，就是得自己扛着，日子嘛"
   - id: m18_react_free
-    when: { user.fu: react, user.implicit: true, user.text: { regex: "自由|不错|挺好|蛮好|羡慕|也行|还行" } }
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "自由|羡慕|轻松|悠闲|不用上班|不用看" } }
     bonus: 3.5
     no_append: true
     say:
@@ -56,7 +56,7 @@ rules:
       - "起码不用看老板脸色吧，别的就别提了，哈哈"
       - "是有一点，但自由是要拿安全感换的"
   - id: m18_react_praise
-    when: { user.fu: react, user.implicit: true, user.text: { regex: "厉害|佩服|努力|拼|能熬|牛" } }
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "厉害|佩服|努力|拼|能熬|牛|^6+[!！ ]*$" } }
     bonus: 3.5
     no_append: true
     say:
@@ -441,3 +441,14 @@ rules:
       - "嗯，那就好，今晚别想太多了"
       - "对，睡一觉就缓过来了"
       - "有我在听着呢，不开心再来说"
+
+  # M19: "挺好 / 不错 / 蛮好" (the ML reads it as a comment on her life; the answer must not drag in "自由")
+  - id: m18_react_good
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "^(那|这样|其实|也)?(也|还)?(挺|蛮|还挺|还蛮|真|很)?(好|不错)(的|呀|啊|嘛)?[。.!！~ ]*$" } }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "还行吧，凑合过"
+      - "哈哈你觉得好就好，我自己倒没觉得"
+      - "有好有坏吧，习惯了"
+      - "也就那样，日子是自己过的"

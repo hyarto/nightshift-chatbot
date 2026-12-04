@@ -26,6 +26,7 @@ from .games import Games
 from .grammar import Grammar
 from .interfaces import Analysis, Entity, Reply
 from .life import Life
+from . import ml
 from .memory import EpisodicMemory
 from .nlu import LexiconAnalyzer
 from .rules import RuleEngine, UsageState, apply_effects
@@ -43,10 +44,18 @@ _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
 _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
             "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try",
-            "fu_how": "how", "fu_feel": "feel"}
+            "fu_how": "how", "fu_feel": "feel", "fu_check": "check"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
+
+
+# M18: ML-suggested utterance function -> the follow-up topic the thread machinery already understands
+_ML_TOPIC = {"react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check"}
+_WHAT_HAPPENED = re.compile(r"怎么回事|咋回事|啥情况|什么情况|怎么了|咋了|怎么啦|咋啦|发生(了)?什么|出(了)?(什么|啥)事|怎么个情况|怎么说")
+_ML_MIN_P = {"react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62}
+_ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice")
+_SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
 
 _LEAD_REFLEX = re.compile(r"^(?:那|所以|诶|哎)?你呢[,，、 ]*([^?？!！。]{3,}[?？!！。]*)$")      # M17: 你呢 + a real question
@@ -401,6 +410,33 @@ class ChatEngine:
         r.debug["burst"] = len(parts)
         return r
 
+    def _function(self, a: Analysis, text: str, st: Dict[str, Any], prev: Optional[Dict[str, Any]], turn: int):
+        """M18: classify what a short, topic-less utterance DOES to the conversation (ml.py) and, for implicit
+        questions/comments about her ("那岂不是很辛苦" / "怎么就歇菜了" / "你是不是又没吃饭"), add the follow-up topic the
+        thread machinery handles.  Never touches utterances the lexicon already understands (topics / reflex)."""
+        if a.flags.get("empty") or a.length > 18 or a.length == 0:
+            return "none", 0.0, False
+        if _REFLEX.match(a.text.strip()) or _LEAD_REFLEX.match(a.text.strip()):
+            return "none", 0.0, False
+        label, p, _ = ml.shared().predict(a.text)
+        if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label]:
+            return label, p, False
+        if label == "react":
+            # "好辛苦啊" right after the user told THEIR OWN story is about themselves, not a comment on her
+            if prev and turn - int(prev.get("turn", -99)) <= 2 and _SELF_TELL.match(prev.get("text", "")) and len(prev.get("text", "")) >= 8:
+                return label, p, False
+            if a.text.startswith("我") or a.speech_act in ("complain", "share") and "你" not in a.text and p < 0.85:
+                return label, p, False
+        if label == "why" and _WHAT_HAPPENED.search(a.text):
+            label = "more"                       # "怎么回事 / 咋了" asks what happened: she tells more rather than explains a cause
+        a.topics.append(_ML_TOPIC[label])
+        a.ood = False
+        if label in ("why", "more", "check"):
+            a.is_question = True
+            if a.speech_act in ("ood", "chitchat", "ack", "share"):
+                a.speech_act = "question"
+        return label, p, True
+
     def _respond(self, sid: str, text: str) -> Reply:
         st = self._load(sid)
         self.grammar.load_state(st.get("grammar"))
@@ -424,6 +460,7 @@ class ChatEngine:
             lead = "你" + lead                    # "你呢 吃的什么" = 你吃的什么
         a = self.analyzer.analyze(lead)          # M17: "你呢你有存款吗" is the question after 你呢
         prev = st.get("prev")
+        func, func_p, implicit = self._function(a, text, st, prev, turn)       # M18: implicit questions / comments (ML)
         # M14: what the previous (topical) turn was about, and how long ago - rules like "你推荐一个" need that context
         bb.update({"conv.has_prev": bool(prev and prev.get("text")),
                    "conv.prev_topics": ",".join(prev["topics"]) if prev else "",
@@ -437,6 +474,7 @@ class ChatEngine:
             a.is_question, a.speech_act, a.ood = True, "question", False
             a.flags["reflex"] = True
         bb.update(a.to_blackboard())
+        bb.update({"user.func": func, "user.func_p": round(func_p, 2), "user.implicit": implicit})
         if a.flags.get("reflex"):
             bb.set("user.text", prev["text"])            # rules that regex the text (weather_hot ...) see the original statement
             bb.set("conv.prev_valence", prev.get("valence", 0.0))

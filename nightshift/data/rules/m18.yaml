@@ -1,0 +1,147 @@
+# M18 (round 35+): IMPLICIT questions / comments. The ML layer (nightshift/ml.py) classifies short topic-less
+# utterances; the engine maps them to fu_why / fu_react / fu_check / followup_q and sets user.implicit = true.
+# Here: what she answers when there is no `follow` line from the previous rule (those win via th_follow_hit, bonus 10).
+rules:
+  # ------------------------------------------------------------ "怎么就歇菜了 / 咋了 / 怎么回事" about HER state, nothing to attach to
+  - id: m18_why_state_tired
+    when: { user.fu: { in: [why, more] }, user.implicit: true, conv.focus: false, self.energy: { lt: 0.45 } }
+    bonus: 4.6
+    no_append: true
+    say:
+      - "没怎么，就是累了，从早到现在没怎么停过，缓一缓"
+      - "哈哈就是累的，没什么别的事，电量见底了"
+      - "累呗，腿有点不听使唤，坐会儿就好"
+  - id: m18_why_state
+    when: { user.fu: { in: [why, more] }, user.implicit: true, conv.focus: false }
+    bonus: 4.3
+    no_append: true
+    say:
+      - "没怎么啊，就是缓一缓，一直连轴转人也受不了"
+      - "没事没事，就是想歇一会儿，不是出什么事了"
+      - "哈哈没什么，真没什么，就是有点泄气，缓缓就好"
+      - "也没怎么，就是今天活有点多，喘口气"
+
+  # ------------------------------------------------------------ comments on HER situation: "那岂不是很辛苦 / 听着就累 / 真不容易"
+  - id: m18_react_hard_tired
+    when: { user.fu: react, user.implicit: true, self.energy: { lt: 0.4 }, user.text: { regex: "辛苦|累|不容易|熬|压力|拼|保障|难熬" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "累啊，今天尤其，腿都不是自己的了。不过也就那样，习惯了"
+      - "是挺累的，今天感觉特别明显，但也没别的路"
+  - id: m18_react_hard
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "辛苦|累|不容易|熬|压力|拼|保障|难熬" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "还行吧，习惯了，就是不稳定，没单的时候比忙的时候更慌"
+      - "累是真累，不过让我坐办公室估计更难受，哈哈"
+      - "辛苦是辛苦，但一天赚一天，心里有数，也还好"
+      - "有点吧，但也不是天天这样，有单就忙，没单就瘫着"
+      - "习惯了，主要是没保障，生个病都不敢请假"
+  - id: m18_react_hard_weak
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "难|惨|苦|可怜|心疼" }, conv.prev_topics: { regex: "gig|delivery|doing_now|gig_tired|income_q|earn_today|ask_money|money|rent|why_no_job|work|busy|tired" } }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "哈哈没有那么惨啦，就是不太稳定，别心疼我"
+      - "也还好，比上班打卡的那种可能还自在一点"
+      - "惨倒不至于，就是得自己扛着，日子嘛"
+  - id: m18_react_free
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "自由|不错|挺好|蛮好|羡慕|也行|还行" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "自由是自由，就是随时可能没活干的那种自由"
+      - "起码不用看老板脸色吧，别的就别提了，哈哈"
+      - "是有一点，但自由是要拿安全感换的"
+  - id: m18_react_praise
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "厉害|佩服|努力|拼|能熬|牛" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "哪有，就是没得选，哈哈"
+      - "别夸别夸，我是被房租追着跑"
+      - "不是厉害，是习惯了硬撑"
+  - id: m18_react_odd
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "天(呐|哪)|夸张|离谱|这也行|怪不得|难怪" } }
+    bonus: 3.4
+    no_append: true
+    say:
+      - "哈哈对吧，我自己也觉得有点夸张"
+      - "就是这么回事，说出来你可能不信"
+      - "是吧，所以才说有点离谱"
+
+  # ------------------------------------------------------------ guesses about her: "你是不是又没吃饭 / 你该不会在加班吧"
+  - id: m18_check_food_hungry
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "吃|饿" }, self.hunger: { gt: 0.55 } }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "被你说中了，一直没顾上吃，肚子都在叫"
+      - "还真没吃，等下随便对付一口"
+  - id: m18_check_food
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "吃|饿" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "吃了吃了，刚随便对付了一口，不然哪有力气"
+      - "吃了，就是吃得很敷衍，哈哈"
+  - id: m18_check_busy
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "忙|加班|下班|外面|路上|送|跑单|等单|地铁|商场|哪" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "对，{doing}，不过能抽空回你"
+      - "差不多吧，一边忙一边看手机"
+      - "嗯，刚好有点空档才回的你"
+  - id: m18_check_tired
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "累|睡|困|熬夜|舒服|疼" }, self.energy: { lt: 0.45 } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "有点，今天确实累，不过没事，缓缓"
+      - "被你看出来了，今天是有点撑不住"
+  - id: m18_check_tired_ok
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "累|睡|困|熬夜|舒服|疼" } }
+    bonus: 3.9
+    no_append: true
+    say:
+      - "还好吧，没你想的那么惨"
+      - "有一点，不过还撑得住"
+  - id: m18_check_feeling
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "生气|不开心|哭|不想|躲|骗|开玩笑|认真|烦" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "没有啦，没生气，你想多了"
+      - "真的，骗你干嘛，我又没那个精力"
+      - "没躲你，就是刚才忙，没看手机"
+  - id: m18_check_work
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "外卖|固定|自由职业|失业|辞|保险|社保|五险|收入|缺钱|换工作|接单|被辞" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "算是吧，没有固定的，今天{gig_label}，明天再看单"
+      - "差不多，就是没保障那种，社保都是自己交"
+      - "对啊，所以才总在算钱，哈哈"
+      - "也不算失业吧，就是活不固定，有什么接什么"
+  - id: m18_check_generic
+    when: { user.fu: check, user.implicit: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "算是吧，你猜得还挺准"
+      - "差不多吧，也不全是"
+      - "嗯…你怎么看出来的"
+      - "可以这么说吧"
+
+  # ------------------------------------------------------------ plain unknown statements: no more "诶，具体怎么回事" after a comment
+  - id: m18_ood_tell
+    when: { user.ood: true, user.is_question: false, user.func: tell, user.func_p: { gt: 0.5 } }
+    bonus: 0.6
+    say:
+      - "诶，具体怎么回事"
+      - "然后呢，你接着说"
+      - "真的假的，说来听听"
+      - "嗯，你说你说，我听着"

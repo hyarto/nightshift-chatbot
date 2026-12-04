@@ -21,7 +21,7 @@ OP_WEIGHTS: Dict[str, float] = {
 }
 
 
-FOLLOW_KINDS = {"why", "more", "eval", "what", "end", "howmuch", "real", "react", "try", "how", "feel"}
+FOLLOW_KINDS = {"check", "why", "more", "eval", "what", "end", "howmuch", "real", "react", "try", "how", "feel"}
 
 
 class RuleError(ValueError):

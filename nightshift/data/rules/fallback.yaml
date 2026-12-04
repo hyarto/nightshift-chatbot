@@ -19,11 +19,11 @@ rules:
   - id: ood_statement
     when: { user.ood: true, user.is_question: false }
     say:
-      - "嗯，你接着说"
+      - "嗯，我在听"
       - "哈哈是吗"
-      - "有意思，说说看"
-      - "这样啊，你自己怎么看"
-      - "诶，具体怎么回事"
+      - "这样啊"
+      - "是哦"
+      - "嗯嗯，我懂"
   - id: ood_question
     when: { user.ood: true, user.is_question: true }
     say:

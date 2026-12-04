@@ -79,6 +79,10 @@ class ChatEngine:
         self.safety = p.persona.get("safety_say", ["嗯。"])
         self.idle_cfg = {"after_s": [40, 150, 420], "minutes_per_nudge": 1, **p.persona.get("idle", {})}
         self._lock = threading.RLock()
+        # M17 trace: when on, every reply carries ``reply.debug["trace"]`` (see trace.py); purely observational
+        self.trace = False
+        self.trace_sink: Optional[Any] = None        # callable(dict) -> None, e.g. a JSONL writer
+        self.last_trace: Dict[str, Dict[str, Any]] = {}
 
     # ---------------------------------------------------------------- state
     def _load(self, sid: str) -> Dict[str, Any]:
@@ -397,6 +401,8 @@ class ChatEngine:
         self.grammar.load_state(st.get("grammar"))
         bb = Blackboard(st["bb"], self.agenda.bounds)
         usage = self.storage.load_usage(sid)
+        tr: Optional[Dict[str, Any]] = {} if self.trace else None
+        before = bb.snapshot() if tr is not None else {}
 
         turn = int(bb.get("conv.turn", 0)) + 1
         bb.set("conv.turn", turn)
@@ -658,6 +664,9 @@ class ChatEngine:
         match = self.rules.select(bb, "main", usage, turn)
         rule = match.rule if match else None
         rule_id = rule.id if rule else "_safety"
+        if tr is not None:
+            tr["main"] = self.rules.explain(bb, "main", usage, turn)
+            tr["bb"] = {k: v for k, v in bb.snapshot(False).items() if isinstance(v, (str, int, float, bool)) or v is None}
         slots = self._slots(bb, a, st, turn)
         if follow_line:
             merged = {**(th.get("slots") or {}), **slots}
@@ -686,7 +695,10 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            im = self.rules.select(bb, "interrupt", usage, turn) if not (sad or vent or honest or listening or focus) else None   # no "来单了" in the middle of heartbreak
+            held = [n for n, v in (("sad", sad), ("vent", vent), ("honest", honest), ("listening", listening), ("focus", focus)) if v]
+            im = self.rules.select(bb, "interrupt", usage, turn) if not held else None   # no "来单了" in the middle of heartbreak
+            if tr is not None:
+                tr["interrupt"] = {"held_by": held, **(self.rules.explain(bb, "interrupt", usage, turn, top=3, near=0) if not held else {})}
             if im:
                 itext = self.grammar.realize(im.rule.id, im.rule.say, slots, turn)
                 if itext:
@@ -696,6 +708,11 @@ class ChatEngine:
                     parts.insert(0, itext)
                     interrupt_id = im.rule.id
         append_id = None
+        if tr is not None and rule:
+            gate = [n for n, v in (("silent", rule.silent), ("rule.no_append", rule.no_append), ("rule.expect", bool(rule.expect)),
+                                   ("interrupted", bool(interrupt_id)), ("sad", sad), ("vent", vent), ("crush", crush),
+                                   ("honest", honest), ("ood+focus", rule.id.startswith("ood_") and focus)) if v]
+            tr["append"] = {"closed_by": gate}
         if (rule and not rule.silent and not rule.no_append and not rule.expect and not interrupt_id and not sad and not vent and not crush and not honest
                 and not (rule.id.startswith("ood_") and focus)):
             ex = [rule.group] if rule.group else []
@@ -715,6 +732,10 @@ class ChatEngine:
                     ex.append("callback")            # never \"对了你之前说的…\" while they are telling you about something new
                     ex += ["aside", "agenda", "progress", "body", "dawn"]     # M16: and no aside about her own day while they tell something
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex, only_groups=only)   # M14/M15: quiet while they talk
+            if tr is not None:
+                tr["append"].update({"mode": ("focus" if focus else "engaged" if (a.is_question or substantive) else "listening" if listening else "open"),
+                                     "only": list(only) if only is not None else None, "exclude": sorted(set(ex)), "no_cb": bool(no_cb),
+                                     **self.rules.explain(bb, "append", usage, turn, exclude_groups=ex, only_groups=only, top=4, near=2)})
             if am:
                 atext = self.grammar.realize(am.rule.id, am.rule.say, slots, turn)
                 if atext:
@@ -775,8 +796,54 @@ class ChatEngine:
         self.storage.log_turn(sid, turn, "user", text, meta={"act": a.speech_act, "sent": a.sentiment})
         self.storage.log_turn(sid, turn, "bot", "||".join(m.text for m in msgs) or "(silent)", rule_id,
                               meta={"append": append_id, "interrupt": interrupt_id})
-        return Reply(msgs, silent=silent, rule_id=rule_id, append_id=append_id, interrupt_id=interrupt_id, analysis=a, debug={
+        debug = {
             "score": match.score if match else 0, "runners_up": match.runners_up if match else [],
             "patience": round(bb.get("self.patience", 0), 2), "trust": round(bb.get("self.trust", 0), 2),
             "mood": round(bb.get("self.mood", 0), 2), "obsession": bb.get("self.obsession"),
-            "fired": bb.get("agenda.fired")})
+            "fired": bb.get("agenda.fired")}
+        if tr is not None:
+            debug["trace"] = self._finish_trace(tr, sid, turn, text, a, bb, before, st, rule, match, append_id, interrupt_id, msgs, slots,
+                                                {"focus": focus, "telling": telling, "listening": listening, "vent": vent, "trouble": trouble,
+                                                 "sad": sad, "honest": honest, "crush": crush, "hurting": hurting, "gentle": gentle,
+                                                 "fu_kind": fu_kind, "fu_hit": hit, "same_topic": same_topic, "fragment": fragment,
+                                                 "deictic": deictic, "thread_age": t_age, "thread_rule": th.get("rule", "")})
+        return Reply(msgs, silent=silent, rule_id=rule_id, append_id=append_id, interrupt_id=interrupt_id, analysis=a, debug=debug)
+
+    def _finish_trace(self, tr, sid, turn, text, a, bb, before, st, rule, match, append_id, interrupt_id, msgs, slots, ctx) -> Dict[str, Any]:
+        """M17: assemble the per-turn trace (what she understood, which state she was in, which rules competed, what changed)."""
+        after = bb.snapshot()
+        delta = {}
+        for k, v in after.items():
+            o = before.get(k)
+            if o != v and not (isinstance(v, float) and isinstance(o, (int, float)) and abs(v - o) < 0.005):
+                if k.startswith(("conv.turn", "time.", "conv.prev_", "thread.", "conv.has_prev")) or k in (
+                        "conv.last_act", "life.last_min", "life.battery", "life.hunger", "self.energy", "conv.fresh_open"):
+                    continue
+                if o is None and v in (False, 0, 0.0, "", "none"):
+                    continue
+                delta[k] = [o, v] if isinstance(v, (str, int, float, bool)) or v is None else "…"
+        tr.update({
+            "kind": "turn", "sid": sid, "turn": turn, "user": text,
+            "nlu": {"act": a.speech_act, "sent": a.sentiment, "valence": round(a.valence, 2), "topics": list(a.topics),
+                    "entities": [e.text for e in a.entities], "ood": a.ood, "question": a.is_question, "len": a.length,
+                    "flags": {k: v for k, v in a.flags.items() if v}},
+            "ctx": {**ctx, "expect_in": bb.get("conv.expect"), "prev_topics": bb.get("conv.prev_topics"),
+                    "prev_age": bb.get("conv.prev_age"), "stage": bb.get("conv.stage"),
+                    "she_asked_prev": before.get("conv.she_asked")},
+            "main_pick": {"id": rule.id if rule else "_safety", "score": round(match.score, 2) if match else 0,
+                          "group": rule.group if rule else None, "expect": rule.expect if rule else None,
+                          "source": rule.source if rule else None},
+            "append_id": append_id, "interrupt_id": interrupt_id,
+            "slots": {k: v for k, v in slots.items() if k in ("entity", "echo", "like_obj", "follow_line", "callback_entity", "doing", "user_pname")},
+            "bubbles": [{"kind": m.kind, "text": m.text, "delay_ms": m.delay_ms, "typing_ms": m.typing_ms,
+                         **({"quote": m.quote} if m.quote else {}), **({"hesitate_ms": m.hesitate_ms} if m.hesitate_ms else {})} for m in msgs],
+            "state": {"patience": round(bb.get("self.patience", 0), 2), "trust": round(bb.get("self.trust", 0), 2),
+                      "mood": round(bb.get("self.mood", 0), 2), "energy": round(bb.get("self.energy", 0), 2),
+                      "battery": bb.get("life.battery"), "hunger": round(float(bb.get("life.hunger", 0)), 2)},
+            "state_delta": delta,
+            "next_expect": st.get("expect"),
+        })
+        self.last_trace[sid] = tr
+        if self.trace_sink:
+            self.trace_sink(tr)
+        return tr

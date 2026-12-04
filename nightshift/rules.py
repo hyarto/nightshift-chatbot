@@ -64,6 +64,10 @@ class Criterion:
             return False
         return _TESTS[self.op](v, self.arg)
 
+    def __str__(self) -> str:
+        arg = list(self.arg) if isinstance(self.arg, tuple) else self.arg
+        return f"{self.key} {self.op} {arg!r}"
+
 
 def parse_criteria(when: Optional[Dict[str, Any]], where: str = "") -> List[Criterion]:
     out: List[Criterion] = []
@@ -124,6 +128,10 @@ class Rule:
 
     def matches(self, bb: Blackboard) -> bool:
         return matches(self.when, bb)
+
+    def failing(self, bb: Blackboard) -> List[str]:
+        """Debug: the criteria that do NOT hold, as ``"user.topic eq 'pet'  (was 'none')"`` strings."""
+        return [f"{c}  (was {bb.get(c.key)!r})" for c in self.when if not c.test(bb)]
 
 
 _ALLOWED = {f for f in Rule.__dataclass_fields__} | {"when"}
@@ -216,3 +224,57 @@ class RuleEngine:
         ties = [r for r in ranked if (r.specificity, r.priority) == (top.specificity, top.priority)]
         pick = self.rng.choice(ties)
         return Match(pick, pick.specificity, [r.id for r in ranked if r is not pick][:4])
+
+    # ------------------------------------------------------------ debug / trace (never touches the rng)
+    def block_reason(self, r: Rule, usage: UsageState, turn: int) -> Optional[str]:
+        if r.once and r.id in usage.count:
+            return "once(used)"
+        last = usage.last.get(r.id)
+        if r.cooldown and last is not None and turn - last <= r.cooldown:
+            return f"cooldown({turn - last}/{r.cooldown})"
+        if r.group and r.group_cooldown:
+            g = usage.last.get(f"g:{r.group}")
+            if g is not None and turn - g <= r.group_cooldown:
+                return f"group_cooldown({r.group},{turn - g}/{r.group_cooldown})"
+        return None
+
+    def explain(self, bb: Blackboard, channel: str, usage: UsageState, turn: int,
+                exclude_groups: Iterable[str] = (), only_groups: Optional[Iterable[str]] = None,
+                top: int = 6, near: int = 4) -> Dict[str, Any]:
+        """Why did (or didn't) a rule win? Pure function of blackboard + usage: it never rolls ``chance`` dice, so
+        calling it can not change a seeded conversation.
+
+        * ``cands``   - rules whose criteria hold, best first: ``[id, score, group, flags]`` (flags: chance<1, ...)
+        * ``blocked`` - criteria hold but cooldown / once / group-cooldown / excluded group / only_groups said no
+        * ``near``    - rules that failed by exactly one criterion (the usual \"why did X not fire\" suspects)
+        """
+        ex = set(exclude_groups)
+        only = None if only_groups is None else set(only_groups)
+        cands, blocked, nears = [], [], []
+        for r in self.rules:
+            if r.channel != channel:
+                continue
+            bad = [c for c in r.when if not c.test(bb)]
+            if bad:
+                if len(bad) == 1 and r.when and len(r.when) > 1:
+                    nears.append((len(r.when), r.specificity, r.id, f"{bad[0]} (was {bb.get(bad[0].key)!r})"))
+                continue
+            why = None
+            if r.group and r.group in ex:
+                why = f"excluded_group({r.group})"
+            elif only is not None and r.group not in only:
+                why = f"not_in_only_groups({r.group})"
+            else:
+                why = self.block_reason(r, usage, turn)
+            if why:
+                blocked.append([r.id, round(r.specificity, 2), why])
+                continue
+            flags = f"chance={r.chance}" if r.chance < 1.0 else ""
+            cands.append((r.specificity, r.priority, r.id, r.group, flags))
+        cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        nears.sort(reverse=True)
+        return {"channel": channel,
+                "cands": [[i, round(sp, 2), g, f] for sp, _, i, g, f in cands[:top]],
+                "n_cands": len(cands),
+                "blocked": sorted(blocked, key=lambda x: -x[1])[:top],
+                "near": [[i, round(sp, 2), c] for _n, sp, i, c in nears[:near]]}

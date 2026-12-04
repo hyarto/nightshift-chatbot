@@ -71,7 +71,9 @@ def _read_line(engine: ChatEngine, sid: str, args, idle_clock: float):
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="nightshift", description="hyato(兼职打工人) - 规则驱动的拟真对话程序")
     ap.add_argument("--fast", action="store_true", help="不模拟打字延迟")
-    ap.add_argument("--debug", action="store_true", help="显示命中的规则和内部状态")
+    ap.add_argument("--debug", nargs="?", const=1, type=int, default=0, metavar="LEVEL",
+                    help="每轮显示 trace: 1=理解+语境+命中规则(默认), 2=再加候选规则/被挡原因/状态变化")
+    ap.add_argument("--trace", default=None, metavar="FILE", help="把每轮完整 trace 以 JSONL 写入文件 (可与 --debug 同用)")
     ap.add_argument("--db", default="nightshift.sqlite", help="SQLite 文件路径 (默认 nightshift.sqlite, ':memory:' 为不落盘)")
     ap.add_argument("--session", default=None, help="会话 ID (默认新建)")
     ap.add_argument("--pack", default=None, help="自定义数据包目录")
@@ -84,6 +86,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
 
     engine = ChatEngine(args.pack, db_path=args.db, seed=args.seed, realtime=args.realtime)
+    trace_fh = None
+    if args.debug or args.trace:
+        engine.trace = True
+        if args.trace:
+            import json
+            trace_fh = open(args.trace, "a", encoding="utf-8")
+            engine.trace_sink = lambda rec: (trace_fh.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n"), trace_fh.flush())
     sid = args.session or uuid.uuid4().hex[:8]
     lines = open(args.script, encoding="utf-8").read().splitlines() if args.script else None
 
@@ -142,7 +151,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         render(r, args.fast)
         idle_clock = time.time()
         if args.debug:
-            d = r.debug
-            print(f"   [rule={r.rule_id} +{r.append_id} ~{r.interrupt_id} act={r.analysis.speech_act} sent={r.analysis.sentiment} "
-                  f"ood={r.analysis.ood} patience={d['patience']} trust={d['trust']} mood={d['mood']} obs={d['obsession']}]")
+            tr = r.debug.get("trace")
+            if tr:
+                from .trace import lint, render_turn
+                lint([tr])
+                print("\n".join(l for l in render_turn(tr, args.debug).splitlines()[2:]))
+            else:
+                d = r.debug
+                print(f"   [rule={r.rule_id} +{r.append_id} ~{r.interrupt_id} act={r.analysis.speech_act} sent={r.analysis.sentiment} "
+                      f"ood={r.analysis.ood} patience={d['patience']} trust={d['trust']} mood={d['mood']} obs={d['obsession']}]")
+    if trace_fh:
+        trace_fh.close()
     return 0

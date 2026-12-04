@@ -260,3 +260,13 @@
 - [ ] `ask_*` 类规则补 `follow:`(目前 M16 覆盖: 看电影类型/音乐/怕黑/小时候怕什么/想不想养/过去工作)
 - [ ] 回调(callback)在用户提问后仍会追加(“话说你前面提的加班…”),可按“最近一次回调距今轮数”再限频
 - [ ] 展示页/客户端渲染 `hesitate_ms` / sticker / away_return / recall / 已读不回
+
+## M17 调试/追踪工具 + 连贯性专项(第十轮) —— 进行中
+起因: 用户要求“先完善 debug 和 trace 工具,然后多测;重点测试并修复角色对话不连贯、容易切话题;边测边改,并添加更多让她像真人的设计”。
+- [x] M17.1 **trace 基础设施**: `engine.trace=True` → `reply.debug["trace"]`(NLU/语境状态/主规则候选+被挡原因+差一条件/追加&打断的门控/状态变化/气泡时序); `rules.explain()` 纯函数(不消耗 rng,开关 trace 不改变种子对话)
+- [x] M17.1 `nightshift/trace.py`: `play()` 脚本回放 / `render_turn()` / `lint()` 连贯性检测 / `why()`; CLI `--debug [1|2]` `--trace FILE.jsonl`; `tools trace|lint|why`
+- [ ] M17.2 lint 基线: 28 个旧脚本 × 多种子的 finding 数,逐类分析(哪些是真问题 / 哪些是 lint 误报)
+- [ ] M17.3 新增长链路连贯性脚本(r29+): 同一话题 8-12 轮连续追问 / 倾诉后换话题 / 用户短答 / 被打断后恢复 …
+- [ ] M17.4 逐个修复(YAML/XML 优先),每修一类补回归测试
+- [ ] M17.5 新拟真设计(见下想法)
+- [ ] M17.6 README / AGENTS 沉淀

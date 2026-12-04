@@ -4,6 +4,15 @@
         Replays a mixed corpus through the engine and lists rules that never fired,
         so dead / shadowed rules in the YAML are easy to spot.
 
+    python -m nightshift.tools trace SCRIPT [--seed N] [--level 0|1|2] [--jsonl out.jsonl] [--flagged]
+        Replay a review script with the full per-turn trace (NLU, conversation-state flags, competing rules, gating, deltas).
+
+    python -m nightshift.tools lint [SCRIPT...] [--seeds 1,2,3] [--quiet] [--fail-over N]
+        Coherence lint (topic jumps / shallow answers / unbound follow-ups / repeats) over tests/scripts/*.txt.
+
+    python -m nightshift.tools why SCRIPT TURN RULE_ID
+        Why did RULE_ID not win on that turn? (failing criteria, cooldown, group gating)
+
     python -m nightshift.tools repeats [--pack DIR] [--turns N] [--sessions K]
         Long conversations (N turns each, K seeds): which exact bubbles / rules come back too often?
         (the \"口头禅过拟合\" detector; nightshift/tests use repeat_stats() with thresholds)
@@ -104,6 +113,75 @@ def repeats(pack=None, turns: int = 60, sessions: int = 6) -> int:
     return 0
 
 
+def _scripts(paths):
+    import glob
+    import pathlib
+    files = []
+    for p in paths or [str(pathlib.Path(__file__).resolve().parent.parent / "tests" / "scripts" / "*.txt")]:
+        files += sorted(glob.glob(p)) or [p]
+    return files
+
+
+def run_script(path: str, seed: int = 5, pack=None):
+    """Replay one review script with tracing on; returns (engine, records) with lint findings attached."""
+    from . import trace as T
+    eng = ChatEngine(pack, seed=seed)
+    recs = T.play(eng, open(path, encoding="utf-8").read().splitlines(), sid="t")
+    T.lint(recs)
+    return eng, recs
+
+
+def trace_cmd(path: str, seed: int, level: int, out_jsonl, pack=None, only_flagged: bool = False) -> int:
+    from . import trace as T
+    eng, recs = run_script(path, seed, pack)
+    for r in recs:
+        if only_flagged and not r.get("findings"):
+            continue
+        print(T.render_turn(r, level)); print()
+    if out_jsonl:
+        T.dump_jsonl(recs, out_jsonl)
+        print(f"[trace -> {out_jsonl}: {len(recs)} records]")
+    print("findings:", dict(T.summarize([f for r in recs for f in r.get("findings", [])])) or "none")
+    return 0
+
+
+def lint_cmd(paths, seeds, pack=None, verbose: bool = True, fail_over=None) -> int:
+    """Coherence lint across review scripts x seeds. Prints a per-code table, worst scripts and (verbose) every finding."""
+    from . import trace as T
+    total, per_script, all_f = Counter(), Counter(), []
+    turns = 0
+    for path in _scripts(paths):
+        for sd in seeds:
+            _, recs = run_script(path, sd, pack)
+            fs = [dict(f, script=path.split("/")[-1], seed=sd) for r in recs for f in r.get("findings", [])]
+            turns += sum(1 for r in recs if r.get("kind") in ("turn", "burst"))
+            total.update(f["code"] for f in fs)
+            per_script[path.split("/")[-1]] += len(fs)
+            all_f += fs
+    print(f"{turns} turns linted, {sum(total.values())} findings ({sum(total.values()) / max(1, turns) * 100:.1f} per 100 turns)")
+    for code, n in total.most_common():
+        print(f"  {code:26s} {n}")
+    print("worst scripts:", ", ".join(f"{k}:{v}" for k, v in per_script.most_common(6)))
+    if verbose:
+        for f in all_f:
+            print(f"  [{f['script']} s{f['seed']} T{f['turn']}] {f['code']}: 「{f['user'][:22]}」 {f['msg']}")
+    if fail_over is not None and sum(total.values()) > fail_over:
+        return 1
+    return 0
+
+
+def why_cmd(path: str, turn: int, rule_id: str, seed: int, pack=None) -> int:
+    from . import trace as T
+    eng, recs = run_script(path, seed, pack)
+    rec = next((r for r in recs if r.get("turn") == turn and "bb" in r), None)
+    if rec is None:
+        print(f"no traced turn {turn} in {path}")
+        return 1
+    print(T.render_turn(rec, 2)); print()
+    print(T.why(rec, rule_id, eng))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="nightshift.tools")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -111,7 +189,21 @@ def main(argv=None) -> int:
     c.add_argument("--pack"); c.add_argument("--turns", type=int, default=4000)
     r = sub.add_parser("repeats")
     r.add_argument("--pack"); r.add_argument("--turns", type=int, default=60); r.add_argument("--sessions", type=int, default=6)
+    t = sub.add_parser("trace", help="replay a script with the full per-turn trace")
+    t.add_argument("script"); t.add_argument("--seed", type=int, default=5); t.add_argument("--level", type=int, default=2)
+    t.add_argument("--jsonl"); t.add_argument("--pack"); t.add_argument("--flagged", action="store_true", help="only turns with lint findings")
+    li = sub.add_parser("lint", help="coherence lint over review scripts (topic jumps, shallow answers, unbound follow-ups...)")
+    li.add_argument("scripts", nargs="*"); li.add_argument("--seeds", default="5"); li.add_argument("--pack")
+    li.add_argument("--quiet", action="store_true"); li.add_argument("--fail-over", type=int, default=None)
+    w = sub.add_parser("why", help="why did rule X not fire on turn N of a script?")
+    w.add_argument("script"); w.add_argument("turn", type=int); w.add_argument("rule"); w.add_argument("--seed", type=int, default=5); w.add_argument("--pack")
     a = ap.parse_args(argv)
+    if a.cmd == "trace":
+        return trace_cmd(a.script, a.seed, a.level, a.jsonl, a.pack, a.flagged)
+    if a.cmd == "lint":
+        return lint_cmd(a.scripts, [int(x) for x in a.seeds.split(",")], a.pack, not a.quiet, a.fail_over)
+    if a.cmd == "why":
+        return why_cmd(a.script, a.turn, a.rule, a.seed, a.pack)
     if a.cmd == "repeats":
         return repeats(a.pack, a.turns, a.sessions)
     return coverage(a.pack, a.turns)

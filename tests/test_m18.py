@@ -60,3 +60,34 @@ def test_implicit_comment_routes_to_m18_rule():
     e.opening("s")
     r = e.respond("s", "那岂不是很辛苦")
     assert r.rule_id.startswith("m18_react"), r.rule_id
+
+
+# ------------------------------------------------------------------ probes: implicit forms after "今天跑了一天外卖"
+CTX = ["你在干嘛", "今天跑了一天外卖"]
+
+
+@pytest.mark.parametrize("probe,prefix", [
+    ("谁不是呢", "m18_agree"), ("可不是嘛", "m18_agree"),
+    ("至于吗", "m18_doubt_excess"), ("有这么夸张吗", "m18_doubt_excess"),
+    ("不是吧", "m18_doubt_real"), ("你确定", "m18_doubt_real"), ("你认真的", "m18_doubt_real"), ("你是认真的吗", "m18_doubt_real"),
+    ("不然呢", "m18_doubt_shrug"),
+    ("多久了", "m18_ellip_howlong"), ("在哪", "m18_ellip_where"), ("哪家", "m18_ellip_which"),
+    ("你不累吗", "m18_neg_q_tired"), ("你不怕吗", "m18_neg_q_fear"),
+    ("那咋整", "th_"),
+])
+def test_implicit_probes(probe, prefix):
+    for seed in (1, 2, 3):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        e.opening("s")
+        for c in CTX:
+            e.respond("s", c)
+        r = e.respond("s", probe)
+        assert r.rule_id.startswith(prefix), (seed, probe, r.rule_id)
+        assert "你是在问我刚才说的那个吗" not in " ".join(m.text for m in r.messages)
+
+
+def test_family_is_not_you_silent():
+    out = _chat(["我先去忙了", "好吧 那你家人呢"])
+    assert "不是不理你" not in out[1][0]
+    assert out[1][1].rule_id != "you_silent_reply"

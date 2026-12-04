@@ -16,7 +16,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-LABELS = ("react", "why", "more", "check", "tell", "back", "other")
+LABELS = ("react", "why", "more", "check", "doubt", "agree", "ellip", "tell", "back", "other")
 _STRIP = re.compile(r"[\s，。！、；：,.!;:~～…\-—'\"“”‘’（）()\[\]【】]+")
 _DATA = Path(__file__).parent / "data" / "func_train.tsv"
 

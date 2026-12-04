@@ -172,3 +172,115 @@ rules:
       - "然后呢，你接着说"
       - "真的假的，说来听听"
       - "嗯，你说你说，我听着"
+
+  # ------------------------------------------------------------ pushback / disbelief / rhetorical: "至于吗 / 你确定 / 不然呢 / 有这么夸张吗"
+  - id: m18_doubt_real
+    when: { user.fu: doubt, user.implicit: true, user.text: { regex: "不是吧|不会吧|真的假|你确定|认真|骗|逗我|开玩笑|不可能|怎么可能|自己信|是这样吗|真有这事|你没" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "真的，我骗你干嘛"
+      - "真的啊，我自己说出来都觉得有点离谱"
+      - "确定，亲身经历，哪有假的"
+      - "不骗你，不信你去问问做这行的"
+  - id: m18_doubt_excess
+    when: { user.fu: doubt, user.implicit: true, user.text: { regex: "至于|夸张|严重|必要|那么难|那么惨|那么好|奇怪|合理|正常" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "也不是多严重，就是攒到一起会烦"
+      - "可能是我小题大做吧，但当时真的挺烦的"
+      - "没那么夸张啦，可能我说着说着放大了点"
+      - "至于不至于我也说不准，反正当时就是那种感觉"
+  - id: m18_doubt_shrug
+    when: { user.fu: doubt, user.implicit: true, user.text: { regex: "不然|难道不是|还能怎|那又|所以呢|就这样|然后就" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "也是，好像也没别的办法"
+      - "倒也是，哈哈"
+      - "对啊，不然还能怎么办"
+      - "所以也没什么啦，就是随口跟你说说"
+  - id: m18_doubt_generic
+    when: { user.fu: doubt, user.implicit: true }
+    bonus: 2.9
+    no_append: true
+    say:
+      - "真的啦，没骗你"
+      - "是这样，我也觉得有点难以置信"
+      - "嗯…你可以不信，但就是这么回事"
+
+  # ------------------------------------------------------------ solidarity: "谁不是呢 / 可不是嘛 / 就是说啊"
+  - id: m18_agree
+    when: { user.fu: agree, user.implicit: true }
+    bonus: 3.6
+    no_append: true
+    say:
+      - "是吧，谁都不容易"
+      - "对啊，所以才想有人说说话"
+      - "就是啊，哪有真轻松的活法"
+      - "哈哈对，大家都一样"
+
+  # ------------------------------------------------------------ elliptic wh about her last statement: "多久了 / 在哪 / 哪家 / 几点"
+  - id: m18_ellip_howlong
+    when: { user.fu: ellip, user.implicit: true, user.text: { regex: "多久|多长时间|做了多久|干了多久|多少年|几年" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "有大半年了吧"
+      - "断断续续一年多了"
+      - "挺久了，具体记不清了"
+  - id: m18_ellip_where
+    when: { user.fu: ellip, user.implicit: true, user.text: { regex: "在哪|哪里|哪儿|哪个区|哪个城市|哪边" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "就在附近这一片，说了你也不一定知道"
+      - "离住的地方不远，坐地铁十几分钟"
+  - id: m18_ellip_which
+    when: { user.fu: ellip, user.implicit: true, user.text: { regex: "哪家|哪个|哪种|哪一个|什么平台|什么公司|什么样|什么活|平台|公司" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "就一个很普通的，说了你也不一定听过"
+      - "没什么特别的，就是常见的那种"
+      - "哪个有活接哪个，不挑"
+  - id: m18_ellip_when
+    when: { user.fu: ellip, user.implicit: true, user.text: { regex: "几点|什么时候|啥时候|哪天|哪一年|几次|多少次" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "不一定，看当时"
+      - "记不太清了，反正有一阵了"
+  - id: m18_ellip_who
+    when: { user.fu: ellip, user.implicit: true, user.text: { regex: "谁" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "就一个认识的人，你不认识的"
+      - "说了你也不认识，一个熟人"
+  - id: m18_ellip_generic
+    when: { user.fu: ellip, user.implicit: true }
+    bonus: 2.9
+    no_append: true
+    say:
+      - "就那样吧，也说不太清"
+      - "没细算过，大概吧"
+
+  # ------------------------------------------------------------ "你不累吗 / 你不怕吗": negative yes/no about HER feeling (lexicon would read 累 as sleep talk)
+  - id: m18_neg_q_tired
+    when: { user.text: { regex: "^(那|所以)?你(难道|就)?不(累|困|烦|难受|无聊|辛苦)(吗|么|啊|吗\\?)" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "累啊，怎么不累，但累也得接着干"
+      - "累是累，但习惯了，不干房租谁交"
+      - "当然累，只是没得选，哈哈"
+  - id: m18_neg_q_fear
+    when: { user.text: { regex: "^(那|所以)?你(难道|就)?不(怕|担心|害怕|慌|焦虑|想放弃|想家)(吗|么|啊)" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "怕啊，怎么不怕，可怕也得过，不然怎么办"
+      - "慌是慌，不过慌多了也就麻木了，哈哈"
+      - "有时候半夜会，白天忙起来就顾不上了"

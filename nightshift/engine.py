@@ -44,16 +44,16 @@ _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
 _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
             "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try",
-            "fu_how": "how", "fu_feel": "feel", "fu_check": "check"}
+            "fu_how": "how", "fu_feel": "feel", "fu_check": "check", "fu_doubt": "doubt", "fu_agree": "agree", "fu_ellip": "ellip"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
 
 
 # M18: ML-suggested utterance function -> the follow-up topic the thread machinery already understands
-_ML_TOPIC = {"react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check"}
+_ML_TOPIC = {"react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check", "doubt": "fu_doubt", "agree": "fu_agree", "ellip": "fu_ellip"}
 _WHAT_HAPPENED = re.compile(r"怎么回事|咋回事|啥情况|什么情况|怎么了|咋了|怎么啦|咋啦|发生(了)?什么|出(了)?(什么|啥)事|怎么个情况|怎么说")
-_ML_MIN_P = {"react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62}
+_ML_MIN_P = {"react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
 _ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice")
 _SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
@@ -415,11 +415,13 @@ class ChatEngine:
         questions/comments about her ("那岂不是很辛苦" / "怎么就歇菜了" / "你是不是又没吃饭"), add the follow-up topic the
         thread machinery handles.  Never touches utterances the lexicon already understands (topics / reflex)."""
         a.flags["lex_ood"] = a.ood
+        self._ml = ("none", 0.0)
         if a.flags.get("empty") or a.length > 18 or a.length == 0:
             return "none", 0.0, False
         if _REFLEX.match(a.text.strip()) or _LEAD_REFLEX.match(a.text.strip()):
             return "none", 0.0, False
         label, p, _ = ml.shared().predict(a.text)
+        self._ml = (label, p)
         if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label]:
             return label, p, False
         if label == "react":
@@ -433,7 +435,7 @@ class ChatEngine:
         a.topics.append(_ML_TOPIC[label])
         a.flags["lex_ood"] = a.ood                   # the lexicon alone could not place it (th_yn_elliptic still wants that)
         a.ood = False
-        if label in ("why", "more", "check"):
+        if label in ("why", "more", "check", "doubt", "ellip"):
             a.is_question = True
             if a.speech_act in ("ood", "chitchat", "ack", "share"):
                 a.speech_act = "question"
@@ -734,6 +736,24 @@ class ChatEngine:
         # 4. rule selection (main channel, then optional append channel)
         touched = []
         match = self.rules.select(bb, "main", usage, turn)
+        if match and match.rule.id == "catchall" and not implicit:
+            # M18 safety net: a lexicon topic matched but no rule can answer it ("是认真的吗" = anec_more) -> let a confident ML reading take over
+            lab, lp = self._ml
+            if (lab in _ML_TOPIC and lp >= _ML_MIN_P[lab] + 0.1 and a.length <= 18 and a.speech_act not in _ML_SKIP_ACTS
+                    and not a.flags.get("reflex") and not (lab == "react" and a.text.startswith("我"))):
+                if lab == "why" and _WHAT_HAPPENED.search(a.text):
+                    lab = "more"
+                tp = _ML_TOPIC[lab]
+                a.topics.append(tp)
+                a.ood = False
+                if lab in ("why", "more", "check", "doubt", "ellip"):
+                    a.is_question = True
+                bb.update({"user.topics": list(a.topics), "user.ood": False, "user.is_question": a.is_question,
+                           "user.fu": _FU_KIND.get(tp, "none"), "user.implicit": True, "user.func": lab})
+                m2 = self.rules.select(bb, "main", usage, turn)
+                if m2 and m2.rule.id != "catchall":
+                    match = m2
+                    implicit = True
         rule = match.rule if match else None
         rule_id = rule.id if rule else "_safety"
         if tr is not None:

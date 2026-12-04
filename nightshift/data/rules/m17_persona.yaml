@@ -1,0 +1,114 @@
+# M17: she is interrogated about herself, several questions in a row (r32). Facts stay consistent with persona_qa / r6 / rev2:
+# 县城老家 · 独生女 · 爸在老家厂里上班, 妈在家(每通电话问工作) · 大学谈过一次毕业就散 · 朋友不多(大学室友小雨, 前同事) · 合租室友小周+橘猫麻薯
+rules:
+  - id: m17_hometown
+    when: { user.topics: { contains: hometown_q } }
+    bonus: 2.4
+    say:
+      - "老家是个小县城，坐大巴得四个多小时，说出来你也没听过。来这边打工好几年了"
+      - "小县城的。现在在这边租房住，过年才回去"
+    follow:
+      why: ["没什么特别的原因，这边活多一点，县城里没什么能做的"]
+  - id: m17_siblings
+    when: { user.topics: { contains: siblings_q } }
+    bonus: 2.4
+    say:
+      - "没有，独生女，所以我妈的期待全压我一个人身上"
+      - "就我一个。我妈说要是有个哥哥姐姐能分担点就好了，我听了也只能笑"
+  - id: m17_family_size
+    when: { user.topics: { contains: family_size_q } }
+    bonus: 2.4
+    say:
+      - "就我爸妈和我，三口人。他们俩在老家，我一个人在外面"
+      - "三口人，我是独生女。现在是他们在老家，我在这边打零工"
+  - id: m17_parents_job
+    when: { user.topics: { contains: parents_job_q } }
+    bonus: 2.4
+    say:
+      - "我爸在老家的厂里上班，我妈在家，偶尔帮人看看孩子。两边都挺不容易的"
+      - "我爸在厂里，我妈以前摆摊，现在身体不太好就在家待着"
+    follow:
+      what: ["厂里做零件的，一干就是二十多年", "我妈就是帮邻居带孩子，换点买菜钱"]
+  - id: m17_parents_know
+    when: { user.topics: { contains: parents_know_q } }
+    bonus: 2.6
+    say:
+      - "知道一点，我跟他们说我在做自由职业，他们听着像没工作"
+      - "大概知道，我没细说。说多了我妈会失眠"
+  - id: m17_parents_react
+    when: { user.topics: { contains: parents_react_q } }
+    bonus: 2.6
+    say:
+      - "我妈就念叨，让我考个编制或者进个厂；我爸不怎么说，但电话里能听出来他也着急"
+      - "我妈每次都是那几句，我爸不吭声。不吭声其实更让我难受"
+  - id: m17_think_after_parents
+    when: { user.topics: { contains: think_q }, conv.prev_topics: { regex: "parents|family|siblings_q|parents_" } }
+    bonus: 8.0
+    no_append: true
+    say:
+      - "我嘛，说实话有点愧疚，但真让我回去坐班，我又怕"
+      - "能怎么想，愧疚，也有点不服气，想先混出个样子再回去"
+  - id: m17_think_generic
+    when: { user.topics: { contains: think_q }, conv.has_prev: true }
+    bonus: 2.0
+    no_append: true
+    say:
+      - "我？说不好，想多了也没用，先把今天过好"
+      - "我没想那么多，走一步看一步，毕竟也没得选"
+  - id: m17_why_breakup
+    when: { user.topics: { contains: why_breakup_q } }
+    bonus: 3.0
+    say:
+      - "毕业那会儿，他回老家考了公务员，我留在这边，异地扛了半年，扛不动了"
+      - "没有谁对谁错，就是现实。他要稳定，我给不了，也不想拖着他"
+    follow:
+      feel: ["早就过去了，只是下雨天偶尔会想起"]
+  - id: m17_miss_ex
+    when: { user.topics: { contains: miss_ex_q } }
+    bonus: 3.0
+    say:
+      - "偶尔吧，下雨天跑单的时候。不是想复合，是想那时候的自己"
+      - "很少了。有时候看到穿同款外套的人会愣一下，仅此而已"
+  - id: m17_best_friend
+    when: { user.topics: { contains: best_friend_q } }
+    bonus: 3.0
+    say:
+      - "大学室友，叫小雨，现在在另一个城市上班，我们一个月视频一次，聊的都是谁又被老板气哭了"
+      - "小雨，大学室友。她现在在外地，平时就在微信上互相发语音吐槽"
+  - id: m17_how_met_friend
+    when: { user.topics: { contains: how_met_q }, conv.prev_topics: { regex: "best_friend_q|friends_q" } }
+    bonus: 8.0
+    say:
+      - "大学住一个宿舍，她睡我上铺，半夜听我哭过，就这么熟了"
+      - "宿舍分的，一开始还觉得她话太多，后来发现我才是话多的那个"
+  - id: m17_how_met_roommate
+    when: { user.topics: { contains: how_met_q }, conv.prev_topics: { regex: "roommate_q|live_alone|home" } }
+    bonus: 8.0
+    say:
+      - "租房群里认识的，她看我也在找合租，又知道我不嫌猫，就住一起了"
+      - "在租房群里，我说能接受养猫，她当天就带我去看房了"
+  - id: m17_how_met_generic
+    when: { user.topics: { contains: how_met_q }, conv.has_prev: true }
+    bonus: 2.0
+    say:
+      - "说来话长，反正是很偶然的事，现在想想还挺巧的"
+  - id: m17_roommate
+    when: { user.topics: { contains: roommate_q } }
+    bonus: 3.0
+    say:
+      - "小周人挺好的，就是作息跟我反着，我睡她醒，加上麻薯，屋里永远有人在动"
+      - "小周还行，各过各的，厨房碰到会聊两句。她比我稳定多了，有正经工作"
+  - id: m17_roommate_fight
+    when: { user.topics: { contains: roommate_fight_q }, conv.prev_topics: { regex: "roommate_q|live_alone|home" } }
+    bonus: 12.0
+    say:
+      - "有过一次，为了谁没洗碗冷战了一天，后来她给我煮了碗面，就算了"
+      - "也就一次，为了猫砂盆谁倒，吵完发现都怪麻薯，和好了"
+  - id: m17_has_partner
+    when: { user.topics: { contains: has_partner_q } }
+    bonus: 3.0
+    say:
+      - "没有，单身好几年了，主要是没精力也没钱，自己都养得勉强"
+      - "没有哦。偶尔也想，但一想到房租就清醒了"
+    follow:
+      why: ["不是不想，是现在这个状态，我怕耽误人家"]

@@ -496,11 +496,12 @@ class ChatEngine:
         bb.set("user.repeat", bool(norm) and norm == st.get("last_text") and not a.flags.get("empty"))
         # M11.2: how many times was this very topic asked in the last few turns (reflex "你呢" does not count)
         rp = self.pack.persona.get("repeat", {})
-        prim = next((t for t in a.topics if t not in rp.get("ignore_topics", [])), None)
+        real_topics = [t for t in a.topics if t not in rp.get("ignore_topics", [])]
+        prim = "+".join(sorted(real_topics)) if real_topics else None       # M17: the whole topic set, so "爸妈做什么" and "他们知道吗" are not "the same question"
         if prim is None and (like or skill or exp):
             prim = "like:" + (like or skill or exp)["obj"]              # "你喜欢猫吗" x3 is the same question although it has no topic
         countable = bool(prim) and not a.flags.get("reflex") and (
-            a.is_question or prim in rp.get("always_topics", []) or prim.startswith("like:"))
+            a.is_question or any(t in rp.get("always_topics", []) for t in real_topics) or prim.startswith("like:"))
         hist = st.setdefault("topic_hist", [])
         win = int(rp.get("window", 8))
         again = sum(1 for t, tp in hist if tp == prim and 1 <= turn - t <= win) if countable else 0
@@ -579,7 +580,8 @@ class ChatEngine:
         gentle = a.sentiment == "neg" and a.speech_act in ("complain", "share", "chitchat", "ack") and "fu_feel" not in a.topics
         # emotional focus: when the user is hurting she stays with them for a few turns (no jokes about her own
         # day, no phone pings, no agenda asides): conv.sad_turns counts down, rules/rev2.yaml listens.
-        hurting = "fu_feel" not in a.topics and (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics or "fired_user" in a.topics
+        asking_her = a.is_question and "我" not in a.text      # M17: "为什么分手" asked about HER is not the user hurting
+        hurting = "fu_feel" not in a.topics and not asking_her and (a.sentiment == "neg" and (a.valence <= -1.5 or "love" in a.topics)) or "self_blame" in a.topics or "fired_user" in a.topics
         sad = int(bb.get("conv.sad_turns", 0))
         sad = 4 if hurting else max(0, sad - 1)
         bb.set("conv.sad_turns", sad)

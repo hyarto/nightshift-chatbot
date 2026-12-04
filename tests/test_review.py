@@ -20,7 +20,7 @@ def reply(engine, text, sid="s", **state):
     ("你周末一般干嘛", "m13_weekend_q"),      # M13: more specific than ask_hobby
     ("你妈催你找工作吗", "parents_pressure"),
     ("你住哪个小区", "ask_address"),
-    ("你有对象吗", "tease_"),
+    ("你有对象吗", "m17_has_partner"),
     ("你养猫吗", ("ask_cat", "ask_pet")),
     ("在吗", "zaima"),
     ("你好烦", "blamed"),

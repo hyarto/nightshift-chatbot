@@ -189,3 +189,43 @@ def test_no_interrupt_right_after_the_user_was_hurting(engine):
         for l in ["我今天被老板骂了", "就因为一个小数点", "他当着全组人的面骂的", "我真的很难受", "嗯", "其实我就是想找个人说说"]:
             r = e.respond("h", l)
             assert not r.interrupt_id, (seed, l, r.interrupt_id)
+
+
+# ------------------------------------------------------------------ r32: interrogation about herself, chained
+R32 = [
+    ("哪里人", "m17_hometown"), ("有兄弟姐妹吗", "m17_siblings"), ("你爸妈做什么的", "m17_parents_job"),
+    ("他们知道你现在干什么吗", "m17_parents_know"), ("他们怎么说", "m17_parents_react"),
+    ("你有对象吗", "m17_has_partner"), ("以前谈过吗", "love_history_reply"), ("为什么分手", "m17_why_breakup"),
+    ("还会想他吗", "m17_miss_ex"), ("最好的朋友是谁", "m17_best_friend"), ("室友人怎么样", "m17_roommate"),
+]
+
+
+@pytest.mark.parametrize("text,rule", R32)
+def test_persona_questions_have_real_answers(engine, text, rule):
+    assert engine.respond("p", text).rule_id == rule
+
+
+def test_persona_chain_is_consistent_and_never_asks_what_you_mean(engine):
+    out = []
+    for text in ["家里几口人", "有兄弟姐妹吗", "你爸妈做什么的", "他们怎么说", "那你怎么想的", "你有对象吗", "为什么分手", "还会想他吗",
+                 "最好的朋友是谁", "你们怎么认识的", "你平时住哪", "和谁一起住", "室友人怎么样", "你们吵过架吗"]:
+        r = engine.respond("q", text)
+        out.append((text, r.rule_id, _t(r)))
+        assert r.rule_id not in ("th_ood_clarify", "catchall", "_safety"), out[-1]
+        assert "没太跟上" not in _t(r) and "你指的是" not in _t(r), out[-1]
+    joined = " ".join(x[2] for x in out)
+    assert "独生" in joined and "小雨" in joined and "小周" in joined
+
+
+def test_users_question_about_her_breakup_is_not_the_user_hurting(engine):
+    engine.respond("a", "你有对象吗")
+    engine.respond("a", "为什么分手")
+    for l in ["你平时住哪", "你喜欢猫吗", "几点了", "你吃饭了吗", "你累不累", "你在干嘛"]:
+        r = engine.respond("a", l)
+        assert r.append_id != "care_checkin", l
+
+
+def test_different_questions_on_the_same_subject_are_not_flagged_as_repeats(engine):
+    engine.respond("r", "你爸妈做什么的")
+    r = engine.respond("r", "他们知道你现在干什么吗")
+    assert "刚答过" not in _t(r) and "怎么又问" not in _t(r)

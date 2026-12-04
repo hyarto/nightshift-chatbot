@@ -2,7 +2,7 @@
 rules:
   # ---------------------------------------------------------------- thread: elliptical follow-ups & remarks about her
   - id: th_yn_elliptic            # "一个人吗 / 都是吗 / 很久了吗": a yes/no about her last answer; she answers short instead of "没太跟上"
-    when: { user.ood: true, user.is_question: true, conv.focus: true, user.text: { regex: "^.{1,7}(吗|嘛)[?？]?$" } }
+    when: { user.ood: true, user.is_question: true, conv.focus: true, user.text: { regex: "^(那|是|都|一直|经常|每次|每天|平时|一个人|自己|很|挺|真的?|好久|很久|一般|通常|总是|常常|会不会|是不是)[^，。你我他她]{0,5}(吗|嘛)[?？]?$" } }
     bonus: 5.0
     no_append: true
     say:

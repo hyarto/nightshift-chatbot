@@ -174,7 +174,7 @@ def lint(records: List[Dict[str, Any]], window: int = 12) -> List[Dict[str, Any]
         if _GENERIC_RX.match(mid) and _is_content(rec) and not c.get("fu_kind"):
             add(rec, "SHALLOW_ON_CONTENT", f"{mid} on content turn (topics={n['topics']}, len={n['len']})")
         if c.get("fu_kind") and c["fu_kind"] != "none" and not c.get("fu_hit") and not mid.startswith("th_") and c.get("thread_age", 99) <= 3 \
-                and not (rec.get("rule") or "").startswith("m16_anec"):
+                and not mid.startswith(("m13_anec", "m16_anec", "m16_you_too")):
             add(rec, "FU_UNBOUND", f"follow-up '{c['fu_kind']}' answered by {mid}, not from the thread ({c.get('thread_rule')})")
         if n["question"] and (mid.startswith("ood_") or mid in ("th_ood_clarify", "catchall", "_safety")):
             add(rec, "OOD_ON_QUESTION", f"question answered with {mid}")

@@ -22,6 +22,7 @@ from .rules import Rule, RuleError, rule_from_dict
 DEFAULT_PACK = Path(__file__).parent / "data"
 
 KNOWN_SLOTS = {
+    "owed_q",        # M17: the question she asked that the user skipped
     "date_text", "holiday_text", "rent_days_text",
     "entity", "entity_cat", "echo_catch", "echo_adj", "callback_entity", "callback_cat",
     "user_name", "user_pname", "time_vague", "time_text", "obsession", "obsession_label",

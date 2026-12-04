@@ -266,10 +266,10 @@
 - [x] M17.1 **trace 基础设施**: `engine.trace=True` → `reply.debug["trace"]`(NLU/语境状态/主规则候选+被挡原因+差一条件/追加&打断的门控/状态变化/气泡时序); `rules.explain()` 纯函数(不消耗 rng,开关 trace 不改变种子对话)
 - [x] M17.1 `nightshift/trace.py`: `play()` 脚本回放 / `render_turn()` / `lint()` 连贯性检测 / `why()`; CLI `--debug [1|2]` `--trace FILE.jsonl`; `tools trace|lint|why`
 - [x] M17.2 lint 基线: 28 个旧脚本 × 多种子的 finding 数,逐类分析(哪些是真问题 / 哪些是 lint 误报)
-- [ ] M17.3 新增长链路连贯性脚本(r29+): 同一话题 8-12 轮连续追问 / 倾诉后换话题 / 用户短答 / 被打断后恢复 …
-- [ ] M17.4 逐个修复(YAML/XML 优先),每修一类补回归测试
-- [ ] M17.5 新拟真设计(见下想法)
-- [ ] M17.6 README / AGENTS 沉淀
+- [x] M17.3 新增长链路连贯性脚本(r29-r34): 同一话题 8-12 轮连续追问 / 倾诉后换话题 / 用户短答 / 被打断后恢复 …
+- [x] M17.4 逐个修复(YAML/XML 优先),每修一类补回归测试(r29/r30/r32/r33/r34 已修,见下各节)
+- [x] M17.5 新拟真设计: ① 裸应答顺着话题续 ② 悬挂问题回收 ③ 脆弱时刻不打断/不发表情包 ④ 人设事实链(家庭/前任/朋友/室友)一致
+- [x] M17.6 README / AGENTS 沉淀
 
 ### M17 第 29/30 轮问题清单与已修(`review_r29_hobby_deep.txt` / `review_r30_boss_chain.txt`)
 结构性: ① `cb_cold*` 回溯在话题线程中途也触发(“哈哈”后问“你那个猫还好吗”)→ 加 `conv.focus:false`,且 `cold_streak>=2` 时线程视为已凉 ② 回答完问句后追加回溯 = 切话题 → 只在连续 ≥3 个问句(`conv.qa_streak`)的纯一问一答里放行 ③ 通用兜底“你当时怎么想的”不分时态 → 拆成 `share_neutral_past` ④ 省略式追问(一个人吗/拍什么)答“没太跟上” → `th_yn_elliptic` / `th_eval_her` ⑤ `你呢你有存款吗` 被当成“你呢” → engine `_LEAD_REFLEX` ⑥ 用户倾诉脆弱话时被“肚子饿去煮面”打断 → care 期内不打断 ⑦ 用户裸应答(嗯/哈哈)时她换话题 → 顺着线程接 `follow.more`(70%)
@@ -283,3 +283,12 @@
 ### M17 第 33/34 轮(日常流 / 面试后 `review_r33_daily_flow` `review_r34_switch_return`)已修
 结构: ① ack 正则加 `(?!.+你)`(`对了你养猫吗`/`哈哈你也太省了` 不再是“应答”,否则会走 cb_cold 回溯) ② `fu_howmuch` 第二分支不再吞陈述句 ③ 在线程中的“关于用户自己处境”的未知问句 → `th_ood_self_q`(不再“你指的是刚才那个吗”) ④ 沉重话题(住院/确诊/去世…并入 `trouble` topic)后不发表情包(`no_sticker`)、不插自己的 aside ⑤ `你呢 吃的什么` = 你吃的什么 ⑥ `laugh_reply` 只对纯笑声
 内容: `rules/m17b.yaml`(十几个小时/夜班/吃了个X/你也太省了/去看外婆/住院/老毛病/外婆还在吗/听你的/回去等通知/还是再等等/你喜欢什么动物/我要不要…/你觉得呢)
+
+### M17 想法池(下一步)
+- [ ] `拍什么/做什么/吃什么` 这类**短 wh 省略追问**还落到 `th_ood_clarify`: 给 exp_*/like_ask 规则补 `follow.what`
+- [ ] `th_ans_yes` 把“好的/哦”当成对她提问的“是”(`好的` 只是应答)
+- [ ] 冷淡用户(r31)场景: 措辞池仍偏少、`cb_cold` 的“X那事你后来处理了吗”对非烦心事(旅游)不合适 → 回溯模板按 `mem.callback_sentiment` 分
+- [ ] `m15_plan_go` 台词里硬编码“周末”(用户没说周末)
+- [ ] lint: SELF_TALK_ON_USER_STORY 区分 relate(合理)与 pull(切话题); 加 `FACT_CONFLICT`(同一会话里数字/人名前后矛盾)
+- [ ] 悬挂问题的“用户回答了但是用别的话”判定目前只看陈述长度 ≥6; 可结合 she_asked 的 expect 规则
+- [ ] 展示页/客户端渲染 `hesitate_ms` / sticker / away_return / recall / 已读不回

@@ -53,10 +53,15 @@ rules:
       - "怎么了，是在忙还是不想聊了？"
   - id: ack_cold_low_patience
     when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 2 }, self.patience: { lt: 0.4 } }
+    cooldown: 3
     say:
       - "……"
       - "嗯。"
       - "你是不是在忙"
+      - "是不是我话太多了"
+      - "你要是有事就先忙，我这边也不急"
+      - "话少的时候我就当你在想事情"
+      - "好吧，那我先不吵你"
   - id: ack_cold_pull
     group: agenda
     when: { user.act: ack, user.sentiment: { ne: pos }, conv.cold_streak: { gte: 3 } }

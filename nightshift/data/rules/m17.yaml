@@ -179,3 +179,14 @@ rules:
     say:
       - "那换个清淡点的，面条或者粥都行"
       - "确实，那吃点清爽的，别为难自己的胃"
+
+  # ---------------------------------------------------------------- M17 owed question: she asked, the user skipped it; a few turns later she asks again (once)
+  - id: m17_owed_return
+    channel: append
+    group: owed
+    when: { conv.owed: true, conv.owed_age: { between: [3, 10] }, user.act: { nin: [bye, greet, insult, thanks] } }
+    bonus: 1.2
+    say:
+      - "对了，我刚才问你的，{owed_q}，你还没说呢"
+      - "诶，{owed_q}，你刚才没回我"
+      - "话说我之前问你的那个，{owed_q}"

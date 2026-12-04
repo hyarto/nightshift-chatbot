@@ -232,3 +232,16 @@ python -m nightshift.tools repeats     # 口头禅过拟合检测(近距离重�
 
 ## 项目约定
 见 [AGENTS.md](AGENTS.md)(架构约定 / 已知坑 / 决策记录 / 跨对话记忆)与 [TODO.md](TODO.md)(进度与想法池)。
+
+
+## 调试 / 追踪 (M17)
+```bash
+# 每轮显示她“怎么理解的 / 处在什么语境 / 哪些规则竞争 / 为什么没选另一条 / 状态怎么变”
+python3 -m nightshift --fast --debug 2 --seed 5 --db :memory: --script tests/scripts/review_r30_boss_chain.txt
+python3 -m nightshift --fast --debug --trace out.jsonl --db :memory: --script x.txt   # 同时落盘 JSONL
+
+python3 -m nightshift.tools trace tests/scripts/review_r29_hobby_deep.txt --level 2 --flagged   # 只看被 lint 标红的轮次
+python3 -m nightshift.tools lint --seeds 1,2,3 --quiet       # 连贯性 lint: 话题乱切 / 浅回答 / 追问没接上 / 重复
+python3 -m nightshift.tools why tests/scripts/review_r30_boss_chain.txt 9 ask_rent   # 第 9 轮为什么没触发 ask_rent
+```
+打开 trace 不会改变带种子的对话(见 `tests/test_m17.py`)。

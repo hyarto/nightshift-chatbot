@@ -156,6 +156,8 @@ class ChatEngine:
             s["like_obj"], s["like_reason"] = bb.get("user.like_obj"), bb.get("user.like_reason")
         if st.get("last_bot"):
             s["last_said"] = st["last_bot"]
+        if st.get("owed"):
+            s["owed_q"] = st["owed"]["q"]
         if (st.get("prev") or {}).get("text"):
             s["prev_topic_text"] = re.sub(r"[，。！？,.!?]+", " ", st["prev"]["text"]).strip()            # M16: "刚才说到哪了"
         sn = st.get("story_now")
@@ -521,6 +523,20 @@ class ChatEngine:
         bb.set("conv.nudges", 0)
         bb.set("conv.recalled_prev", bool(bb.get("conv.recalled", False)))   # did she delete a message last turn?
         bb.set("conv.prev_act", bb.get("conv.last_act", "none"))
+        # M17 owed question: she asked something, the user answered with a question of their own (or ignored it) -> she may come back to it
+        clause = ([c for c in (st.get("last_bot") or "").split() if c] or [""])[-1]
+        she_q = (4 <= len(clause) <= 14 and not clause.startswith("我") and clause not in ("你呢", "那你呢")
+                 and bool(re.search(r"(吗|呢|吧)$|什么|哪|怎么|为什么|多少|谁|几|有没有|是不是|要不要|还是", clause)))
+        if she_q and bb.get("conv.last_bot_turn") == turn - 1:
+            if a.is_question and "你" in a.text and not a.flags.get("reflex"):
+                st["owed"] = {"q": clause, "turn": turn}
+            elif a.speech_act not in ("bye", "greet", "thanks") and not a.is_question and a.length >= 2:
+                st.pop("owed", None)                      # they answered (or at least said something about it)
+        ow0 = st.get("owed")
+        if ow0 and turn > int(ow0["turn"]) and not a.is_question and a.length >= 6 and a.speech_act not in ("bye", "greet", "thanks", "insult"):
+            st.pop("owed", None)                          # a real statement later = they moved on / answered
+        ow = st.get("owed") or {}
+        bb.update({"conv.owed": bool(ow) and turn - int(ow.get("turn", -99)) <= 12, "conv.owed_age": turn - int(ow["turn"]) if ow else -1})
         bb.set("conv.expect", st.get("expect") or "none")
         st["expect"] = None
         # M13 二选一: she proposes / continues / ends the little game (rules/m13.yaml consume user.game_step)
@@ -749,7 +765,7 @@ class ChatEngine:
                 only = None
                 if no_cb:
                     ex.append("callback")            # never \"对了你之前说的…\" while they are telling you about something new
-                    ex += ["aside", "agenda", "progress", "body", "dawn"]     # M16: and no aside about her own day while they tell something
+                    ex += ["aside", "agenda", "progress", "body", "dawn", "owed"]     # M16: and no aside about her own day while they tell something
             am = self.rules.select(bb, "append", usage, turn, exclude_groups=ex, only_groups=only)   # M14/M15: quiet while they talk
             if tr is not None:
                 tr["append"].update({"mode": ("focus" if focus else "engaged" if (a.is_question or substantive) else "listening" if listening else "open"),
@@ -767,6 +783,8 @@ class ChatEngine:
                         self._story_asked(st, due)
                     parts.append(atext)
                     append_id = am.rule.id
+                    if append_id == "m17_owed_return":
+                        st.pop("owed", None)
         if used_cb and cb:
             self.memory.mark_called(sid, cb["id"], turn)
             st["cb_entity"] = cb["entity"]
@@ -809,6 +827,7 @@ class ChatEngine:
         bb.set("conv.she_asked", ("open" if re.search(r"什么|哪|怎么|为什么|多少|谁|几|如何|怎样", last_b) else "yn")
                if re.search(r"[？?]\s*$|(吗|呢|吧|什么|哪里|哪个|怎么样|怎么了|咋了|多少|谁|几点|为啥)\s*$", last_b) else "none")
         if said:
+            bb.set("conv.last_bot_turn", turn)
             st["last_bot"] = re.sub(r"[，。！？,.!?]+", " ", said[-1]).strip()[:24]   # no commas: the planner would split the quote
         st["bb"], st["grammar"] = bb.snapshot(), self.grammar.export_state()
         self.storage.save_session(sid, st)

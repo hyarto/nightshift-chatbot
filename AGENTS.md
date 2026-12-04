@@ -266,3 +266,24 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
   - 其它: `conv.pet_focus`(用户的宠物话题 ≤2 轮,陈述句续期 `pet_ctx`)、slot `{prev_topic_text}`(“刚才说到哪了”)、`guess_right` 不再被“对了你叫什么”的“对了”触发、`taste.skill` 排除 `你会想…`、`你怕不怕鬼` 取宾语“鬼”、`fu_feel` 不算用户在受伤(`hurting/gentle` 排除)。
   - **审阅脚本**: r26(a/b/c)/r27/r28 在 `tests/scripts/`; 用 `--debug` 看命中规则; 回归测试 `tests/test_m16.py`(36 项)。总计 637 项测试。
   - **踩坑**: 词典新 topic 名要先 `grep 'topic name="xxx"'` 看有没有重名(`self_doubt` 已被 M14 占用,`test_topic_names_are_unique` 会报);给 `neg` 情绪词表加词会改变 valence,可能让她“阈值以下”的吐槽规则(`m12_relate_vent` 要求 valence>-2)失效——加词后跑全量测试。
+
+## M17 (第十轮: 调试/追踪工具 + 连贯性专项) 进度与约定
+- **接手(本轮)**: clone 到 `/tmp/nightshift`; 令牌只在推送时用 `GH_TOKEN=xxx /tmp/push.sh "msg"`(脚本在 /tmp 不在仓库: `git add -A; commit; git -c credential.helper= -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push origin HEAD`)。基线 637 → 现在 702 项测试。**令牌出现在对话里过,请用户尽快在 GitHub 吊销并换新。**
+- **工作流(必读)**: ① 写一段 15-25 轮的**长链路**脚本放 `tests/scripts/review_rNN_xxx.txt` ② `python3 -m nightshift.tools trace tests/scripts/xxx.txt --level 2` 或 `python3 -m nightshift --fast --debug 1 --seed 5 --db :memory: --script ...` **自己读对话** ③ 修(YAML/XML 优先) ④ 加回归测试到 `tests/test_m17.py` ⑤ `pytest` + `tools lint` ⑥ commit + push。
+- **trace 工具(M17.1)**:
+  - `engine.trace = True` → 每个 `reply.debug["trace"]` 含: `nlu`(act/topics/entities/ood/question) · `ctx`(focus/telling/listening/trouble/vent/sad/fu_kind/thread…) · `main`(候选 `cands`、被挡 `blocked`(cooldown/once/excluded_group/not_in_only_groups)、差一个条件的 `near`) · `append`(门控 `closed_by`/`mode`/`only`/`exclude` + 候选) · `interrupt`(`held_by`) · `state_delta` · `bubbles`(delay/typing/quote)。`engine.trace_sink` 可接 JSONL。
+  - **trace 绝不改变对话**(`rules.explain()` 是纯函数,不抽 `chance` 随机数; `tests/test_m17.py::test_trace_does_not_change_the_conversation` 守护)。以后往 `_respond` 加 trace 内容也必须保持纯观察。
+  - CLI: `--debug [1|2]`(2 = 候选/被挡/状态变化) `--trace FILE.jsonl`; tools: `python3 -m nightshift.tools trace SCRIPT [--level 0|1|2] [--jsonl out] [--flagged]` · `lint [SCRIPT...] [--seeds 1,2,3] [--quiet] [--fail-over N]` · `why SCRIPT TURN RULE_ID`(列出失败条件/被谁压住,**排查“规则为什么没触发”首选**)。
+  - **lint 代码**: ASIDE_WHILE_ENGAGED / INTERRUPT_IN_FOCUS / SHALLOW_ON_CONTENT / FU_UNBOUND / OOD_ON_QUESTION / TOPIC_DROP / DOUBLE_QUESTION / REPEAT_BUBBLE / SELF_TALK_ON_USER_STORY。lint 只是启发式(SELF_TALK 里有合理的 relate),**以人读对话为准,lint 当回归指标**。基线(28 旧脚本×3 种子): 5.4 条/百轮; 现 34 个脚本 5.4 条/百轮, 但新增的 r29-r34(最难的长链路)中 r30/r32 降到 0-2 条。
+- **M17 修出的结构性规律(比单条规则重要)**:
+  1. **回溯(callback)是“切话题”的头号来源**: `cb_cold*` 必须 `conv.focus:false`(且 `cold_streak>=2` 时 focus 失效=线程已凉); 回答完问句后不追加回溯,除非 `conv.qa_streak>=3`(纯一问一答)。
+  2. **ack 正则是前缀匹配**,`对了你养猫吗`/`哈哈你也太省了` 曾被吞成“应答”→ 触发 cb_cold / 笑什么。已加 `(?!.+你)`; **改 ack 词表要跑全量测试**。
+  3. **兜底台词的时态/指代**: 通用 `你当时怎么想的` 只能用于过去事件(`share_neutral_past`); “你家有X啊” 只能用于用户说了“我家/我的/我养”(`entity_animal_own`); `想他` 这类带性别/恋爱假设的措辞要中性化。
+  4. **用户在问她 vs 用户在说自己**: `为什么分手/还会想他吗` 是问她,不是用户 hurting(`asking_her`); 重复提问用**完整话题集合**判定。
+  5. **脆弱/沉重时刻**(`conv.care_pending`≤10 轮、`trouble`、住院/确诊/去世 → 并入 `trouble` topic): 不打断、不发表情包(`ctx.no_sticker`)、不插自己的 aside/新闻。
+  6. **裸应答(嗯/哈哈)**: 70% 概率顺着上一话题接 `follow.more`(`bare` 分支,犯困/难过/没新话时不触发),而不是换话题。
+  7. **在线程里的未知问句**: 省略式 yes/no(`一个人吗`)→ `th_yn_elliptic`(白名单开头,**别放宽**,否则会吞真问题); 关于用户自己处境的 → `th_ood_self_q`; 其余才 `th_ood_clarify`。**每次发现“你指的是刚才那个吗”都是该补 topic 的信号**。
+  8. 新 topic 压 `th_ood_clarify`(≈7 分)的办法: 词典里给问句配 topic(令 `user.ood=false`); 仅 `user.text` 正则的问句规则(权重 1)压不住,要么 bonus≥9,要么配 topic。
+- **悬挂问题(owed question, M17 新拟真设计)**: 她问了问题(最后一个分句含 吗/呢/什么/哪/怎么…),用户却反问她别的、没回答 → `st["owed"]`; ≥3 轮后(≤10)在用户无内容/无线程时 `m17_owed_return`(append, group `owed`)补一句“对了我刚才问你的…你还没说呢”,**只一次**; 用户之后说了实质陈述(≥6 字)就清掉; 用户在讲述时不弹(`no_cb` 排除组含 owed)。slot `{owed_q}` 已登记 KNOWN_SLOTS。
+- 人设事实(写进答案,**保持一致**,见 `rules/m17_persona.yaml`): 县城老家(大巴4小时) · 独生女 · 爸在老家厂里上班/妈在家带邻居孩子 · 大学谈过一次(他回老家考公,异地半年) · 最好的朋友=大学室友小雨(外地) · 合租室友小周+橘猫麻薯 · 奶奶还在/外婆前几年走了 · 单身。
+- 脚本: r29 爱好深聊 / r30 老板倾诉链 / r31 全是短答(刻意) / r32 连环追问她 / r33 日常流 / r34 面试后跳话题。回归: `tests/test_m17.py`(含 trace 不变性、lint 合成用例、各脚本的关键句)。

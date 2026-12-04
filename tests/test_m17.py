@@ -285,3 +285,46 @@ def test_in_thread_question_about_own_situation_is_not_clarified_away(engine):
 def test_ni_ne_prefix_without_ni_means_you_eat_what(engine):
     r = _chain(engine, ["你晚饭吃了吗", "吃了个饭团", "你呢 吃的什么"])
     assert r.rule_id == "ask_ate_what"
+
+
+# ------------------------------------------------------------------ owed question (she asked, the user skipped it)
+def _owed_run(seed, tail):
+    e = ChatEngine(seed=seed)
+    e.life.events = []
+    r1 = e.respond("o", "我最近迷上摄影了")
+    out = [r1]
+    for l in ["你几岁"] + tail:
+        out.append(e.respond("o", l))
+    return e, out
+
+
+def test_owed_question_is_tracked_and_comes_back_once():
+    came_back = 0
+    for seed in range(12):
+        e, out = _owed_run(seed, ["嗯", "哦", "嗯", "好的", "嗯嗯", "哦", "嗯"])
+        ids = [r.append_id for r in out]
+        n = ids.count("m17_owed_return")
+        assert n <= 1, (seed, ids)
+        if n:
+            came_back += 1
+            txt = "".join(m.text for m in out[ids.index("m17_owed_return")].messages)
+            assert "你刚才" in txt or "我刚才问你" in txt or "我之前问你" in txt
+    assert came_back >= 1
+
+
+def test_owed_question_is_dropped_when_the_user_answers():
+    for seed in range(8):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        e.respond("o", "我最近迷上摄影了")
+        e.respond("o", "你几岁")
+        e.respond("o", "我就是拿手机随便拍着玩的")      # answers it (statement)
+        out = [e.respond("o", l) for l in ["嗯", "哦", "嗯", "好的"]]
+        assert all(r.append_id != "m17_owed_return" for r in out), seed
+
+
+def test_owed_never_interrupts_a_story():
+    for seed in range(8):
+        e, _ = _owed_run(seed, [])
+        r = e.respond("o", "我昨天拍到一只特别胖的橘猫趴在窗台上")
+        assert r.append_id != "m17_owed_return"

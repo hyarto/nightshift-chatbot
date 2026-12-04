@@ -292,3 +292,13 @@
 - [ ] lint: SELF_TALK_ON_USER_STORY 区分 relate(合理)与 pull(切话题); 加 `FACT_CONFLICT`(同一会话里数字/人名前后矛盾)
 - [ ] 悬挂问题的“用户回答了但是用别的话”判定目前只看陈述长度 ≥6; 可结合 she_asked 的 expect 规则
 - [ ] 展示页/客户端渲染 `hesitate_ms` / sticker / away_return / recall / 已读不回
+
+## M18 隐式问句 / ML 话语功能层(第十一轮) —— 进行中
+起因: 用户给出真实对话(r35): `怎么就歇菜了` 答“我就是个打零工的”; `那岂不是很辛苦` 答“诶，具体怎么回事”。要求重点测试修复不连贯,允许加简单 ML。
+- [x] M18.1 `ml.py` 字符 n-gram NB + `func_train.tsv` + 引擎 `_function()` 注入 fu_* + `rules/m18.yaml`; r35 复现修复(8 种子); 兜底 `ood_statement` 去掉“具体怎么回事/你接着说”(仅 `user.func: tell` 才用)
+- [x] M18.2 r36 隐式追问职业链: you_silent vs 家人呢 / home vs 你家人 / 重复前缀误用 / fu_check 计入重复 / ML 去开头语气词 / 父母反应 follow 台词 / 合租人设一致
+- [x] M18.3 新类 doubt/agree/ellip + neg-q(你不累吗) + catchall 安全网 + bot_sincere 修正 + `那咋整`
+- [x] M18.4 新类 valid(用户讲完自己的事求认同: 换你你气不气/你应该能理解吧/对吧/你说呢),`你觉得呢` 紧跟叙述不当反问; ML 让给 taste 精确规则
+- [ ] M18.5 更多真实风格长脚本(r37 情绪倾诉含隐式问 / r38 闲聊跳跃 / r39 她被追问人设): 继续 trace + lint,补 tsv 数据
+- [ ] M18.6 拟真新设计(候选): ① 她偶尔对“用户隐式的情绪”先接情绪再答事 ② 置信度低(0.4-0.6)时用“你是说…吗”式**带内容**的澄清,而不是通用 OOD ③ 回复里偶尔承接用户上一句的措辞(词汇共振已有,可加到隐式问答) ④ 用 ML 判断“用户在测试她/开玩笑”
+- [ ] 想法池: ML 结果写进 trace(`nlu.func`)、lint 增加 `IMPLICIT_MISSED`(含“指的是刚才那个吗”的回复=漏判信号); `tools mlcheck` 命令; 把 `tell` 类接上“具体怎么回事”类好奇追问的条件

@@ -6,6 +6,7 @@
 #         doubt = challenge / disbelief / rhetorical pushback (至于吗, 你确定, 不然呢, 有这么夸张吗)
 #         agree = solidarity (谁不是呢, 可不是嘛, 就是说啊)
 #         ellip = elliptic wh-question about her last statement (哪家, 多久了, 在哪, 几点)
+#         valid = asks HER to side with / validate the user's own story (气不气人, 换你你气不气, 你应该能理解吧, 他是不是故意的)
 #         tell  = user narrates their own situation
 #         back  = back-channel / acknowledgement
 #         other = explicit-content question or topic change (handled by regular rules)
@@ -550,3 +551,59 @@ ellip	哪天
 ellip	哪一年
 ellip	哪个区
 ellip	哪个城市
+valid	你说气不气人
+valid	气不气人
+valid	你说气不气
+valid	这谁受得了
+valid	谁受得了啊
+valid	这谁顶得住
+valid	换你你气不气
+valid	换作是你呢
+valid	换成你你怎么办
+valid	换你你能忍吗
+valid	如果是你你会怎么样
+valid	你应该能理解吧
+valid	你肯定懂我
+valid	你懂我的意思吧
+valid	你能理解吧
+valid	你说是不是很离谱
+valid	是不是很离谱
+valid	是不是很过分
+valid	是不是很气人
+valid	这是不是太过分了
+valid	这也太过分了吧
+valid	对吧
+valid	对不对
+valid	是吧
+valid	你不觉得吗
+valid	你不觉得很过分吗
+valid	你不觉得离谱吗
+valid	你说它是不是故意的
+valid	他是不是故意的
+valid	她是不是故意的
+valid	你说他是不是有病
+valid	你说这人是不是有毛病
+valid	你说是不是
+valid	你说我冤不冤
+valid	你说我惨不惨
+valid	你觉得合理吗
+valid	你觉得是我的问题吗
+valid	你说这正常吗
+valid	你给评评理
+valid	你评评理
+valid	你站哪边
+valid	你说我有没有错
+valid	你说我做得对吗
+valid	你会生气吗
+valid	你也会生气吧
+valid	你也会觉得烦吧
+valid	你会骂它吗
+valid	你会打它吗
+valid	你会怎么做
+valid	你会原谅他吗
+valid	你会忍吗
+valid	你会生气吧
+valid	你会骂他吗
+valid	你会批评他吗
+valid	换作是你
+valid	换成是你呢

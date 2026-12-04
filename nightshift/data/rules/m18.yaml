@@ -284,3 +284,71 @@ rules:
       - "怕啊，怎么不怕，可怕也得过，不然怎么办"
       - "慌是慌，不过慌多了也就麻木了，哈哈"
       - "有时候半夜会，白天忙起来就顾不上了"
+
+  # ------------------------------------------------------------ the user TOLD something and now asks her to side with them
+  # "你说气不气人 / 换你你气不气 / 你应该能理解吧 / 你说它是不是故意的 / 你觉得呢 / 对吧"
+  - id: m18_valid_bare
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "^(那|所以)?(对吧|是吧|对不对|是不是|你说是不是)[?？!！。 ]*$" } }
+    bonus: 4.3
+    no_append: true
+    say:
+      - "嗯嗯，我觉得是"
+      - "对啊，我也这么觉得"
+      - "是吧，我听着也是"
+  - id: m18_valid_would
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "^你会(骂|打|生气|怒|原谅|忍|批评|说|凶|怎么)" } }
+    bonus: 4.3
+    no_append: true
+    say:
+      - "会吧，嘴上骂两句，真动手又舍不得"
+      - "我可能先生气，过一会儿又心软"
+      - "骂肯定要骂的，骂完又后悔"
+  - id: m18_valid_intent
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "故意|有意|存心|针对|有病|毛病" } }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "我觉得就是故意的，不然哪有那么巧"
+      - "十有八九是，换我我也这么想"
+      - "听你说的，肯定是故意的，没跑了"
+  - id: m18_valid_hyp
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "换(作|成)?是?你|如果是你|要是你" } }
+    bonus: 4.2
+    no_append: true
+    say:
+      - "换我我也炸，可能比你还炸"
+      - "我估计忍不了，当场就要说两句"
+      - "我大概会气一晚上睡不着，哈哈"
+  - id: m18_valid_angry
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "气|受得了|顶得住|离谱|过分|夸张|冤|惨|烦|倒霉" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "太气人了，换谁都得炸"
+      - "确实过分，我听着都替你憋屈"
+      - "这谁顶得住啊"
+      - "真的离谱，我听完都想骂两句"
+  - id: m18_valid_understand
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "理解|懂|明白|体会|感同身受" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "懂，真的懂"
+      - "理解，换成我也是这个反应"
+      - "我懂你，那种说不出来的憋屈"
+  - id: m18_valid_judge
+    when: { user.fu: valid, user.implicit: true, user.text: { regex: "评理|站|合理|正常|我的问题|有没有错|做得对|对不对|对吧|是吧|是不是|你说呢|你觉得|怎么看" } }
+    bonus: 3.8
+    no_append: true
+    say:
+      - "我站你这边，听起来你没什么错"
+      - "我觉得你没问题，换我我也这么做"
+      - "对啊，我觉得是你有道理"
+  - id: m18_valid_generic
+    when: { user.fu: valid, user.implicit: true }
+    bonus: 3.0
+    no_append: true
+    say:
+      - "嗯，我觉得你说得对"
+      - "确实，换谁都会这么想"
+      - "我听着也是这样"

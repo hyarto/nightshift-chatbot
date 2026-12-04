@@ -287,3 +287,18 @@ python -m nightshift.tools coverage      # 回放语料,列出从未触发的规
 - **悬挂问题(owed question, M17 新拟真设计)**: 她问了问题(最后一个分句含 吗/呢/什么/哪/怎么…),用户却反问她别的、没回答 → `st["owed"]`; ≥3 轮后(≤10)在用户无内容/无线程时 `m17_owed_return`(append, group `owed`)补一句“对了我刚才问你的…你还没说呢”,**只一次**; 用户之后说了实质陈述(≥6 字)就清掉; 用户在讲述时不弹(`no_cb` 排除组含 owed)。slot `{owed_q}` 已登记 KNOWN_SLOTS。
 - 人设事实(写进答案,**保持一致**,见 `rules/m17_persona.yaml`): 县城老家(大巴4小时) · 独生女 · 爸在老家厂里上班/妈在家带邻居孩子 · 大学谈过一次(他回老家考公,异地半年) · 最好的朋友=大学室友小雨(外地) · 合租室友小周+橘猫麻薯 · 奶奶还在/外婆前几年走了 · 单身。
 - 脚本: r29 爱好深聊 / r30 老板倾诉链 / r31 全是短答(刻意) / r32 连环追问她 / r33 日常流 / r34 面试后跳话题。回归: `tests/test_m17.py`(含 trace 不变性、lint 合成用例、各脚本的关键句)。
+
+## M18 (第十一轮: 隐式问句 / ML 话语功能层) 进度与约定
+- **接手**: 令牌**只在推送时**: `GH_TOKEN=xxx /tmp/push.sh "msg"`(脚本在 /tmp,不在仓库; 内容: `git add -A; commit; git -c credential.helper= -c http.extraHeader="Authorization: Basic base64(x-access-token:TOKEN)" push origin HEAD`)。clone 后记得 `git remote set-url origin https://github.com/hyarto/nightshift-chatbot.git` 去掉 URL 里的令牌。**令牌出现在对话里,请用户尽快吊销换新。**
+- **起因(用户真实对话 r35)**: 她开场“我在路边歇口气”,用户问 `hhhh，怎么就歇菜了` → 答“我就是个打零工的”(OOD 兜底); 她说完零工后用户 `如此！那岂不是很辛苦` → `诶，具体怎么回事`(出戏)。根因: 词典只认**字面**追问(`^这么累`),真实对话里的**隐式问句/评论**(反问、求认同、省略 wh)全落进 OOD 兜底。
+- **ML 层 `nightshift/ml.py`**: 纯 Python 字符 1-3gram 多项朴素贝叶斯(零依赖,训练 ~30ms,进程内缓存),数据 `data/func_train.tsv`(`label\ttext`),留出集 `tests/data/func_eval.tsv`(准确率测试 ≥0.88,现 ≈0.91)。标签 = **这句话对她上一句起什么作用**:
+  `react` 评论/共情她的处境(那岂不是很辛苦) · `why` 隐式追问原因(怎么就歇菜了) · `more` 请展开(说说看/怎么回事) · `check` 猜测式确认(你是不是又没吃饭/你不会一直这样吧) · `doubt` 质疑反问(至于吗/你确定/不然呢) · `agree` 共鸣(谁不是呢) · `ellip` 省略 wh(多久了/哪家/在哪) · `valid` 讲完自己的事后求认同(换你你气不气/你应该能理解吧/对吧) · `tell`/`back`/`other`(只做标记,不注入)。
+  **加数据 = 改 tsv,不改 Python**; 加完跑 `python3 -c "from nightshift import ml;from pathlib import Path;print(ml.evaluate(Path('tests/data/func_eval.tsv')))"`。
+- **接入点(engine.py)**: `_function()` 在词典分析后调用; 仅对**无词典话题、≤18 字(valid/ellip/agree 更短 `_ML_MAXLEN`)、置信度≥`_ML_MIN_P`**的话把标签映射成已有的线程话题 `fu_react/fu_why/followup_q/fu_check/fu_doubt/fu_agree/fu_ellip/fu_valid`,并置 `user.implicit=true / user.fu / user.func / user.func_p`。于是 **线程机制自动接管**: 上一条规则若有 `follow.<kind>` 台词(`th_follow_hit` bonus 10)优先; 否则落到 `rules/m18.yaml` 的通用答复(按 user.text 子类分: 辛苦/自由/厉害…、吃/忙/累/感受/工作…、真假/夸张/反问、多久/在哪/哪家…)。
+  - **三条让步原则(踩坑得来)**: ① ML 绝不覆盖词典已识别的话题 ② 让给 taste 精确规则(like/skill/experience/habit/have,`你会弹吉他吗` 曾被当 valid) ③ `th_yn_elliptic` 改用 `user.lex_ood`(词典层 OOD)判断,因为注入后 `user.ood=false`。
+  - **安全网**: 主规则选到 `catchall` 且 ML 置信度≥min+0.1 → 注入后再选一次(词典话题命中但没规则接,如 `是认真的吗`=anec_more)。
+  - `怎么回事/咋了/啥情况` 即使 ML 判 why,也当 `more`(问发生了什么,不是问原因)。`你觉得呢/你说呢/换作是你呢` 紧跟用户**叙述**(含 了/又/被/把…、非问句)时是求认同 → `fu_valid`,不是反问“你呢”(否则她会答“我自己不养猫”)。
+- **新机制/约定**: `FOLLOW_KINDS` 新增 check/doubt/agree/ellip/valid(rules.py); `persona.yaml repeat.ignore_topics` 含这些 fu_* (否则连问三次被 `topic_repeat_protest`“你今天怎么老问这个”); 重复前缀(“刚说过啦/你刚问过哦”)只用于 why/howmuch/what/eval/how/end/more,**不用于** react/check(曾对“这么少啊”说“你刚问过哦”)。
+- **词典踩坑**: `人呢` 匹配 `家人呢`(→“不是不理你”) 改负向后行断言(XML 里 `<` 必须写 `&lt;`); `你家` 匹配 `你家人`; `认真的` 匹配 `你认真的`(应是 doubt,不是“我是认真的”); `一个人在这边吗` = live_alone; `他们不会说你吗` = parents_react_q。人设冲突: “一个人住久了”与合租设定矛盾已改。
+- 脚本: r35(用户原对话) / r36(隐式追问职业链)。回归: `tests/test_m18.py`(分类器准确率、r35 八个种子、各类隐式探测、valid 探测、让步原则)。
+- **探测工具(沙箱 /tmp/probe.py,不在仓库)**: 给定上文 + 一组探测句,逐句新引擎打印 `[rule_id] 回复`,发现“你是在问我刚才说的那个吗/嗯/没太跟上”就是该补数据或规则的信号。写法: `run(ctx, probes)`; 注意探测句要符合真实说话人(用户讲自己的事时,不会问“它没事吧”)。

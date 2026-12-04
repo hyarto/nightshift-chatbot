@@ -44,20 +44,22 @@ _REFLEX = re.compile(r"^(?:是啊|对啊|嗯|哈哈|哦|对|是的|我也是|我
 # M15: which user topics are "short follow-ups about what she just said" -> key of Rule.follow
 _FU_KIND = {"fu_why": "why", "followup_q": "more", "fu_eval": "eval", "fu_what": "what", "fu_end": "end",
             "fu_howmuch": "howmuch", "really_q": "real", "fu_react": "react", "fu_try": "try",
-            "fu_how": "how", "fu_feel": "feel", "fu_check": "check", "fu_doubt": "doubt", "fu_agree": "agree", "fu_ellip": "ellip"}
+            "fu_how": "how", "fu_feel": "feel", "fu_check": "check", "fu_doubt": "doubt", "fu_agree": "agree", "fu_ellip": "ellip", "fu_valid": "valid"}
 _NO_FOLLOW_EXPECT = ("anec_follow", "game_choice", "guess_reveal", "story_answer", "restate")
 _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a thread only these may be appended
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
 
 
 # M18: ML-suggested utterance function -> the follow-up topic the thread machinery already understands
-_ML_TOPIC = {"react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check", "doubt": "fu_doubt", "agree": "fu_agree", "ellip": "fu_ellip"}
+_ML_TOPIC = {"valid": "fu_valid", "react": "fu_react", "why": "fu_why", "more": "followup_q", "check": "fu_check", "doubt": "fu_doubt", "agree": "fu_agree", "ellip": "fu_ellip"}
 _WHAT_HAPPENED = re.compile(r"怎么回事|咋回事|啥情况|什么情况|怎么了|咋了|怎么啦|咋啦|发生(了)?什么|出(了)?(什么|啥)事|怎么个情况|怎么说")
-_ML_MIN_P = {"react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
+_ML_MIN_P = {"valid": 0.6, "react": 0.62, "why": 0.6, "more": 0.6, "check": 0.62, "doubt": 0.6, "agree": 0.6, "ellip": 0.6}
+_ML_MAXLEN = {"valid": 9, "ellip": 9, "agree": 10}      # long ones are content questions ("你觉得它是不是想出去玩"): the regular rules own them
 _ML_SKIP_ACTS = ("bye", "greet", "insult", "probe_bot", "thanks", "advice")
 _SELF_TELL = re.compile(r"^(我|刚|今天|昨天|最近|刚刚)")
 
 
+_OPINION_Q = re.compile(r"^(那|所以|诶)?(你(说|觉得|怎么看|怎么想)(呢|吧|的呢)?|换(作|成)?是?你(呢|会怎么(办|样|做))?)[?？!！。~ ]*$")
 _LEAD_REFLEX = re.compile(r"^(?:那|所以|诶|哎)?你呢[,，、 ]*([^?？!！。]{3,}[?？!！。]*)$")      # M17: 你呢 + a real question
 
 
@@ -422,7 +424,11 @@ class ChatEngine:
             return "none", 0.0, False
         label, p, _ = ml.shared().predict(a.text)
         self._ml = (label, p)
-        if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label]:
+        t = self.taste        # preference / skill / experience / habit questions have their own exact answers
+        if t.analyse(a.text, a.speech_act) or t.skill(a.text) or t.experience(a.text) or t.habit(a.text) or t.have(a.text):
+            self._ml = ("none", 0.0)
+            return label, p, False
+        if a.flags.get("reflex") or a.topics or a.speech_act in _ML_SKIP_ACTS or label not in _ML_TOPIC or p < _ML_MIN_P[label] or a.length > _ML_MAXLEN.get(label, 18):
             return label, p, False
         if label == "react":
             # "好辛苦啊" right after the user told THEIR OWN story is about themselves, not a comment on her
@@ -435,7 +441,7 @@ class ChatEngine:
         a.topics.append(_ML_TOPIC[label])
         a.flags["lex_ood"] = a.ood                   # the lexicon alone could not place it (th_yn_elliptic still wants that)
         a.ood = False
-        if label in ("why", "more", "check", "doubt", "ellip"):
+        if label in ("why", "more", "check", "doubt", "ellip", "valid"):
             a.is_question = True
             if a.speech_act in ("ood", "chitchat", "ack", "share"):
                 a.speech_act = "question"
@@ -470,7 +476,14 @@ class ChatEngine:
                    "conv.prev_topics": ",".join(prev["topics"]) if prev else "",
                    "conv.prev_age": turn - int(prev.get("turn", turn - 99)) if prev else 99,
                    "conv.prev_val": float(prev.get("valence", 0.0)) if prev else 0.0})
-        if prev and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
+        narrative = bool(prev and turn - int(prev.get("turn", -99)) <= 2 and not re.search(r"[?？]|吗|呢|喜欢|爱|想养|养", prev.get("text", ""))
+                         and re.search(r"了|又|被|把|昨天|昨晚|今天|刚才|刚", prev.get("text", "")) and prev.get("text", "")[:1] in "我他她它昨今刚又最")
+        if narrative and _OPINION_Q.match(a.text.strip()):
+            # M18: "你觉得呢 / 你说呢" right after the user TOLD something = "side with me", not the bounce-back "你呢"
+            a.topics, a.is_question, a.speech_act, a.ood = ["fu_valid"], True, "question", False
+            func, func_p, implicit = "valid", 0.9, True
+            a.flags["no_reflex"] = True
+        if prev and not a.flags.get("no_reflex") and _REFLEX.match(a.text.strip()) and (prev["topics"] or prev["entities"]):
             # carry the previous topic over: she answers the user's own question about herself
             rmap = self.pack.persona.get("reflex_map", {})
             a.topics = [rmap.get(t, t) for t in prev["topics"] if t != "how_are_you"]
@@ -739,7 +752,7 @@ class ChatEngine:
         if match and match.rule.id == "catchall" and not implicit:
             # M18 safety net: a lexicon topic matched but no rule can answer it ("是认真的吗" = anec_more) -> let a confident ML reading take over
             lab, lp = self._ml
-            if (lab in _ML_TOPIC and lp >= _ML_MIN_P[lab] + 0.1 and a.length <= 18 and a.speech_act not in _ML_SKIP_ACTS
+            if (lab in _ML_TOPIC and lp >= _ML_MIN_P[lab] + 0.1 and a.length <= _ML_MAXLEN.get(lab, 18) and a.speech_act not in _ML_SKIP_ACTS
                     and not a.flags.get("reflex") and not (lab == "react" and a.text.startswith("我"))):
                 if lab == "why" and _WHAT_HAPPENED.search(a.text):
                     lab = "more"

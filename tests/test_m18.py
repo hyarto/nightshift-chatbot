@@ -91,3 +91,28 @@ def test_family_is_not_you_silent():
     out = _chat(["我先去忙了", "好吧 那你家人呢"])
     assert "不是不理你" not in out[1][0]
     assert out[1][1].rule_id != "you_silent_reply"
+
+
+# ------------------------------------------------------------------ user told something, then asks her to side with them
+@pytest.mark.parametrize("probe,prefix", [
+    ("你说它是不是故意的", "m18_valid_intent"), ("换你你气不气", "m18_valid_hyp"), ("换作是你呢", "m18_valid_hyp"),
+    ("你肯定懂我", "m18_valid_understand"), ("你应该能理解吧", "m18_valid_understand"),
+    ("这谁受得了", "m18_valid_angry"), ("你说气不气人", "m18_valid_angry"),
+    ("你觉得呢", "m18_valid"), ("你说呢", "m18_valid"), ("对吧", "m18_valid_bare"),
+    ("你会骂它吗", "m18_valid_would"),
+])
+def test_user_story_then_side_with_me(probe, prefix):
+    for seed in (1, 2, 3):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        e.opening("s")
+        e.respond("s", "我家猫昨晚又把花瓶打碎了")
+        r = e.respond("s", probe)
+        assert r.rule_id.startswith(prefix), (seed, probe, r.rule_id)
+
+
+def test_ml_yields_to_exact_rules():
+    # skill / pet-question content questions keep their own rules; the classifier must not hijack them
+    e = ChatEngine(seed=42)
+    e.life.events = []
+    assert e.respond("s", "你会弹吉他吗").rule_id.startswith("skill_")

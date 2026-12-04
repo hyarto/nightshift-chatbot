@@ -6,7 +6,7 @@ rules:
   # ---- the conversation cooled down: this IS the answer (main channel)
   - id: cb_cold
     group_cooldown: 4
-    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 } }
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, conv.focus: false }
     callback: true
     expect: callback_answer
     group: callback
@@ -15,7 +15,7 @@ rules:
       - "{callback_entity}那事，你后来处理了吗？"
   - id: cb_cold_neg
     group_cooldown: 4
-    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_sentiment: neg }
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_sentiment: neg, conv.focus: false }
     callback: true
     expect: callback_answer
     group: callback
@@ -24,7 +24,7 @@ rules:
       - "#callback_intro#{callback_entity}那件事，你是不是还憋着呢"
   - id: cb_cold_animal
     group_cooldown: 4
-    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_cat: animal }
+    when: { user.act: ack, mem.callback_ready: true, conv.cold_streak: { gte: 1 }, mem.callback_cat: animal, conv.focus: false, flag.pet: { exists: true } }
     bonus: 0.1
     callback: true
     expect: callback_answer

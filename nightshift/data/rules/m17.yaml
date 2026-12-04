@@ -1,0 +1,181 @@
+# M17 (round 10): coherence - rules found by r29/r30 (long chains). Every rule here reacts to *what the user just said*.
+rules:
+  # ---------------------------------------------------------------- thread: elliptical follow-ups & remarks about her
+  - id: th_yn_elliptic            # "一个人吗 / 都是吗 / 很久了吗": a yes/no about her last answer; she answers short instead of "没太跟上"
+    when: { user.ood: true, user.is_question: true, conv.focus: true, user.text: { regex: "^.{1,7}(吗|嘛)[?？]?$" } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "算是吧"
+      - "差不多吧"
+      - "嗯，大多数时候吧"
+      - "也不一定，看情况"
+      - "有时候吧"
+  - id: th_eval_her               # "那挺无聊的 / 那也太惨了 / 挺自由的": a remark about her life, in the thread
+    when: { user.ood: true, conv.focus: true, user.text: { regex: "^(那|这|哇|哈哈|你)?(也|就)?(挺|真|好|太|蛮|有点)(无聊|惨|辛苦|累|可怜|自由|不容易|厉害|惨了|无趣|孤单|孤独|佛系|难)(的|了|吧)?[啊呀吧啦]?[。.!！~ ]*$" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "还好吧，习惯了"
+      - "哈哈是有点"
+      - "也不算吧，自己能找到点乐子就行"
+      - "说无聊吧，有时候又觉得清净"
+  - id: m17_offer_show            # "你想看吗 / 给你看 / 要不要看"
+    when: { user.text: { regex: "^(那|对了)?(你)?(想|要|愿意|要不要|想不想)(看|听)(吗|不|么|看吗)?[?？!！ ]*$|(发|给)你看" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "想看啊，你发来"
+      - "好呀，拍得好的话我要看"
+      - "看看看，你挑最好看的那张"
+  - id: m17_cant_send             # "算了发不了" is not "let's drop the topic"
+    when: { user.text: { regex: "(发不了|发不出|不方便发|没法发|传不了|发不过去)" } }
+    bonus: 9.0
+    no_append: true
+    say:
+      - "没事，发不了就算了"
+      - "哈哈行，以后有机会再看"
+      - "不方便就不发，你说我听也一样"
+
+  # ---------------------------------------------------------------- hobby / photo
+  - id: m17_new_hobby
+    when: { user.text: { regex: "(迷上|爱上|入坑|最近在学|最近在玩|最近开始).{0,3}(摄影|拍照|画画|吉他|跑步|健身|做饭|烘焙|滑板|钓鱼|露营|徒步|爬山|编程|写作|剪视频|游泳|瑜伽|书法|攀岩|骑行|手作|养花|种花)" } }
+    bonus: 6.0
+    say:
+      - "诶，怎么突然迷上这个了"
+      - "迷上了是好事，是怎么开始的"
+      - "听着就有意思，一般都玩到什么程度了"
+    follow:
+      why: ["没啥，就是有一天突然想试试，没想到停不下来"]
+  - id: m17_street_cat
+    when: { user.text: { regex: "(拍|看到|遇到|碰到|喂|撸).{0,4}(街上|路边|小区|楼下|流浪|野)(的)?(猫|狗)|拍(猫|狗)|街(猫|狗)" } }
+    bonus: 6.0
+    say:
+      - "拍街猫挺难的吧，它们哪肯乖乖摆姿势"
+      - "街上的猫拍起来最自然了，有没有哪只你总能碰到"
+      - "哈哈街猫都很会摆谱，拍到正脸就算赢"
+
+  # ---------------------------------------------------------------- the user tells about trouble at work
+  - id: m17_public_scold
+    when: { user.text: { regex: "(当着|当众|在).{0,6}(面|眼前).{0,5}(骂|批评|说我|训|吼|怼|点名)|当着.{1,8}的面" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "当着那么多人的面……换谁都挂不住"
+      - "这种最伤自尊了，事情本身倒是其次"
+      - "当众被说，那个场面想想都难受"
+  - id: m17_embarrassed
+    when: { user.text: { regex: "脸(都)?(红|烫)了|(好|太|真)(尴尬|丢人)|想找个地缝|无地自容|社死" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "换我也想钻地缝"
+      - "那种当场想消失的感觉我懂"
+      - "尴尬劲儿过去之前真的很难熬"
+  - id: m17_picked_on             # NLU reads 喜欢 as positive here: pin it
+    when: { user.text: { regex: "(拿我开刀|针对我|就(是)?(爱|喜欢|总是|老是)(挑|找|骂|说|批评|盯)我|专门(找|挑|骂)我|总是(骂|说|批评)我|欺负我|看我不顺眼)" } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "那就不是你的问题了，是他在挑软柿子"
+      - "被一个人盯着骂，久了真的会憋出内伤"
+      - "他对别人也这样吗，还是就盯着你一个"
+  - id: m17_want_talk
+    when: { user.text: { regex: "想找个人(说说|聊聊|倾诉|说说话|聊聊天|讲讲)|想说说话|想有人听|想倾诉|就是想吐槽" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "嗯，那你说，我在呢"
+      - "说吧，我这个点有的是时间"
+      - "好，你想说什么都行，我听着"
+  - id: m17_feel_better
+    when: { conv.expect: none, user.text: { regex: "^(我)?(感觉|觉得)?(好|舒服|轻松)(多|点|了点|一点|些)了" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "那就好，说出来就轻一半"
+      - "好点就行，别一个人憋着"
+      - "嗯，能说出来就已经很不错了"
+  - id: m17_user_rent_trouble
+    when: { user.text: { regex: "房租.{0,6}(没着落|还没|交不起|不够|凑不齐|拖|欠|没交)|交不起(房租|租)|(没|还没)(凑齐|凑够).{0,3}房租" } }
+    bonus: 7.0
+    no_append: true
+    say:
+      - "房租这事最磨人，一到号就心慌，我懂。离交租还有几天"
+      - "月初的房租是真的压得人喘不过气，还差多少"
+      - "房租没着落确实慌，能不能跟房东商量宽限几天"
+  - id: m17_savings_user
+    when: { user.text: { regex: "(我|咱).{0,2}存款(只有|就|才|不到|没多少|不多|没有)|存款(只有|就|才|不到).{0,4}[一二两三四五六七八九十百千万\\d]" } }
+    bonus: 6.0
+    no_append: true
+    say:
+      - "存款这东西，心里有数就不慌，大概够你撑几个月"
+      - "有点存款比没有强多了，我是月光，一到月底就见底"
+      - "那也算有个底了，就看你每个月花多少"
+
+  # ---------------------------------------------------------------- eating
+  - id: m17_order_takeout
+    when: { user.text: { regex: "^(那|要不|不如|就|干脆)?(我们|咱|我)?(点|叫|订|点个|叫个|点份)(个)?外卖(吧|算了|得了|好了)?[。.!！ ]*$" } }
+    bonus: 7.0
+    say:
+      - "也行，省事。想吃什么口味的"
+      - "点吧，选评分高的，别选最便宜的，我都是这么踩坑过来的"
+  - id: m17_decide_food
+    when: { user.text: { regex: "^(那|就|行|好|嗯|算了|干脆)*(吃|煮|下|泡|点)(个|碗|份|点)?(面|饭|粥|面条|泡面|饺子|火锅|炒饭|米线|粉|馄饨)(吧|好了|算了|得了)?[。.!！ ]*$" } }
+    bonus: 6.0
+    say:
+      - "行，吃面最稳，加个蛋就更好了"
+      - "好，吃点热的，胃会舒服"
+      - "嗯，别凑合，好好吃一口"
+
+  # ---------------------------------------------------------------- statements about the future / past (instead of share_neutral)
+  - id: m17_plan_future
+    when: { user.text: { regex: "(想|打算|准备|计划|要|得)去.{1,10}|(下周|明天|后天|周末|下个月|过两天|假期|五一|国庆).{0,6}(想|打算|准备|计划)" }, user.is_question: false, user.act: share }
+    bonus: -1.8
+    say:
+      - "听着不错，打算怎么安排"
+      - "诶挺好的，是一个人去还是约了人"
+      - "那得早点准备，不然临时容易乱"
+  - id: share_neutral_past
+    when: { user.act: share, user.text: { regex: "(了|过|刚|昨天|今天|上周|刚才|之前|那天|早上|晚上)" } }
+    bonus: -0.98
+    say:
+      - "是吗，当时怎么回事"
+      - "然后呢，你当时怎么想的"
+
+  - id: m17_why_not_pet           # 那你为什么不养一只: a content question, not the bare 为什么
+    when: { conv.focus: true, user.text: { regex: "(为什么|怎么)不(养|买|领养|收养)(一|个|只|条|它|猫|狗)" } }
+    bonus: 12.0
+    no_append: true
+    say:
+      - "我这收入忽高忽低的，万一哪个月断粮，它也跟着饿，我舍不得"
+      - "室友那只就够我过瘾了，再养一只房租都要涨，哈哈"
+      - "想过，但养它得先养得起自己，我现在还差点"
+  - id: entity_animal_own
+    when: { user.entity_cat: animal, user.text: { regex: "我(家|的|养|有|那)" } }
+    bonus: 0.6
+    set: { self.obsession: cat }
+    say:
+      - "你家有{entity}啊？我室友有只橘猫叫麻薯，天天踩我键盘"
+      - "{entity}好啊，比人好相处"
+  - id: m17_not_first
+    when: { user.text: { regex: "(不是|也不是)第一次|又来了|老样子|每次都(这样|是这样)|总是这样" }, user.is_question: false }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "反复来才最让人心累，一次还能当意外"
+      - "这样的事一遍遍来，真的会磨掉人的底气"
+      - "那就不是偶然了，你每次是怎么扛过去的"
+  - id: m17_dont_want_cook
+    when: { user.text: { regex: "(不想|懒得)(做|煮|动|下厨|动手|做饭|出门)" } }
+    bonus: 5.0
+    say:
+      - "懒得做的时候泡面最香，反正我是这样"
+      - "那就别做了，点个外卖或者楼下买点现成的"
+  - id: m17_too_x                 # rejects her suggestion
+    when: { user.text: { regex: "^(那|就)?(太|有点|好|也太)(油|腻|辣|咸|甜|贵|麻烦|远|重口|凉|烫|撑)(了|啦)?[啊呀吧]?[。.!！~ ]*$" } }
+    bonus: 5.0
+    no_append: true
+    say:
+      - "那换个清淡点的，面条或者粥都行"
+      - "确实，那吃点清爽的，别为难自己的胃"

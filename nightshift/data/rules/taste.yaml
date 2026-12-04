@@ -6,8 +6,9 @@ rules:
   - id: like_ask_pos_yes
     follow:
       why:
+        - "就{like_reason}啊，哪还有什么别的理由"
+        - "{like_reason}，就这么简单"
         - "刚不是说了嘛，{like_reason}"
-        - "没什么别的，就是{like_reason}"
       more:
         - "没了，就这样，你呢"
         - "没有然后，就是单纯{like_obj}这样"

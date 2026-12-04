@@ -89,7 +89,6 @@ rules:
       - "嗯，具体是怎么回事？"
       - "这样啊，你接着说"
       - "嗯嗯，我在听"
-      - "是吗，你当时怎么想的"
       - "哦？说说看"
   - id: share_neg_entity
     when: { user.act: share, user.sentiment: neg, user.has_entity: true }
@@ -123,7 +122,7 @@ rules:
     when: { user.entity_cat: animal }
     set: { self.obsession: cat }
     say:
-      - "你家有{entity}啊？我室友有只橘猫叫麻薯，天天踩我键盘"
+      - "{entity}啊，你是在哪碰到的"
       - "{entity}好啊，比人好相处"
   - id: entity_person
     bonus: 0.6

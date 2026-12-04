@@ -265,8 +265,12 @@
 起因: 用户要求“先完善 debug 和 trace 工具,然后多测;重点测试并修复角色对话不连贯、容易切话题;边测边改,并添加更多让她像真人的设计”。
 - [x] M17.1 **trace 基础设施**: `engine.trace=True` → `reply.debug["trace"]`(NLU/语境状态/主规则候选+被挡原因+差一条件/追加&打断的门控/状态变化/气泡时序); `rules.explain()` 纯函数(不消耗 rng,开关 trace 不改变种子对话)
 - [x] M17.1 `nightshift/trace.py`: `play()` 脚本回放 / `render_turn()` / `lint()` 连贯性检测 / `why()`; CLI `--debug [1|2]` `--trace FILE.jsonl`; `tools trace|lint|why`
-- [ ] M17.2 lint 基线: 28 个旧脚本 × 多种子的 finding 数,逐类分析(哪些是真问题 / 哪些是 lint 误报)
+- [x] M17.2 lint 基线: 28 个旧脚本 × 多种子的 finding 数,逐类分析(哪些是真问题 / 哪些是 lint 误报)
 - [ ] M17.3 新增长链路连贯性脚本(r29+): 同一话题 8-12 轮连续追问 / 倾诉后换话题 / 用户短答 / 被打断后恢复 …
 - [ ] M17.4 逐个修复(YAML/XML 优先),每修一类补回归测试
 - [ ] M17.5 新拟真设计(见下想法)
 - [ ] M17.6 README / AGENTS 沉淀
+
+### M17 第 29/30 轮问题清单与已修(`review_r29_hobby_deep.txt` / `review_r30_boss_chain.txt`)
+结构性: ① `cb_cold*` 回溯在话题线程中途也触发(“哈哈”后问“你那个猫还好吗”)→ 加 `conv.focus:false`,且 `cold_streak>=2` 时线程视为已凉 ② 回答完问句后追加回溯 = 切话题 → 只在连续 ≥3 个问句(`conv.qa_streak`)的纯一问一答里放行 ③ 通用兜底“你当时怎么想的”不分时态 → 拆成 `share_neutral_past` ④ 省略式追问(一个人吗/拍什么)答“没太跟上” → `th_yn_elliptic` / `th_eval_her` ⑤ `你呢你有存款吗` 被当成“你呢” → engine `_LEAD_REFLEX` ⑥ 用户倾诉脆弱话时被“肚子饿去煮面”打断 → care 期内不打断 ⑦ 用户裸应答(嗯/哈哈)时她换话题 → 顺着线程接 `follow.more`(70%)
+内容: `rules/m17.yaml`(迷上X/街猫/当众被骂/脸红/拿我开刀/想找个人说说/好点了/房租没着落/存款/点外卖/吃面吧/太油了/为什么不养一只/想看吗/发不了…)

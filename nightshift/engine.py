@@ -49,6 +49,9 @@ _ASIDE_OK_GROUPS = ("milestone", "care", "repair")     # while the user is on a 
 _ASIDE_OK_ENGAGED = _ASIDE_OK_GROUPS + ("story", "relate", "body", "dawn")      # callbacks only when the user gives nothing to hold on to   # user brought content / asked: only things about the *user*
 
 
+_LEAD_REFLEX = re.compile(r"^(?:那|所以|诶|哎)?你呢[,，、 ]*([^?？!！。]{3,}[?？!！。]*)$")      # M17: 你呢 + a real question
+
+
 def _flip(text: str) -> str:
     """Her reply is about the *user's* things: 我妈 -> 你妈, 我的猫 -> 你的猫."""
     return "你" + text[1:] if text and text[0] == "我" and len(text) > 1 else text
@@ -413,7 +416,8 @@ class ChatEngine:
             bb.set("mem.yday", True)
 
         # 1. shallow pragmatic analysis -> blackboard
-        a = self.analyzer.analyze(text)
+        m_lead = _LEAD_REFLEX.match(text.strip())
+        a = self.analyzer.analyze(m_lead.group(1) if m_lead else text)       # M17: "你呢你有存款吗" is the question after 你呢
         prev = st.get("prev")
         # M14: what the previous (topical) turn was about, and how long ago - rules like "你推荐一个" need that context
         bb.update({"conv.has_prev": bool(prev and prev.get("text")),
@@ -506,6 +510,7 @@ class ChatEngine:
             st["topic_hist"] = hist[-12:]
         cold = (a.speech_act == "ack" and not a.flags.get("laugh")) or (a.length <= 3 and not a.is_question and a.speech_act not in ("bye", "greet", "thanks"))
         bb.set("conv.cold_streak", int(bb.get("conv.cold_streak", 0)) + 1 if cold else 0)
+        bb.set("conv.qa_streak", int(bb.get("conv.qa_streak", 0)) + 1 if a.is_question else 0)      # M17: consecutive questions from the user
         bb.set("conv.gone_prev", bool(bb.get("conv.gone", False)))   # she walked off because the user was silent
         bb.set("conv.gone", False)
         bb.set("conv.away_prev", bool(bb.get("conv.user_away")) and "user_brb" not in a.topics)   # the user is back from "去洗个澡"
@@ -636,13 +641,19 @@ class ChatEngine:
                 break
             if t not in ("me_too", "anec_more"):      # anec_more is just \"后来呢\"-ish wording; the follow-up kind decides
                 break
+        bare = False
+        if (fu_kind is None and a.speech_act == "ack" and a.length <= 4 and th.get("follow", {}).get("more") and t_age <= 2
+                and bb.get("conv.expect") in (None, "none") and not (bb.get("conv.sleepy") or bb.get("conv.asleep") or sad or vent)
+                and float(bb.get("self.energy", 0.7)) > 0.3 and len((th.get("used") or {}).get("more", [])) < len(th["follow"]["more"])
+                and self.rng.random() < 0.7):
+            fu_kind, bare = "more", True              # M17: 嗯/哈哈 after her answer = backchannel; she adds the next bit of the same topic
         prev_ok = bool(prev) and int(bb.get("conv.prev_age", 99)) <= 3
         same_topic = bool(prev_ok and set(a.topics) & set(prev["topics"]) - {"how_are_you"})
         fragment = not a.topics and not a.entities and a.length <= 8 and "我" not in a.text and a.speech_act not in ("bye", "greet", "insult", "probe_bot", "thanks")
         deictic = not a.topics and bool(re.search(r"^(那|这|它|他|她)|那个|这个|刚才|你说的|你刚说", a.text))   # "那个导演是谁" refers back
         if not deictic and pet_warm and not a.is_question and not a.topics and a.speech_act not in ("bye", "greet", "insult", "probe_bot"):
             deictic = True                                   # M16: they are still telling about THEIR pet ("我养了三年了")
-        focus = bool((prev_ok or t_age <= 3) and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
+        focus = bool((prev_ok or t_age <= 3) and int(bb.get("conv.cold_streak", 0)) < 2 and not bb.get("conv.away_prev") and not bb.get("mem.story_due") and a.speech_act not in ("bye", "greet", "insult", "probe_bot")
                      and (fu_kind or same_topic or fragment or deictic or a.flags.get("reflex")))
         follow_line = follow_raw = None
         hit = False
@@ -695,7 +706,8 @@ class ChatEngine:
         # 4b. life interruption (phone pings, mum calls ...): she leaves, comes back, THEN answers
         interrupt_id = None
         if parts and not (rule and rule.silent):
-            held = [n for n, v in (("sad", sad), ("vent", vent), ("honest", honest), ("listening", listening), ("focus", focus)) if v]
+            care_hot = bool(bb.get("conv.care_pending")) and int(bb.get("conv.care_age", 99)) <= 10      # M17: the user was hurting a moment ago
+            held = [n for n, v in (("sad", sad), ("vent", vent), ("honest", honest), ("listening", listening), ("focus", focus), ("care", care_hot)) if v]
             im = self.rules.select(bb, "interrupt", usage, turn) if not held else None   # no "来单了" in the middle of heartbreak
             if tr is not None:
                 tr["interrupt"] = {"held_by": held, **(self.rules.explain(bb, "interrupt", usage, turn, top=3, near=0) if not held else {})}
@@ -723,7 +735,9 @@ class ChatEngine:
             if focus:
                 only = _ASIDE_OK_GROUPS
             elif a.is_question or substantive:
-                only = (_ASIDE_OK_ENGAGED if not substantive else _ASIDE_OK_ENGAGED[:5]) + (() if no_cb else ("callback",))
+                only = (_ASIDE_OK_ENGAGED if not substantive else _ASIDE_OK_ENGAGED[:5])      # M17: no unrelated callback after answering...
+                if int(bb.get("conv.qa_streak", 0)) >= 3 and not no_cb and not substantive:
+                    only += ("callback",)                                                      # ...unless it is a pure Q&A ping-pong: then she takes the initiative
             elif listening:
                 only = ("milestone",)
             else:

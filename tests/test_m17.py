@@ -106,3 +106,86 @@ def test_tools_trace_lint_why_run(tmp_path, capsys):
     assert tools.main(["why", s, "3", "entity_work"]) == 0
     out = capsys.readouterr().out
     assert "findings" in out and "turns linted" in out and "entity_work" in out
+
+
+# ------------------------------------------------------------------ M17 coherence regressions (r29 / r30 chains)
+import pytest
+
+
+def _chain(engine, lines):
+    r = None
+    for l in lines:
+        r = engine.respond("c", l)
+    return r
+
+
+def _t(r):
+    return "".join(m.text for m in r.messages)
+
+
+@pytest.mark.parametrize("lines,rule", [
+    (["我最近迷上摄影了"], "m17_new_hobby"),
+    (["我最近迷上摄影了", "主要拍街上的猫"], "m17_street_cat"),
+    (["你周末干嘛", "一个人吗"], "th_yn_elliptic"),
+    (["你周末干嘛", "那挺无聊的"], "th_eval_her"),
+    (["我拍了二十多张", "你想看吗"], "m17_offer_show"),
+    (["我拍了二十多张", "算了发不了"], "m17_cant_send"),
+    (["他当着全组人的面骂的"], "m17_public_scold"),
+    (["我当时脸都红了"], "m17_embarrassed"),
+    (["他就是喜欢拿我开刀"], "m17_picked_on"),
+    (["可是房租还没着落"], "m17_user_rent_trouble"),
+    (["我存款只有两万"], "m17_savings_user"),
+    (["其实我就是想找个人说说"], "m17_want_talk"),
+    (["点外卖吧"], "m17_order_takeout"),
+    (["那吃面吧"], "m17_decide_food"),
+    (["太油了"], "m17_too_x"),
+    (["你喜欢猫吗", "那你为什么不养一只"], "m17_why_not_pet"),
+])
+def test_r29_r30_content_reactions(engine, lines, rule):
+    assert _chain(engine, lines).rule_id == rule
+
+
+def test_street_cat_is_not_read_as_owning_a_cat(engine):
+    r = _chain(engine, ["昨天拍到一只特别胖的橘猫"])
+    assert "你家有" not in _t(r)
+
+
+def test_ni_ne_prefix_with_a_real_question(engine):
+    r = _chain(engine, ["我存款只有两万", "你呢你有存款吗"])
+    assert r.rule_id.startswith("exp_") and "饿" not in _t(r)
+
+
+def test_no_unrelated_callback_in_the_middle_of_a_thread(engine):
+    for seed in range(6):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        for l in ["我最近在养一只猫", "你喜欢猫吗", "为什么", "哈哈"]:
+            r = e.respond("z", l)
+            assert not (r.rule_id or "").startswith("cb_") and not (r.append_id or "").startswith("cb_"), (seed, l, r.rule_id, r.append_id)
+
+
+def test_callback_after_answering_a_question_needs_a_qa_pingpong(engine):
+    # a single question never drags an old topic back in ...
+    _chain(engine, ["今天老板又让我加班，好烦"] + ["几点了"] * 0)
+    r = engine.respond("c", "你叫什么名字")
+    assert not (r.append_id or "").startswith("cb_")
+
+
+def test_bare_ack_continues_her_topic_instead_of_switching(engine):
+    hits = 0
+    for seed in range(10):
+        e = ChatEngine(seed=seed)
+        e.life.events = []
+        e.respond("b", "你喜欢猫吗")
+        r = e.respond("b", "嗯")
+        hits += r.rule_id == "th_follow_hit"
+        assert not (r.rule_id or "").startswith("cb_")
+    assert hits >= 4
+
+
+def test_no_interrupt_right_after_the_user_was_hurting(engine):
+    for seed in range(8):
+        e = ChatEngine(seed=seed)
+        for l in ["我今天被老板骂了", "就因为一个小数点", "他当着全组人的面骂的", "我真的很难受", "嗯", "其实我就是想找个人说说"]:
+            r = e.respond("h", l)
+            assert not r.interrupt_id, (seed, l, r.interrupt_id)

@@ -234,6 +234,8 @@ taste:
   # M14.2 "你吃过/去过/看过/玩过 X 吗": fixed answers first, otherwise hashed per object (same X -> same answer forever)
   experience_weights: { often: 18, once: 32, never: 50 }
   experience_fixed:
+    照片: { level: often, note: "拍过，都是手机随手拍，拍得一般，主要拍吃的和猫" }
+    视频: { level: once, note: "拍过一两次，接单要用的，自己拍不太好意思" }
     海底捞: { level: never, note: "没去过，太贵了，路过闻到香味都得加快脚步" }
     星巴克: { level: once, note: "去过一次，朋友请的，一杯三十多我手都在抖" }
     肯德基: { level: often, note: "常吃，优惠券党，疯狂星期四必到" }

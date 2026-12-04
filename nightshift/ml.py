@@ -21,9 +21,13 @@ _STRIP = re.compile(r"[\s，。！、；：,.!;:~～…\-—'\"“”‘’（�
 _DATA = Path(__file__).parent / "data" / "func_train.tsv"
 
 
+_LEAD = re.compile(r"^(?:哦+|噢+|嗯+|哈+|呵+|hh+|好吧|好的|原来如此|如此|是吗|这样啊|对啊|是啊|诶+|哎+|唉+|哇+|嘿+)+(?=.{2,})", re.I)
+
+
 def _norm(text: str) -> str:
     t = text.strip().replace("？", "?")
-    return _STRIP.sub("", t).lower()
+    t = _STRIP.sub("", t).lower()
+    return _LEAD.sub("", t)
 
 
 def features(text: str) -> List[str]:

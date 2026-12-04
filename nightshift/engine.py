@@ -414,6 +414,7 @@ class ChatEngine:
         """M18: classify what a short, topic-less utterance DOES to the conversation (ml.py) and, for implicit
         questions/comments about her ("那岂不是很辛苦" / "怎么就歇菜了" / "你是不是又没吃饭"), add the follow-up topic the
         thread machinery handles.  Never touches utterances the lexicon already understands (topics / reflex)."""
+        a.flags["lex_ood"] = a.ood
         if a.flags.get("empty") or a.length > 18 or a.length == 0:
             return "none", 0.0, False
         if _REFLEX.match(a.text.strip()) or _LEAD_REFLEX.match(a.text.strip()):
@@ -430,6 +431,7 @@ class ChatEngine:
         if label == "why" and _WHAT_HAPPENED.search(a.text):
             label = "more"                       # "怎么回事 / 咋了" asks what happened: she tells more rather than explains a cause
         a.topics.append(_ML_TOPIC[label])
+        a.flags["lex_ood"] = a.ood                   # the lexicon alone could not place it (th_yn_elliptic still wants that)
         a.ood = False
         if label in ("why", "more", "check"):
             a.is_question = True
@@ -723,7 +725,7 @@ class ChatEngine:
                 fresh = [x for x in lines if x not in used]
                 follow_line, hit = self.rng.choice(fresh or lines), True
                 follow_raw = follow_line
-                if not fresh:                       # asked the same thing again: she repeats herself, a bit put out
+                if not fresh and fu_kind in ("why", "howmuch", "what", "eval", "how", "end", "more"):                       # asked the same thing again: she repeats herself, a bit put out
                     pre = self.pack.persona.get("repeat", {}).get("prefixes") or ["刚说过啦，"]
                     follow_line = self.rng.choice(pre) + follow_line
         bb.update({"conv.focus": focus, "thread.age": t_age, "thread.rule": th.get("rule", ""), "thread.hit": hit,

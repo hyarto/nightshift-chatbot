@@ -30,12 +30,28 @@ rules:
     follow:
       what: ["厂里做零件的，一干就是二十多年", "我妈就是帮邻居带孩子，换点买菜钱"]
   - id: m17_parents_know
+    follow:
+      check:
+        - "会啊，我妈念叨过好几次，让我找个正经班上"
+        - "说是说过，但也没办法，我自己心里有数"
+      react:
+        - "也算吧，嘴上说几句，真要逼我他们也舍不得"
+      more:
+        - "也没细说，每次打电话都是问吃了没、钱够不够"
     when: { user.topics: { contains: parents_know_q } }
     bonus: 2.6
     say:
       - "知道一点，我跟他们说我在做自由职业，他们听着像没工作"
       - "大概知道，我没细说。说多了我妈会失眠"
   - id: m17_parents_react
+    follow:
+      react:
+        - "也算吧，嘴上念叨几句，真要逼我他们又舍不得"
+        - "他们其实不是不开明，就是怕我吃亏"
+      check:
+        - "会，但我爸妈那辈人，说完也就放下了"
+      more:
+        - "也没别的，就是每次通话最后那句：不行就回来"
     when: { user.topics: { contains: parents_react_q } }
     bonus: 2.6
     say:

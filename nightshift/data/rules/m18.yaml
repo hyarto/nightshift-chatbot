@@ -63,8 +63,17 @@ rules:
       - "哪有，就是没得选，哈哈"
       - "别夸别夸，我是被房租追着跑"
       - "不是厉害，是习惯了硬撑"
+  - id: m18_react_realize
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "怪不得|难怪|原来" } }
+    bonus: 3.5
+    no_append: true
+    say:
+      - "对吧，就是这么回事"
+      - "哈哈现在知道了吧"
+      - "嗯嗯，就是这样"
+      - "是啊，说出来你就懂了"
   - id: m18_react_odd
-    when: { user.fu: react, user.implicit: true, user.text: { regex: "天(呐|哪)|夸张|离谱|这也行|怪不得|难怪" } }
+    when: { user.fu: react, user.implicit: true, user.text: { regex: "天(呐|哪)|夸张|离谱|这也行" } }
     bonus: 3.4
     no_append: true
     say:
@@ -126,15 +135,33 @@ rules:
       - "差不多，就是没保障那种，社保都是自己交"
       - "对啊，所以才总在算钱，哈哈"
       - "也不算失业吧，就是活不固定，有什么接什么"
+  - id: m18_check_forever
+    when: { user.fu: check, user.implicit: true, user.text: { regex: "一直|永远|长期|一辈子|以后|将来|还要.*多久|打算.*多久" } }
+    bonus: 4.0
+    no_append: true
+    say:
+      - "我也不想一直这样，但暂时没别的路，先撑着"
+      - "说不好，攒点钱再说吧，现在想太远会睡不着"
+      - "不想啊，可是眼下也只能先这样，走一步看一步"
   - id: m18_check_generic
     when: { user.fu: check, user.implicit: true }
     bonus: 3.0
     no_append: true
     say:
-      - "算是吧，你猜得还挺准"
-      - "差不多吧，也不全是"
-      - "嗯…你怎么看出来的"
+      - "算是吧，也不全是"
+      - "有一点吧，不过没你想的那么严重"
+      - "也不能说没有吧，反正就那样"
+      - "嗯…差不多吧，说来话长"
       - "可以这么说吧"
+  - id: m18_react_generic
+    when: { user.fu: react, user.implicit: true }
+    bonus: 2.8
+    no_append: true
+    say:
+      - "哈哈也算吧"
+      - "嗯，勉强算是吧"
+      - "还行吧，也就那样"
+      - "你这么一说好像是这样"
 
   # ------------------------------------------------------------ plain unknown statements: no more "诶，具体怎么回事" after a comment
   - id: m18_ood_tell
